@@ -2,7 +2,6 @@
 
 import json
 import os
-import threading
 import time
 from datetime import date, datetime
 
@@ -199,7 +198,7 @@ def cuenta_paper(tmp_path, precios):
 
     def corrida(dia, px_spy, **k):
         pt = PaperTrader(Compra14(), cfg, store, reg, tmp_path / "paper")
-        return pt.run(date.fromisoformat(dia), Fuente({**precios, "SPY": px_spy}), update=False)
+        return pt.run(date.fromisoformat(dia), Fuente({**precios, "SPY": px_spy}))
 
     def vela(dia, px):
         store.merge(
@@ -273,58 +272,6 @@ class Cliente:
         self.pedidos.append((start, end))
         df = self.velas.loc[str(start) : str(end)]
         return df.reset_index().assign(date=lambda d: d["date"].astype(str)).to_dict("records")
-
-
-def test_descargar_en_paralelo_no_pierde_nada(tmp_path):
-    store = BarStore(tmp_path)
-    cliente = Cliente(make_bars("2026-01-02", 60))
-    especies = [f"S{i:02d}" for i in range(40)]
-    errores = []
-
-    def bajar(lote):
-        for s in lote:
-            try:
-                store.update(cliente, s, date(2026, 1, 1), date(2026, 4, 30))
-            except Exception as e:  # noqa: BLE001
-                errores.append(e)
-
-    hilos = [threading.Thread(target=bajar, args=(especies[i::4],)) for i in range(4)]
-    for h in hilos:
-        h.start()
-    for h in hilos:
-        h.join()
-    assert not errores
-    assert set(store._checked()) == set(especies)
-    assert all(len(store.load(s)) == 60 for s in especies)
-    assert not list((tmp_path / "velas").glob("*.tmp"))
-
-
-def test_bajar_todo_de_nuevo_no_borra_si_falla(tmp_path):
-    store = BarStore(tmp_path)
-    velas = make_bars("2026-01-02", 60)
-    store.save("GGAL", velas)
-
-    class Caido:
-        def bars(self, *a):
-            raise ConnectionError("sin internet")
-
-    with pytest.raises(ConnectionError):
-        store.redescargar(Caido(), "GGAL", date(2026, 1, 1), date(2026, 4, 30))
-    with pytest.raises(RuntimeError, match="dejo la historia"):
-        store.redescargar(Cliente(velas.iloc[:0]), "GGAL", date(2026, 1, 1), date(2026, 4, 30))
-    assert len(store.load("GGAL")) == 60
-    nuevas = Cliente(velas.iloc[10:] * 2)
-    assert len(store.redescargar(nuevas, "GGAL", date(2026, 1, 1), date(2026, 4, 30))) == 50
-
-
-def test_pedir_menos_historia_no_borra_la_marca(tmp_path):
-    store = BarStore(tmp_path)
-    cliente = Cliente(make_bars("2024-01-02", 500))
-    store.update(cliente, "GGAL", date(2015, 1, 1), date(2025, 12, 1))
-    store.update(cliente, "GGAL", date(2024, 6, 1), date(2025, 12, 1))  # así pide el paper
-    cliente.pedidos.clear()
-    store.update(cliente, "GGAL", date(2015, 1, 1), date(2025, 12, 1))
-    assert len(cliente.pedidos) == 1  # solo lo nuevo
 
 
 def test_escribir_no_deja_temporales_si_falla(tmp_path):
@@ -475,23 +422,6 @@ def test_las_35_variables_del_bcra():
     assert len(ids) == len(set(ids)) == 35
     grupos = pd.Series([v[3] for v in fuentes.VARIABLES_BCRA]).value_counts().to_dict()
     assert grupos == {"Dólar y reservas": 5, "Tasas": 12, "Inflación": 7, "Pesos y crédito": 11}
-
-
-def test_dolarapi(monkeypatch):
-    fila = {
-        "moneda": "USD",
-        "casa": "bolsa",
-        "nombre": "Bolsa",
-        "compra": 1657.3,
-        "venta": 1672.6,
-        "fechaActualizacion": "2026-12-21T21:05:00.000Z",
-    }
-    monkeypatch.setattr(fuentes, "http_get", lambda url, *a, **k: [fila])
-    (d,) = fuentes.dolar_ahora()
-    assert d["venta"] == 1672.6 and d["actualizado"] == "2026-12-21T18:05-03:00"
-    monkeypatch.setattr(fuentes, "http_get", lambda *a, **k: [{"casa": "x"}])
-    with pytest.raises(fuentes.FuenteError, match="DolarAPI"):
-        fuentes.dolar_ahora()
 
 
 def test_valor_de_un_fondo(monkeypatch):

@@ -410,7 +410,7 @@ class Taller:
 
         avance(0.02, "Leyendo precios y datos de la economía")
         macro = self.macro()
-        mep = macro.load("dolar_mep")
+        mep = self.mep_publicado()  # con el contado con liquidación antes de 2018
         stocks, _ = self.velas().load_many(ACCIONES)
         if mep is None or mep.empty:
             try:

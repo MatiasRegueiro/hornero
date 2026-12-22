@@ -64,7 +64,7 @@ def test_la_evidencia_usa_la_etiqueta_del_dia_anterior():
     rets = pd.Series(0.0, index=idx)
     rets.iloc[150] = 0.5  # el primer día «alcista»: todavía se decidía con la etiqueta «lateral»
     ev = cx.evidence(rets, lab, {"tendencia": "alcista", "volatilidad": "normal"})
-    assert ev["dias"] == 149 and ev["retorno_anual"] == 0.0
+    assert ev["dias"] == 149 and ev["retorno"] == 0.0
 
 
 def test_test_del_inversor():

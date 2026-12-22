@@ -12,8 +12,7 @@
     inflación, índices de ajuste, dinero y crédito).
   * DolarAPI (dolarapi.com, código abierto): el dólar de este momento.
     No tiene historia, así que esa sale de ArgentinaDatos.
-  * IOL (con tu usuario): el índice Merval desde 2015 (Yahoo queda como
-    alternativa).
+  * IOL (lo lee tu PC): el índice Merval desde 2010.
 
 Todas son de solo lectura y gratuitas. Ninguna desactiva la verificación
 TLS: si un sitio no valida, se usan los certificados de Windows
@@ -233,7 +232,6 @@ SERIES: dict[str, dict] = {
         # con el cierre del 16/10/2026: (primera rueda, valor viejo,
         # valor nuevo)
         "rebases": [("2026-10-19", 2_841_556.46, 100_000.0)],
-        "alternativa": {"fuente": "yahoo", "simbolo": "^MERV"},
         "ayuda": "concepto:merval",
     },
     "sp500": {
@@ -478,31 +476,6 @@ def argentinadatos_fondo(ruta: str) -> pd.Series:
 
 
 # ---- DolarAPI --------------------------------------------------------
-def dolar_ahora() -> list[dict]:
-    """El dólar de este momento, de cada tipo.
-
-    Cada uno trae `casa`, `nombre`, `compra`, `venta` y `actualizado`
-    (hora de Argentina).
-    """
-    rows = http_get(f"{DOLARAPI}/dolares")
-    if not isinstance(rows, list) or not rows:
-        raise FuenteError("DolarAPI no devolvió cotizaciones")
-    out = []
-    for r in rows:
-        try:
-            hora = datetime.fromisoformat(r["fechaActualizacion"]).astimezone(ART)
-            out.append(
-                {
-                    "casa": str(r["casa"]),
-                    "nombre": str(r["nombre"]),
-                    "compra": None if r.get("compra") is None else float(r["compra"]),
-                    "venta": float(r["venta"]),
-                    "actualizado": hora.isoformat(timespec="minutes"),
-                }
-            )
-        except (KeyError, TypeError, ValueError) as e:
-            raise FuenteError(f"Formato inesperado de DolarAPI ({type(e).__name__})") from None
-    return out
 
 
 # ---- BCRA ------------------------------------------------------------
@@ -564,103 +537,12 @@ def yahoo_history(ticker: str, start: date) -> pd.DataFrame:
     return out[~out.index.duplicated(keep="last")]
 
 
-def yahoo_ticker(symbol: str) -> str:
-    """Símbolo de BYMA → Yahoo.
-
-    Los que ya traen sufijo, índice (^) o futuro (=) se dejan igual.
-    """
-    s = symbol.upper()
-    if any(ch in s for ch in ".^=") or s.startswith("ADR:"):
-        return s.removeprefix("ADR:")
-    return f"{s}.BA"
-
-
 HISTORY_START = (
     "2015-01-01"  # unos diez años de velas: incluye 2015-2019 (cepo, apertura, PASO 2019)
 )
 
-# Acciones y ETFs de Nueva York para entrenar modelos con más historia
-# (IOL las da en dólares, sin ajustar por
-# splits; el programa los ajusta al cargarlas). Incluye los ADRs
-# argentinos.
-EEUU_DEFAULT = [
-    "SPY",
-    "QQQ",
-    "DIA",
-    "IWM",
-    "EEM",
-    "EWZ",
-    "GLD",
-    "TLT",
-    "AAPL",
-    "MSFT",
-    "GOOGL",
-    "AMZN",
-    "META",
-    "NVDA",
-    "TSLA",
-    "KO",
-    "JPM",
-    "XOM",
-    "WMT",
-    "DIS",
-    "MELI",
-    "VIST",
-    "GGAL",
-    "YPF",
-    "PAM",
-    "BMA",
-    "BBAR",
-    "SUPV",
-    "CEPU",
-    "TEO",
-    "TGS",
-    "LOMA",
-    "EDN",
-    "CRESY",
-    "IRS",
-]
-
-
-class USMarketClient:
-    """Velas de NYSE/NASDAQ/AMEX desde IOL.
-
-    IOL acepta cualquiera de los tres para cualquier especie de EE. UU.
-    """
-
-    def __init__(self, client):
-        """Usa el cliente de IOL ya abierto."""
-        self.client = client
-
-    def bars(self, symbol: str, market: str, start: date, end: date) -> list[dict]:
-        """Velas diarias de Nueva York desde IOL."""
-        return self.client.bars(symbol, "NYSE", start, end)
-
-
-class YahooClient:
-    """Misma interfaz que IOLClient.bars, para BarStore.update.
-
-    Mercado «YAHOO».
-    """
-
-    def bars(self, symbol: str, market: str, start: date, end: date) -> list[dict]:
-        """Velas diarias de Yahoo Finance."""
-        df = yahoo_history(yahoo_ticker(symbol), start)
-        df = df[df.index <= pd.Timestamp(end)]
-        return [
-            {"date": d.date().isoformat(), **row}
-            for d, row in zip(df.index, df.to_dict("records"), strict=True)
-        ]
-
 
 # ---- series guardadas en disco ---------------------------------------
-FUENTE_NOMBRE = {
-    "argentinadatos": "ArgentinaDatos",
-    "argentinadatos_fci": "CNV (ArgentinaDatos)",
-    "bcra": "BCRA",
-    "yahoo": "Yahoo Finance",
-    "iol": "IOL",
-}
 
 
 def dia_conocido(fechas: pd.DatetimeIndex, spec: dict) -> pd.DatetimeIndex:
@@ -729,10 +611,7 @@ def _clean_series(s: pd.Series) -> pd.Series:
     return s.astype(float)
 
 
-MIN_HISTORY = (
-    30  # en Yahoo o IOL, menos datos que esto en una primera descarga larga es una respuesta rota
-)
-LONG_SOURCES = ("yahoo", "iol")
+MIN_HISTORY = 30  # menos datos que esto en una primera descarga de Yahoo es una respuesta rota
 
 
 class MacroStore:
@@ -741,15 +620,13 @@ class MacroStore:
     Fecha, valor.
     """
 
-    def __init__(self, folder: str | Path, iol_bars=None):
+    def __init__(self, folder: str | Path):
         """Series guardadas en `folder`.
 
-        `iol_bars(especie, mercado, desde, hasta)` devuelve velas de IOL
-        (para el Merval); sin él se usa la fuente alternativa.
+        El Merval no se baja acá: lo trae tu PC de IOL (`agregar`).
         """
         self.folder = Path(folder) / "macro"
         self.folder.mkdir(parents=True, exist_ok=True)
-        self.iol_bars = iol_bars
 
     def path(self, sid: str) -> Path:
         """Archivo CSV de una serie."""
@@ -812,73 +689,28 @@ class MacroStore:
             return bcra_serie(spec["id"], since)
         if kind == "yahoo":
             return yahoo_history(spec["simbolo"], since)["close"]
-        if kind == "iol":
-            if self.iol_bars is None:
-                raise FuenteError("IOL: falta tu usuario (Ajustes → Cuenta de IOL)")
-            from .data import normalize_bars
-
-            end = datetime.now(ART).date()
-            frames, cur = [], since
-            while cur <= end:  # de a un año, como las velas de la página Datos
-                stop = min(end, cur + timedelta(days=365))
-                try:
-                    rows = self.iol_bars(spec["simbolo"], spec.get("mercado", "BCBA"), cur, stop)
-                # noqa: BLE001 - sin usuario, sin conexión o IOL caído:
-                # se prueba la alternativa
-                except Exception as e:
-                    raise FuenteError(f"IOL: {e}") from None
-                if len(rows):
-                    frames.append(normalize_bars(rows))
-                cur = stop + timedelta(days=1)
-            if not frames:
-                return pd.Series(dtype=float)
-            return _clean_series(pd.concat(frames)["close"])
         raise FuenteError(f"Fuente desconocida: {kind}")
 
     def update(self, sid: str, start: date = date(2010, 1, 1)) -> pd.Series:
-        """Agrega lo nuevo de la serie.
-
-        Si la fuente principal falla y no hay nada guardado, prueba la
-        alternativa. No se mezclan fuentes en una serie que ya existe:
-        podrían tener otra escala.
-        """
+        """Agrega lo nuevo de la serie."""
         spec = SERIES[sid]
         old = self.crudo(sid)
-        if old is not None and len(old) < MIN_HISTORY and spec["fuente"] in LONG_SOURCES:
+        if old is not None and len(old) < MIN_HISTORY and spec["fuente"] == "yahoo":
             old = None  # una descarga anterior trajo casi nada: se rehace
         since = (
             start
             if old is None or old.empty
             else max(start, (old.index.max() - pd.Timedelta(days=10)).date())
         )
-        options = [spec] + (
-            [{**spec, **spec["alternativa"]}] if old is None and spec.get("alternativa") else []
-        )
-        new, errors = pd.Series(dtype=float), []
-        for opt in options:
-            try:
-                new = self._fetch(opt, since)
-            except FuenteError as e:
-                errors.append(str(e))
-                continue
-            if old is None and opt["fuente"] in LONG_SOURCES and len(new.dropna()) < MIN_HISTORY:
-                # p. ej. Yahoo con el Merval (^MERV): a veces devuelve
-                #   uno o dos días sueltos en vez de la historia
-                errors.append(
-                    f"{FUENTE_NOMBRE.get(opt['fuente'], opt['fuente'])} devolvió solo "
-                    f"{len(new.dropna())} dato(s) en vez de la historia"
-                )
-                new = pd.Series(dtype=float)
-                continue
-            break
-        if new.empty and old is None:
+        new = self._fetch(spec, since)
+        if old is None and spec["fuente"] == "yahoo" and len(new.dropna()) < MIN_HISTORY:
+            # a veces Yahoo devuelve uno o dos días sueltos
             raise FuenteError(
-                f"{spec['nombre']}: "
-                + ("; ".join(errors) or "la fuente no devolvió datos")
-                + "; no guardo nada."
+                f"{spec['nombre']}: Yahoo devolvió solo {len(new.dropna())} dato(s) en vez de la "
+                "historia; no guardo nada."
             )
-        if new.empty and errors:
-            raise FuenteError(f"{spec['nombre']}: " + "; ".join(errors))
+        if new.empty and old is None:
+            raise FuenteError(f"{spec['nombre']}: la fuente no devolvió datos; no guardo nada.")
         s = new if old is None else pd.concat([old, new])
         s = s[~s.index.duplicated(keep="last")].sort_index()
         self.save(sid, s)
@@ -920,27 +752,6 @@ class MacroStore:
             ids, one, workers=6, progress=progress, label=lambda sid: SERIES[sid]["nombre"]
         )
 
-    def status(self) -> list[dict]:
-        """Estado de cada serie: cuántos datos y hasta cuándo."""
-        out = []
-        for sid, spec in SERIES.items():
-            s = self.load(sid, known=False)
-            out.append(
-                {
-                    "serie": sid,
-                    "nombre": spec["nombre"],
-                    "grupo": spec["grupo"],
-                    "fuente": spec["fuente"],
-                    "ayuda": spec.get("ayuda"),
-                    "unidad": spec.get("unidad"),
-                    "datos": 0 if s is None else int(len(s)),
-                    "desde": None if s is None or s.empty else str(s.index.min().date()),
-                    "hasta": None if s is None or s.empty else str(s.index.max().date()),
-                    "ultimo": None if s is None or s.empty else float(s.iloc[-1]),
-                }
-            )
-        return out
-
 
 RETURN_SERIES = (
     "merval",
@@ -969,15 +780,6 @@ SERIES_DE_MODELOS = (
     "vix",
     "tasa_eeuu_10a",
 )
-
-
-def macro_features(store: MacroStore, index: pd.DatetimeIndex) -> pd.DataFrame:
-    """Variables macro conocidas al cierre de cada rueda.
-
-    Sin mirar el futuro; para modelos y estrategias.
-    """
-    series = {sid: store.load(sid) for sid in SERIES_DE_MODELOS}
-    return macro_features_from({k: v for k, v in series.items() if v is not None}, index)
 
 
 def macro_features_from(series: dict[str, pd.Series], index: pd.DatetimeIndex) -> pd.DataFrame:

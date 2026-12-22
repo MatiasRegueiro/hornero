@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 
 from . import cedears
@@ -253,7 +253,3 @@ class InstrumentRegistry:
         if self.cache_path:
             self.cache_path.parent.mkdir(parents=True, exist_ok=True)
             escribir(self.cache_path, json.dumps(self._cache, indent=1, ensure_ascii=False))
-
-    def as_dict(self, symbols) -> dict:
-        """Instrumentos de varias especies como diccionarios."""
-        return {s: asdict(self.get(s)) for s in symbols}

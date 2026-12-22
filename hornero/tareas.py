@@ -240,13 +240,15 @@ class Jornada:
             foto = FotoDelLibro(puntas)
             try:
                 s = self.taller.estrategia(p["estrategia"], p.get("parametros"), p.get("universo"))
-                cfg = self.taller.ajustes_con(p.get("capital_ars"), p.get("capital_usd"))
+                cfg = self.taller.ajustes_con(
+                    p.get("capital_ars"), p.get("capital_usd"), p.get("cuenta")
+                )
                 datos, _ = self.taller.velas().load_many(s.symbols())
-                series, _ = self.taller.cargar_series(s, datos)
+                series, _ = self.taller.cargar_series(s, datos, cfg)
                 cuenta = PaperTrader(
                     s, cfg, self.taller.velas(), self.taller.registro(), carpeta, series=series
                 )
-                res = cuenta.run(today=foto.dia, source=foto, update=False)
+                res = cuenta.run(today=foto.dia, source=foto)
                 estado = cuenta.acct.load() | {"puntas": puntas["leido"]}
                 cuenta.acct.save(estado)
                 out[p["id"]] = res["messages"][-1]

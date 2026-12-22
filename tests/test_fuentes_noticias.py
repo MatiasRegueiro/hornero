@@ -88,8 +88,6 @@ def test_argentinadatos_y_bcra(monkeypatch, tmp_path):
     assert (
         known.index - raw.index == pd.Timedelta(days=15)
     ).all()  # se conoce a mediados del mes siguiente
-    st = {r["serie"]: r for r in store.status()}
-    assert st["inflacion_mensual"]["datos"] == 2 and st["riesgo_pais"]["datos"] == 0
     out = store.update_all(["dolar_mep", "reservas_bcra"])
     assert all(r["ok"] for r in out)
 
@@ -102,7 +100,6 @@ def test_atributos_macro_son_causales():
     assert np.allclose(
         full.iloc[199].to_numpy(float), part.iloc[-1].to_numpy(float), equal_nan=True
     )
-    assert fuentes.yahoo_ticker("GGAL") == "GGAL.BA" and fuentes.yahoo_ticker("^MERV") == "^MERV"
 
 
 # ---- noticias --------------------------------------------------------

@@ -61,11 +61,6 @@ class Cedear:
         return self.cedears / self.acciones
 
     @property
-    def es_fondo(self) -> bool:
-        """Si representa un ETF (una canasta) y no una empresa."""
-        return bool(_FONDO.search(self.nombre))
-
-    @property
     def origen(self) -> str:
         """Código en la bolsa de origen, como lo escribe Yahoo."""
         s = OTRO_CODIGO.get(self.simbolo, self.simbolo)

@@ -142,16 +142,6 @@ def sumar_ruedas(fechas: pd.DatetimeIndex, cantidad: int) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(corridas.astype("datetime64[ns]"), name=fechas.name)
 
 
-def solo_ruedas(serie: pd.Series) -> pd.Series:
-    """Deja solo los días en los que hubo rueda.
-
-    Las series del dólar traen también sábados, domingos y feriados: si
-    se las usa así, «20 ruedas» son en realidad 20 días corridos.
-    """
-    idx = serie.index
-    return serie[(idx.day_of_week < 5) & ~idx.isin(_indice())]
-
-
 def cierre(dia: date, tipo: str = "accion") -> time:
     """Hora de cierre de la rueda para un tipo de instrumento."""
     nuevo = dia >= CAMBIO_HORARIO and tipo in _CON_HORARIO_NUEVO

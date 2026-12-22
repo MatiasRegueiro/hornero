@@ -33,11 +33,6 @@ def test_indicadores_basicos():
     df = make_bars(n=300)
     a = ind.atr(df, 14)
     assert (a.dropna() > 0).all()
-    dc = ind.donchian(df, 20)
-    assert dc["maximo"].iloc[-1] == pytest.approx(
-        df["high"].iloc[-21:-1].max()
-    )  # sin la rueda actual
-    assert 0 <= ind.adx(df).dropna().iloc[-1] <= 100
     # el decycler sigue la tendencia con poco retraso
     trend = pd.Series(np.linspace(100, 200, 400))
     assert abs(ind.decycler(trend, 60).iloc[-1] - 200) < 5
@@ -53,7 +48,6 @@ def test_indicadores_son_causales():
         lambda d: ind.ema(d["close"], 50),
         lambda d: ind.decycler(d["close"], 60),
         lambda d: ind.decycler_oscillator(d["close"]),
-        lambda d: ind.supersmoother(d["close"]),
         lambda d: ml.features(d),
     ):
         full, part = f(df), f(cut)
@@ -82,7 +76,7 @@ def test_asignaciones():
             "C": rng.normal(0, 0.04, 500),
         }
     )
-    for w in (al.inverse_volatility(r), al.risk_parity(r), al.min_variance(r, 0.8), al.hrp(r)):
+    for w in (al.risk_parity(r), al.min_variance(r, 0.8), al.hrp(r)):
         assert w.sum() == pytest.approx(1) and (w >= -1e-9).all()
         assert w["A"] > w["C"]  # el menos volátil pesa más
     w = al.risk_parity(r)

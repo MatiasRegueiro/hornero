@@ -9,8 +9,6 @@ import copy
 import json
 from pathlib import Path
 
-from .archivos import escribir
-
 # Tarifas: tarifario público de IOL, nivel Gold (noviembre 2026):
 # comisión 0,5 % + IVA para
 # acciones, bonos, CEDEARs y ONs; derechos de mercado 0,05 % + IVA
@@ -148,19 +146,6 @@ class Config(dict):
         cfg = cls(_merge(DEFAULTS, _migrar(extra or {})))
         cfg.validate()
         return cfg
-
-    def update_from(self, changes: dict) -> None:
-        """Aplica cambios parciales a los ajustes."""
-        merged = _merge(self, _migrar(changes))
-        self.clear()
-        self.update(merged)
-        self.validate()
-
-    def save(self) -> None:
-        """Guarda los ajustes en su archivo."""
-        if self.path is None:
-            return
-        escribir(self.path, json.dumps(self, indent=1, ensure_ascii=False))
 
     def _validar_efectivo(self) -> None:
         from .efectivo import DESTINOS

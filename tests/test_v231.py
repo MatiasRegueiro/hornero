@@ -224,7 +224,6 @@ def test_la_contrasena_no_queda_en_memoria_ni_los_tokens(monkeypatch):
     client.save_credentials("usuario2", "clave2")
     assert ("iolsim-iol", "usuario1") not in v.d  # no queda la del usuario anterior
     assert client.get_credentials() == ("usuario2", "clave2")
-    assert "Administrador de credenciales" in client.credentials_store()
 
     c = client.IOLClient()
     assert "clave2" not in repr(vars(c))
@@ -242,9 +241,7 @@ def test_la_contrasena_no_queda_en_memoria_ni_los_tokens(monkeypatch):
 
     monkeypatch.setattr(c.session, "post", post)
     c.login()
-    assert sent["password"] == "clave2" and c.last_raw is None and "clave2" not in repr(vars(c))
-    client.delete_credentials()
-    assert v.d == {}
+    assert sent["password"] == "clave2" and "clave2" not in repr(vars(c))
 
 
 # ---- datos de la economía --------------------------------------------
@@ -255,17 +252,15 @@ def test_una_primera_descarga_casi_vacia_no_se_guarda(monkeypatch, tmp_path):
     one = pd.DataFrame({"close": [2848945.25]}, index=pd.DatetimeIndex(["2026-10-16"]))
     monkeypatch.setattr(fuentes, "yahoo_history", lambda sym, since: one)
     with pytest.raises(fuentes.FuenteError, match="solo 1 dato"):
-        store.update("merval")
-    assert not store.path("merval").exists()
+        store.update("oro")
+    assert not store.path("oro").exists()
     # un archivo viejo con un solo dato se vuelve a bajar entero
-    pd.DataFrame({"fecha": ["2026-10-16"], "valor": [1.0]}).to_csv(
-        store.path("merval"), index=False
-    )
+    pd.DataFrame({"fecha": ["2026-10-16"], "valor": [1.0]}).to_csv(store.path("oro"), index=False)
     seen = []
     full = pd.DataFrame(
         {"close": np.arange(100.0)}, index=pd.bdate_range("2020-01-01", periods=100)
     )
     monkeypatch.setattr(fuentes, "yahoo_history", lambda sym, since: seen.append(since) or full)
-    store.update("merval")
-    assert seen[0].year == 2010 and len(store.load("merval")) == 100
-    assert os.path.getsize(store.path("merval")) > 100
+    store.update("oro")
+    assert seen[0].year == 2010 and len(store.load("oro")) == 100
+    assert os.path.getsize(store.path("oro")) > 100

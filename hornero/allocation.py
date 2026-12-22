@@ -45,13 +45,6 @@ def covariance(returns: pd.DataFrame, shrink: bool = True) -> pd.DataFrame:
     return r.cov()
 
 
-def inverse_volatility(returns: pd.DataFrame) -> pd.Series:
-    """Pesos inversos a la volatilidad de cada activo."""
-    vol = returns.std()
-    w = 1 / vol.replace(0, np.nan)
-    return (w / w.sum()).fillna(0)
-
-
 def risk_parity(returns: pd.DataFrame, iters: int = 500) -> pd.Series:
     """Igual contribución al riesgo de cada activo.
 

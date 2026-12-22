@@ -2,13 +2,12 @@
 
 SOLO LECTURA.
 
-Este cliente no tiene ninguna función para enviar órdenes reales: el
-entorno de pruebas nunca opera tu cuenta. Usa: autenticación, velas,
-cotización, puntas, datos del activo y la estimación de costos (POST
-/broker/orders/estimate, que no envía nada al mercado).
+Este cliente no tiene ninguna función para enviar órdenes reales y
+rechaza cualquier pedido que no sea un GET (salvo iniciar sesión). Lee
+velas, cotizaciones, puntas, datos del activo y tu cuenta.
 
 Credenciales: primero busca en el Administrador de credenciales de
-Windows (se guardan desde la página Ajustes), y si no, en las variables
+Windows (las guarda «Conectar esta PC.bat»), y si no, en las variables
 de entorno IOL_USER / IOL_PASSWORD.
 
 Protección de la contraseña:
@@ -105,25 +104,6 @@ def _vault():
     return kr if type(kr).__module__ in SECURE_BACKENDS else None
 
 
-def credentials_store() -> str | None:
-    """Dónde están guardadas las credenciales, en palabras.
-
-    Para la página Ajustes.
-    """
-    v = _vault()
-    try:
-        if v is not None and v.get_password(KEYRING_SERVICE, "__usuario__"):
-            mod = type(v).__module__
-            return STORE_NAMES.get(mod, "el almacén de contraseñas del sistema (cifrado)")
-    # noqa: BLE001 - el almacén puede no responder: se informa «no
-    # guardadas»
-    except Exception as e:
-        log.debug("No pude consultar el almacén de contraseñas: %s", type(e).__name__)
-    if os.environ.get("IOL_USER") and os.environ.get("IOL_PASSWORD"):
-        return "las variables de entorno IOL_USER e IOL_PASSWORD (no están cifradas)"
-    return None
-
-
 def get_credentials() -> tuple[str, str]:
     """Usuario y contraseña de IOL guardados."""
     vault = _vault()
@@ -140,8 +120,8 @@ def get_credentials() -> tuple[str, str]:
     if user and pwd:
         return user, pwd
     raise IOLError(
-        "No hay credenciales de IOL guardadas. Cargalas en Ajustes (se guardan en el "
-        "Administrador de credenciales de Windows)."
+        "No hay credenciales de IOL guardadas en esta PC. Abrí «Conectar esta PC.bat» y escribí "
+        "tu usuario (queda en el Administrador de credenciales de Windows)."
     )
 
 
@@ -152,7 +132,7 @@ def save_credentials(user: str, password: str) -> None:
         raise IOLError(
             "Este equipo no tiene disponible el Administrador de credenciales de Windows (u otro "
             "almacén cifrado), así que no guardo la contraseña: nunca la escribo en un archivo. "
-            "Reinstalá con «Instalar Hornero.bat» o usá las variables de entorno IOL_USER e "
+            "Volvé a abrir «Conectar esta PC.bat» o usá las variables de entorno IOL_USER e "
             "IOL_PASSWORD."
         )
     old = vault.get_password(KEYRING_SERVICE, "__usuario__")
@@ -163,22 +143,6 @@ def save_credentials(user: str, password: str) -> None:
             vault.delete_password(KEYRING_SERVICE, old)
         except Exception as e:  # noqa: BLE001 - puede no existir
             log.debug("No había contraseña anterior para borrar: %s", type(e).__name__)
-
-
-def delete_credentials() -> None:
-    """Borra el usuario y la contraseña guardados."""
-    vault = _vault()
-    if vault is None:
-        return
-    user = vault.get_password(KEYRING_SERVICE, "__usuario__")
-    for key in ([user] if user else []) + ["__usuario__"]:
-        try:
-            vault.delete_password(KEYRING_SERVICE, key)
-        except Exception as e:  # noqa: BLE001 - puede no existir
-            log.debug("Nada que borrar en el almacén: %s", type(e).__name__)
-
-
-READ_ONLY_POSTS = frozenset({"/broker/orders/estimate"})  # POST que no operan (solo estiman)
 
 
 def _version() -> str:
@@ -199,8 +163,8 @@ class IOLClient:
         max_retries: int = 4,
     ):
         """Prepara la sesión HTTP; inicia sesión al primer pedido."""
-        # con usuario y clave explícitos (al probarlos desde Ajustes) se
-        # usan esos; si no, se leen del almacén
+        # con usuario y clave explícitos (al probarlos) se usan esos; si
+        # no, se leen del almacén
         # recién al iniciar sesión, así la contraseña no queda guardada
         # en memoria todo el tiempo
         self._given = (user, password) if user is not None and password is not None else None
@@ -214,16 +178,12 @@ class IOLClient:
         self._access: str | None = None
         self._refresh: str | None = None
         self._expires_at = 0.0
-        self.last_raw = None  # última respuesta cruda (útil para diagnóstico)
         self._lock = threading.Lock()  # varias descargas en paralelo comparten el token
 
     # ---- autenticación -----------------------------------------------
     def _token_request(self, body: dict) -> None:
         r = self.session.post(f"{self.base}/auth/token", json=body, timeout=self.timeout)
-        try:
-            data = self._unwrap(r)
-        finally:
-            self.last_raw = None  # la respuesta trae los tokens: no se guarda para diagnóstico
+        data = self._unwrap(r)
         self._access = data["access_token"]
         self._refresh = data.get("refresh_token") or self._refresh
         self._expires_at = time.time() + float(data.get("expires_in", 900))
@@ -256,7 +216,6 @@ class IOLClient:
             raise IOLError(
                 f"Respuesta no JSON de {r.url}: {r.text[:200]}", r.status_code
             ) from None
-        self.last_raw = payload
         if isinstance(payload, dict) and ("data" in payload or "error" in payload):
             err = payload.get("error")
             if r.status_code >= 400 or err:
@@ -276,12 +235,10 @@ class IOLClient:
             raise IOLError(f"Error HTTP {r.status_code}: {str(payload)[:200]}", r.status_code)
         return payload
 
-    def _request(self, method: str, path: str, params=None, json=None):
-        # traba de seguridad: este programa solo lee. Cualquier pedido
-        # que no sea de lectura, salvo la
-        # estimación de costos (que no envía nada), se bloquea acá antes
-        # de salir de la PC.
-        if method.upper() != "GET" and path not in READ_ONLY_POSTS:
+    def _request(self, method: str, path: str, params=None):
+        # traba de seguridad: este programa solo lee. Cualquier otro
+        # pedido se bloquea acá, antes de salir de la PC.
+        if method.upper() != "GET":
             raise IOLError(
                 f"Bloqueado: Hornero no envía órdenes ni modifica la cuenta ({method} {path})"
             )
@@ -292,7 +249,6 @@ class IOLClient:
                 method,
                 f"{self.base}{path}",
                 params=params,
-                json=json,
                 headers={"Authorization": f"Bearer {token}"},
                 timeout=self.timeout,
             )
@@ -317,12 +273,6 @@ class IOLClient:
         return self._request(
             "GET", path, params={k: v for k, v in params.items() if v is not None}
         )
-
-    # ---- endpoints ---------------------------------------------------
-    def health(self):
-        """Estado del servicio de IOL."""
-        r = self.session.get(f"{self.base}/health", timeout=self.timeout)
-        return self._unwrap(r)
 
     def bars(self, symbol: str, market: str, start: date, end: date) -> list[dict]:
         """Velas diarias de GET /broker/market-data/{symbol}/bars."""
@@ -352,32 +302,6 @@ class IOLClient:
     def asset(self, symbol: str, market: str) -> dict:
         """Datos del instrumento (tipo, moneda, lote)."""
         return self.get(f"/broker/assets/{symbol}", market=market)
-
-    def estimate_order(
-        self,
-        symbol: str,
-        market: str,
-        side: str,
-        quantity: float,
-        limit_price: float | None = None,
-        settlement_term: str = "T1",
-    ) -> dict:
-        """Estimación oficial de costos.
-
-        NO envía la orden (endpoint /estimate).
-        """
-        body = {
-            "symbol": symbol,
-            "market_id": market,
-            "side": side,
-            "order_type": "limit" if limit_price else "market",
-            "quantity": quantity,
-            "settlement_term": settlement_term,
-            "due_date": date.today().isoformat(),
-        }
-        if limit_price:
-            body["limit_price"] = limit_price
-        return self._request("POST", "/broker/orders/estimate", json=body)
 
 
 # ---- parsers tolerantes de cotización y puntas -----------------------

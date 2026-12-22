@@ -367,11 +367,6 @@ class Context:
         end = self._hasta(s.index)
         return s.iloc[max(0, end - n) if n else 0 : end]
 
-    def serie_last(self, name: str, default: float = float("nan")) -> float:
-        """Último valor conocido de una serie externa."""
-        s = self.serie(name).dropna()
-        return float(s.iloc[-1]) if len(s) else default
-
     def history(self, symbol: str, n: int | None = None) -> pd.DataFrame:
         """Velas diarias de `symbol` hasta hoy inclusive.
 
@@ -734,11 +729,6 @@ class Context:
     def close_position(self, symbol: str, tag: str = "") -> Order | None:
         """Vende toda la tenencia de una especie."""
         return self.order_target_qty(symbol, 0.0, tag=tag)
-
-    def avisar(self, msg: str) -> None:
-        """Muestra un mensaje junto al resultado (una sola vez)."""
-        if msg not in self.avisos:
-            self.avisos.append(msg)
 
     def log(self, msg: str) -> None:
         """Anota un mensaje en el registro del backtest."""

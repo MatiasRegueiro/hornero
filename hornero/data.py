@@ -5,12 +5,9 @@ Las velas se guardan en un CSV por especie.
 
 from __future__ import annotations
 
-import io
-import json
 import logging
 import math
-import threading
-from datetime import date, datetime, timedelta, timezone
+from datetime import timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -112,25 +109,6 @@ def normalize_bars(rows) -> pd.DataFrame:
         out.index = days
     out.index.name = "date"
     return out
-
-
-def read_bars_csv(text: str) -> pd.DataFrame:
-    """Velas de un CSV, con o sin encabezado.
-
-    Separado por comas, punto y coma o tabulaciones.
-    """
-    raw = pd.read_csv(io.StringIO(text), sep=None, engine="python")
-    try:
-        return normalize_bars(raw)
-    except ValueError:
-        # sin encabezado (como HistData): fecha, apertura, máximo,
-        # mínimo, cierre y, si está, volumen
-        raw = pd.read_csv(io.StringIO(text), sep=None, engine="python", header=None)
-        if raw.shape[1] < 5:
-            raise
-        raw = raw.iloc[:, :6]
-        raw.columns = ["date", "open", "high", "low", "close", "volume"][: raw.shape[1]]
-        return normalize_bars(raw)
 
 
 def clean_bars(df: pd.DataFrame) -> pd.DataFrame:
@@ -295,7 +273,6 @@ class BarStore:
         self.kind_of = kind_of
         self.local_peers = list(local_peers)
         (self.folder / "velas").mkdir(parents=True, exist_ok=True)
-        self._checked_lock = threading.Lock()  # varias descargas a la vez anotan en un archivo
 
     def path(self, symbol: str) -> Path:
         """Archivo CSV de una especie."""
@@ -356,99 +333,6 @@ class BarStore:
                 sym = note.split(":", 1)[0]
                 data[sym].attrs.setdefault("avisos", []).append(note)
         return data, missing
-
-    def _checked_path(self) -> Path:
-        return self.folder / "velas" / f"_{self.market}_inicio.json"
-
-    def _checked(self) -> dict:
-        """Desde qué fecha ya se pidió la historia de cada especie.
-
-        Para no volver a pedir lo que no hay.
-        """
-        try:
-            return json.loads(self._checked_path().read_text(encoding="utf-8"))
-        except OSError, ValueError:
-            return {}
-
-    def _mark_checked(self, symbol: str, start: date) -> None:
-        """Anota desde cuándo ya se pidió la historia de una especie.
-
-        Nunca pisa la marca con una fecha más reciente: el paper pide
-        dos años y, si la moviera, la descarga siguiente volvería a
-        pedir todo lo anterior.
-        """
-        s = symbol.upper()
-        with self._checked_lock:
-            data = self._checked()
-            if s in data and date.fromisoformat(data[s]) <= start:
-                return
-            data[s] = start.isoformat()
-            escribir(self._checked_path(), json.dumps(data, indent=0, sort_keys=True))
-
-    def update(
-        self, client, symbol: str, start: date, end: date | None = None, chunk_days: int = 365
-    ) -> pd.DataFrame:
-        """Baja velas desde `start` y las agrega al CSV.
-
-        Si ya hay velas, pide solo lo nuevo (desde la última, con una
-        semana de solapamiento) y, si la historia guardada empieza
-        después de `start`, también lo que falta para atrás. Lo que ya
-        se pidió para atrás y no existía (una especie que empezó a
-        cotizar después) no se vuelve a pedir.
-        """
-        end = end or datetime.now(ART).date()
-        old = self.load(symbol, raw=True)
-        ranges = [(start, end)]
-        if old is not None and not old.empty:
-            ranges = [(max(start, (old.index.max() - pd.Timedelta(days=7)).date()), end)]
-            first = old.index.min().date()
-            asked = self._checked().get(symbol.upper())
-            already = asked is not None and date.fromisoformat(asked) <= start
-            if first > start + timedelta(days=10) and not already:
-                ranges.insert(0, (start, first - timedelta(days=1)))
-        frames = self._bajar(client, symbol, ranges, chunk_days)
-        out = old if old is not None else normalize_bars([])
-        if frames:
-            out = self.merge(symbol, pd.concat(frames))
-        # la marca va al final: si guardar las velas falla, no queda
-        # anotado como pedido algo que no está
-        self._mark_checked(symbol, start)
-        return out
-
-    def _bajar(self, client, symbol: str, ranges, chunk_days: int) -> list[pd.DataFrame]:
-        frames = []
-        for lo, hi in ranges:
-            cur = lo
-            while cur <= hi:
-                stop = min(hi, cur + timedelta(days=chunk_days))
-                rows = client.bars(symbol, self.market, cur, stop)
-                if len(rows):
-                    frames.append(normalize_bars(rows))
-                cur = stop + timedelta(days=1)
-        return frames
-
-    def redescargar(
-        self, client, symbol: str, start: date, end: date | None = None, chunk_days: int = 365
-    ) -> pd.DataFrame:
-        """Baja todo de nuevo y recién entonces reemplaza lo guardado.
-
-        Si la descarga falla o no trae nada, queda la historia anterior.
-        """
-        end = end or datetime.now(ART).date()
-        frames = self._bajar(client, symbol, [(start, end)], chunk_days)
-        new = pd.concat(frames) if frames else normalize_bars([])
-        if new.empty:
-            raise RuntimeError(
-                f"La fuente no devolvió velas de {symbol.upper()}: dejo la historia que ya tenías"
-            )
-        new = new[~new.index.duplicated(keep="last")].sort_index()
-        self.save(symbol, new)
-        self._mark_checked(symbol, start)
-        return new
-
-    def import_csv(self, symbol: str, file: str | Path) -> pd.DataFrame:
-        """Importa velas desde un archivo CSV."""
-        return self.merge(symbol, read_bars_csv(Path(file).read_text(encoding="utf-8-sig")))
 
 
 def quality_report(df: pd.DataFrame) -> list[str]:

@@ -727,10 +727,6 @@ class NewsDB:
         }
 
 
-def _f(v):
-    return None if v is None or (isinstance(v, float) and not np.isfinite(v)) else float(v)
-
-
 # ---- recolección -----------------------------------------------------
 def collect(
     db: NewsDB,

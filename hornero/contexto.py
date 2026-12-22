@@ -544,13 +544,17 @@ def evidence(returns: pd.Series, lab: pd.DataFrame, today: dict) -> dict:
     scope = "tendencia y volatilidad"
     if mask.sum() < 60:
         mask, scope = lab["tendencia"] == t, "solo tendencia"
-    out = {"dias": int(mask.sum()), "parecido": scope}
+    out = {
+        "dias": int(mask.sum()),
+        "parecido": scope,
+        "desde": str(lab["tendencia"].first_valid_index().date()) if len(lab.dropna()) else None,
+    }
     if mask.sum() >= 60:
         x = r[mask]
         sd = x.std()
         out.update(
             {
-                "retorno_anual": float(x.mean() * TRADING_DAYS),
+                "retorno": float((1 + x).prod() - 1),  # de todos esos días juntos
                 "sharpe": float(x.mean() / sd * math.sqrt(TRADING_DAYS)) if sd > 0 else 0.0,
             }
         )

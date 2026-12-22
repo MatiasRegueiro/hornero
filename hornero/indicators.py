@@ -37,13 +37,6 @@ def rsi(s: pd.Series, n: int = 14) -> pd.Series:
     return (100 - 100 / (1 + rs)).fillna(100.0).where(up.notna())
 
 
-def macd(s: pd.Series, fast: int = 12, slow: int = 26, signal: int = 9) -> pd.DataFrame:
-    """MACD con su señal y su histograma."""
-    line = ema(s, fast) - ema(s, slow)
-    sig = line.ewm(span=signal, adjust=False).mean()
-    return pd.DataFrame({"macd": line, "senal": sig, "histograma": line - sig})
-
-
 def bollinger(s: pd.Series, n: int = 20, k: float = 2.0) -> pd.DataFrame:
     """Bandas de Bollinger: media ± `k` desvíos."""
     m = sma(s, n)
@@ -66,68 +59,7 @@ def atr(df: pd.DataFrame, n: int = 20) -> pd.Series:
     return true_range(df).rolling(n, min_periods=n).mean()
 
 
-def donchian(df: pd.DataFrame, n: int) -> pd.DataFrame:
-    """Canal de Donchian: máximo y mínimo de las últimas `n` ruedas.
-
-    Sin contar la actual.
-    """
-    return pd.DataFrame(
-        {
-            "maximo": df["high"].rolling(n).max().shift(1),
-            "minimo": df["low"].rolling(n).min().shift(1),
-        }
-    )
-
-
-def keltner(df: pd.DataFrame, n: int = 20, k: float = 2.25) -> pd.DataFrame:
-    """Canal de Keltner: media exponencial ± k·ATR.
-
-    Es el que usa Grimes.
-    """
-    m = ema(df["close"], n)
-    a = atr(df, n)
-    return pd.DataFrame({"media": m, "superior": m + k * a, "inferior": m - k * a})
-
-
-def adx(df: pd.DataFrame, n: int = 14) -> pd.Series:
-    """Índice direccional medio de Wilder.
-
-    Fuerza de la tendencia (Achelis).
-    """
-    up = df["high"].diff()
-    dn = -df["low"].diff()
-    plus = pd.Series(np.where((up > dn) & (up > 0), up, 0.0), index=df.index)
-    minus = pd.Series(np.where((dn > up) & (dn > 0), dn, 0.0), index=df.index)
-    tr = true_range(df).ewm(alpha=1 / n, adjust=False).mean()
-    pdi = 100 * plus.ewm(alpha=1 / n, adjust=False).mean() / tr
-    mdi = 100 * minus.ewm(alpha=1 / n, adjust=False).mean() / tr
-    dx = 100 * (pdi - mdi).abs() / (pdi + mdi).replace(0, np.nan)
-    return dx.ewm(alpha=1 / n, adjust=False, min_periods=2 * n).mean()
-
-
-def ewma_volatility(returns: pd.Series, span: int = 36) -> pd.Series:
-    """Volatilidad diaria por media exponencial.
-
-    La que usa Carver para dimensionar.
-    """
-    return returns.ewm(span=span, adjust=False, min_periods=span // 2).std()
-
-
 # ---- Ehlers ----------------------------------------------------------
-def supersmoother(s: pd.Series, period: int = 10) -> pd.Series:
-    """Filtro SuperSmoother de dos polos.
-
-    Ehlers, Cycle Analytics, cap. 3.
-    """
-    a1 = math.exp(-1.414 * math.pi / period)
-    b1 = 2 * a1 * math.cos(1.414 * math.pi / period)
-    c2, c3 = b1, -a1 * a1
-    c1 = 1 - c2 - c3
-    x = s.to_numpy(dtype=float)
-    out = np.copy(x)
-    for i in range(2, len(x)):
-        out[i] = c1 * (x[i] + x[i - 1]) / 2 + c2 * out[i - 1] + c3 * out[i - 2]
-    return pd.Series(out, index=s.index)
 
 
 def decycler(s: pd.Series, period: int = 60) -> pd.Series:

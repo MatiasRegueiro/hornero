@@ -187,7 +187,7 @@ def test_la_pc_solo_hace_lecturas(tmp_path):
     cliente = IOLClient("u", "c")
     for ruta in ("/broker/orders", "/broker/mutual-funds/subscriptions"):
         with pytest.raises(IOLError, match="Bloqueado"):
-            cliente._request("POST", ruta, json={})
+            cliente._request("POST", ruta)
     with pytest.raises(IOLError, match="Bloqueado"):
         cliente._request("DELETE", "/broker/orders/1")
 

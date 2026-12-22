@@ -79,15 +79,15 @@ def test_paper_recorre_el_libro_y_reintenta(market, registry, cfg, tmp_path):
         {"AAA": ([(4990.0, 100)], [(5000.0, 20), (5010.0, 10)])},
         {"AAA": 5005.0, "AL30": 1.5e5, "AL30D": 100.0},
     )
-    r1 = pt.run(today=today, source=src, update=False)
+    r1 = pt.run(today=today, source=src)
     assert [(f.qty, f.price) for f in r1["fills"]] == [(20, 5000.0), (10, 5010.0)]
     assert len(r1["pending"]) == 1 and r1["pending"][0].remaining == 20
     # misma rueda, sin puntas: queda pendiente y no se generan señales
     # nuevas
-    r2 = pt.run(today=today, source=FakeSource({}, {}), update=False)
+    r2 = pt.run(today=today, source=FakeSource({}, {}))
     assert not r2["fills"] and len(r2["pending"]) == 1
     # aparecen puntas: completa
-    r3 = pt.run(today=today, source=FakeSource({"AAA": ([], [(5020.0, 100)])}, {}), update=False)
+    r3 = pt.run(today=today, source=FakeSource({"AAA": ([], [(5020.0, 100)])}, {}))
     assert [(f.qty, f.price) for f in r3["fills"]] == [(20, 5020.0)]
     st = json.loads((tmp_path / "p" / "estado.json").read_text(encoding="utf-8"))
     assert st["portfolio"]["positions"]["AAA"]["qty"] == 50 and st["runs"] == 3
@@ -99,8 +99,8 @@ def test_paper_vence_lo_no_ejecutado_cuando_hay_rueda_nueva(market, registry, cf
     data, store = market
     idx = data["AAA"].index
     pt = PaperTrader(CompraFija(), cfg, store, registry, tmp_path / "p")
-    pt.run(today=idx[200].date(), source=FakeSource({}, {}), update=False)  # sin puntas
-    r = pt.run(today=idx[201].date(), source=FakeSource({}, {}), update=False)  # rueda nueva
+    pt.run(today=idx[200].date(), source=FakeSource({}, {}))  # sin puntas
+    r = pt.run(today=idx[201].date(), source=FakeSource({}, {}))  # rueda nueva
     assert not r["pending"]  # venció
     ords = pd.read_csv(tmp_path / "p" / "ordenes.csv")
     assert ords.iloc[0]["status"] == "cancelled"

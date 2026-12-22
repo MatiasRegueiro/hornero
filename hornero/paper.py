@@ -2,15 +2,14 @@
 
 Con precios reales de IOL y plata ficticia.
 
-Cada corrida (ideal: una vez por día con el mercado abierto):
-  1. actualiza las velas diarias desde IOL;
-  2. si hay una rueda nueva cerrada, cancela lo que quedó sin ejecutar
+Cada corrida (una vez por día hábil, con las puntas que leyó tu PC):
+  1. si hay una rueda nueva cerrada, cancela lo que quedó sin ejecutar
      de la señal anterior y le pide señales nuevas a la estrategia (con
      datos hasta esa rueda);
-  3. ejecuta las órdenes pendientes contra las puntas reales (recorre el
+  2. ejecuta las órdenes pendientes contra las puntas reales (recorre el
      libro nivel por nivel);
-  4. valúa la cartera con los últimos precios y guarda todo en
-     paper/<estrategia>/.
+  3. valúa la cartera con los últimos precios y guarda todo en la
+     carpeta de la cuenta.
 Antes de todo eso, si una especie en cartera tuvo un split o un cambio
 de ratio, ajusta la cantidad: 14 CEDEARs que se dividen 10 a 1 pasan a
 ser 140. Y no deja que dos corridas usen la misma cuenta a la vez.
@@ -23,7 +22,7 @@ import csv
 import json
 import logging
 import math
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -51,24 +50,6 @@ log = logging.getLogger(__name__)
 
 
 # ---- fuentes de mercado ----------------------------------------------
-class LiveSource:
-    """Puntas y precios reales desde la API REST de IOL."""
-
-    def __init__(self, client, market: str, term: str):
-        """Usa el cliente de IOL en el mercado y plazo dados."""
-        self.client, self.market, self.term = client, market, term
-
-    def book(self, symbol: str):
-        """Puntas de compra y venta de ahora."""
-        from .client import parse_depth
-
-        return parse_depth(self.client.depth(symbol, self.market, self.term))
-
-    def last(self, symbol: str) -> float | None:
-        """Último precio de ahora."""
-        from .client import parse_quote
-
-        return parse_quote(self.client.quote(symbol, self.market, self.term)).get("last")
 
 
 class FotoDelLibro:
@@ -191,7 +172,6 @@ class PaperTrader:
         store: BarStore,
         registry: InstrumentRegistry,
         folder: str | Path,
-        client=None,
         simulated: bool = False,
         series: dict[str, pd.Series] | None = None,
     ):
@@ -199,7 +179,6 @@ class PaperTrader:
         self.s, self.cfg, self.store, self.reg = strategy, cfg, store, registry
         self.series = series or {}
         self.acct = PaperAccount(Path(folder))
-        self.client = client
         self.simulated = simulated
         self.costs = CostModel(cfg)
         m = cfg["mep"]
@@ -239,26 +218,7 @@ class PaperTrader:
             "runs": 0,
         }
 
-    def update_data(self, today: date) -> None:
-        """Baja las velas nuevas de las especies."""
-        if self.client is None:
-            return
-        from .paralelo import threads
-
-        days = int(self.cfg["paper"].get("historia_inicial_dias", 730))
-
-        def one(sym):
-            try:
-                self.store.update(self.client, sym, today - timedelta(days=days), today)
-                return None
-            except Exception as e:  # noqa: BLE001 - se avisa y se sigue con lo que haya
-                return f"AVISO: no pude actualizar velas de {sym}: {e}"
-
-        for msg in threads(self.symbols, one, workers=3):
-            if msg:
-                self._say(msg)
-
-    def run(self, today: date | None = None, source=None, update: bool = True) -> dict:
+    def run(self, today: date | None = None, source=None) -> dict:
         """Ejecuta las órdenes pendientes y genera las nuevas.
 
         Una sola corrida a la vez por cuenta: la tarea programada y el
@@ -266,28 +226,23 @@ class PaperTrader:
         """
         nombre = f"La cuenta «{self.acct.folder.name}»"
         with candado(self.acct.folder / "corriendo.lock", nombre):
-            return self._correr(today or datetime.now(ART).date(), source, update)
+            return self._correr(today or datetime.now(ART).date(), source)
 
-    def _correr(self, today: date, source, update: bool) -> dict:
+    def _correr(self, today: date, source) -> dict:
         if not self.s.paper_ok:
             raise RuntimeError(
                 f"La estrategia «{self.s.name}» usa precios estimados y no se puede correr en "
                 "paper"
             )
-        if update:
-            self.update_data(today)
         data, missing = self.store.load_many(self.symbols)
         if missing:
             raise RuntimeError(
-                f"Faltan velas de {', '.join(missing)}. Descargalas desde la página Datos."
+                f"Faltan precios de {', '.join(missing)}: los baja tu PC la próxima vez."
             )
         cutoff = pd.Timestamp(today)
         past = {k: v[v.index < cutoff] for k, v in data.items()}  # solo ruedas ya cerradas
         if source is None:
-            if self.simulated:
-                source = SimulatedSource(data, cutoff, self.cfg, self.reg)
-            else:
-                source = LiveSource(self.client, self.store.market, self.cfg["ejecucion"]["plazo"])
+            source = SimulatedSource(data, cutoff, self.cfg, self.reg)
         st = self._estado()
         pf = Portfolio.from_dict(st["portfolio"])
         pending = [Order.from_dict(o) for o in st["pending"]]
@@ -580,7 +535,7 @@ def replay(
     backtest.
     """
     s = strategy_factory()
-    pt = PaperTrader(s, cfg, store, registry, folder, client=None, simulated=True)
+    pt = PaperTrader(s, cfg, store, registry, folder, simulated=True)
     data, _ = store.load_many(pt.symbols)
     days = sorted(
         set().union(*[df.index for k, df in data.items() if k in {u.upper() for u in s.universe}])
@@ -588,5 +543,5 @@ def replay(
     out = []
     for d in days:
         if pd.Timestamp(start) <= d <= pd.Timestamp(end):
-            out.append(pt.run(today=d.date(), update=False))
+            out.append(pt.run(today=d.date()))
     return out
