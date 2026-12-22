@@ -56,9 +56,11 @@ jobs:
       - name: Seguridad de los flujos de Actions
         run: uv run zizmor --no-online-audits .github
 
+      # Los que corren con tus datos: en GitHub (datos, ia) y en la PC (pc).
       - name: Vulnerabilidades conocidas en los paquetes
         run: |
-          uv export -q --no-hashes --no-emit-project --group ia > paquetes.txt
+          uv export -q --no-hashes --no-emit-project --no-default-groups \
+            --group datos --group ia --group pc > paquetes.txt
           uv run pip-audit --disable-pip --no-deps -r paquetes.txt
 
   pagina:

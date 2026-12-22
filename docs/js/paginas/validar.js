@@ -105,7 +105,7 @@ export function panelDeValidar({ pedido, ficha, conceptos, previa, alTerminar, s
     if (tipo === "permutacion") datos.permutaciones = PERMUTACIONES;
     else datos.grilla = ficha.grilla_sugerida;
     const r = ficha.lenta
-      ? await trabajoEnGitHub("validar", datos, { senal: control.signal, alCambiar: () => barra.avance(0, "Calculando en GitHub. Puede tardar media hora; podés cerrar la página, pero la respuesta se pierde.") })
+      ? await trabajoEnGitHub("validar", datos, { senal: control.signal, alCambiar: () => barra.avance(0, "Calculando en GitHub. Puede tardar media hora: no cierres esta pantalla.") })
       : await pedir("validar", datos, { senal: control.signal, avance: (parte, texto) => barra.avance(parte, texto || "Probando…") });
     lecturas[tipo] = LECTURAS[tipo](r);
     poner(fila.abajo, h("p.suave", lecturas[tipo].texto), detalle(r, ficha));
