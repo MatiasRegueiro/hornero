@@ -3,6 +3,7 @@
 Los números son inventados.
 """
 
+import base64
 import json
 from datetime import date, datetime, timedelta, timezone
 
@@ -10,6 +11,7 @@ import pytest
 
 from hornero import cartera, pc
 from hornero.client import IOLClient, IOLError
+from hornero.nube import Nube
 
 
 def posicion(simbolo, tipo, cantidad, precio, costo, valor, moneda="ARS", dia=0.5):
@@ -201,3 +203,94 @@ def test_la_pc_no_necesita_paquetes_pesados():
 
 def test_un_anio_de_historia_tambien_en_bisiesto():
     assert cartera.rango_historia(date(2028, 2, 29)) == ("2027-02-28", "2028-02-29")
+
+
+# ---- subir lo leído a GitHub -----------------------------------------
+class GitHubDePrueba:
+    """Lo justo de la API de git: blobs, árboles, commits y ramas."""
+
+    def __init__(self):
+        self.objetos, self.ramas, self.vistos = {}, {}, []
+
+    def request(self, metodo, url, json=None, headers=None, timeout=None):
+        ruta = url.split("/repos/yo/datos/")[1]
+        self.vistos.append((metodo, ruta, headers["Authorization"]))
+        return self._responder(metodo, ruta, json)
+
+    def _nuevo(self, valor):
+        sha = f"sha{len(self.objetos)}"
+        self.objetos[sha] = valor
+        return Respuesta(201, {"sha": sha})
+
+    def _responder(self, metodo, ruta, cuerpo):
+        if ruta.startswith("contents/"):
+            archivo, rama = ruta.removeprefix("contents/").split("?ref=")
+            if rama not in self.ramas:
+                return Respuesta(404)
+            arbol = self.objetos[self.objetos[self.ramas[rama]]["tree"]]
+            if archivo not in arbol:
+                return Respuesta(404)
+            return Respuesta(200, contenido=base64.b64decode(self.objetos[arbol[archivo]]))
+        if ruta.startswith("git/ref/heads/"):
+            sha = self.ramas.get(ruta.rsplit("/", 1)[1])
+            return Respuesta(200, {"object": {"sha": sha}}) if sha else Respuesta(404)
+        if metodo == "GET" and ruta.startswith("git/commits/"):
+            return Respuesta(200, {"tree": {"sha": self.objetos[ruta.rsplit("/", 1)[1]]["tree"]}})
+        if ruta == "git/blobs":
+            return self._nuevo(cuerpo["content"])
+        if ruta == "git/trees":
+            arbol = dict(self.objetos.get(cuerpo.get("base_tree"), {}))
+            arbol.update({h["path"]: h["sha"] for h in cuerpo["tree"]})
+            return self._nuevo(arbol)
+        if ruta == "git/commits":
+            assert cuerpo["parents"] == []  # una rama con un solo commit
+            return self._nuevo(cuerpo)
+        rama = (cuerpo.get("ref") or ruta).rsplit("/", 1)[1]
+        self.ramas[rama] = cuerpo["sha"]
+        return Respuesta(200, {})
+
+
+class Respuesta:
+    def __init__(self, estado, datos=None, contenido=b""):
+        self.status_code, self.datos, self.content = estado, datos, contenido
+
+    def json(self):
+        return self.datos
+
+
+def test_la_pc_lee_el_pedido_y_sube_lo_leido(tmp_path, capsys):
+    github = GitHubDePrueba()
+
+    def abrir(rama):
+        return Nube("yo/datos", "permiso", rama, github)
+
+    pedido = tmp_path / "pedido.json"
+    pedido.write_text('{"velas": {"GGAL": "2026-12-15"}, "puntas": ["GGAL"]}')
+    abrir("publicado").guardar({"web/pedido.json": pedido}, "x")
+    assert pc.con_la_nube("yo/datos", ["velas", "cuenta"], "", abrir, IOLDePrueba()) == 0
+    assert "GGAL" in json.loads(abrir("pc").leer("velas.json"))["especies"]
+    # la segunda lectura no pisa lo que no volvió a leer
+    assert pc.con_la_nube("yo/datos", ["puntas"], "", abrir, IOLDePrueba()) == 0
+    assert abrir("pc").leer("cuenta.json")
+    estado = json.loads(abrir("pc").leer("estado.json"))
+    assert set(estado) == {"velas", "cuenta", "puntas"}
+    dicho = capsys.readouterr().out
+    assert "cuenta: bien" in dicho
+    assert "1.2" not in dicho  # ni montos ni tenencias en el registro
+    assert "SPY" not in dicho
+
+
+def test_la_nube_rechaza_nombres_raros():
+    for repo, rama in (("yo/datos/../otro", "pc"), ("yo/datos", "../main")):
+        with pytest.raises(ValueError, match="inválido"):
+            Nube(repo, "x", rama, GitHubDePrueba())
+
+
+def test_un_error_de_github_no_muestra_el_permiso():
+    class Caido:
+        def request(self, *_, **__):
+            return Respuesta(403, {})
+
+    with pytest.raises(OSError, match="403") as e:
+        Nube("yo/datos", "secreto", "pc", Caido()).leer("x.json")
+    assert "secreto" not in str(e.value)

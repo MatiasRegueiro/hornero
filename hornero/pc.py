@@ -13,8 +13,11 @@ leer, y deja lo leído en archivos que suben al repositorio privado:
 Qué leer lo dice `pedido.json`, que arma GitHub. El cliente bloquea
 cualquier pedido que no sea de lectura: no existe forma de operar.
 
-Uso:  python -m hornero.pc cuenta velas puntas --pedido P --salida S
+Uso:  python -m hornero.pc cuenta velas puntas --repo dueño/nombre
       python -m hornero.pc usuario     (guarda tu usuario de IOL)
+
+Con --repo lee el pedido de GitHub y sube lo leído (con el permiso de la
+corrida, en GITHUB_TOKEN). Sin --repo, deja todo en la carpeta --salida.
 """
 
 from __future__ import annotations
@@ -22,8 +25,10 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import re
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -206,19 +211,45 @@ def principal(argumentos=None) -> int:
 
     p = argparse.ArgumentParser(prog="hornero.pc", description="Lee IOL (no opera).")
     p.add_argument("tareas", nargs="+", choices=[*TAREAS, "usuario"])
+    p.add_argument("--repo", default="")
     p.add_argument("--pedido", type=Path)
-    p.add_argument("--salida", type=Path, default=Path("salida"))
+    p.add_argument("--salida", type=Path)
     p.add_argument("--especie", default="")
     a = p.parse_args(argumentos)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     certificados_del_sistema()
     if "usuario" in a.tareas:
         return pedir_usuario()
-    pedido = {}
-    if a.pedido and a.pedido.exists():
-        pedido = json.loads(a.pedido.read_text(encoding="utf-8"))
-    fallas = correr(a.tareas, pedido, a.salida, a.especie)
+    if a.repo:
+        return con_la_nube(a.repo, a.tareas, a.especie)
+    pedido = json.loads(a.pedido.read_text(encoding="utf-8")) if a.pedido else {}
+    fallas = correr(a.tareas, pedido, a.salida or Path("salida"), a.especie)
     return 1 if fallas == len(a.tareas) else 0
+
+
+def con_la_nube(repo: str, tareas: list[str], especie: str, abrir=None, cliente=None) -> int:
+    """Lee el pedido de GitHub, lee IOL y sube el resultado."""
+    from .nube import Nube
+
+    permiso = os.environ.get("GITHUB_TOKEN", "")
+    abrir = abrir or (lambda rama: Nube(repo, permiso, rama))
+    pedido = json.loads(abrir("publicado").leer("web/pedido.json") or b"{}")
+    destino = abrir("pc")
+    with tempfile.TemporaryDirectory() as carpeta:
+        salida = Path(carpeta)
+        previo = destino.leer("estado.json")
+        if previo:
+            (salida / "estado.json").write_bytes(previo)
+        fallas = correr(tareas, pedido, salida, especie, cliente)
+        archivos = {f.name: f for f in sorted(salida.glob("*.json"))}
+        destino.guardar(archivos, f"Leído de IOL: {', '.join(tareas)}")
+        estado = json.loads((salida / "estado.json").read_text(encoding="utf-8"))
+    for tarea in tareas:  # sin montos ni tenencias: queda en el registro de la corrida
+        t = estado[tarea]
+        print(f"{tarea}: {'bien' if t['ok'] else t['error']}")
+        if t.get("fallaron"):
+            print(f"  no respondieron: {', '.join(t['fallaron'])}")
+    return 1 if fallas == len(tareas) else 0
 
 
 if __name__ == "__main__":
