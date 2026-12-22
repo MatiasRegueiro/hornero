@@ -380,6 +380,7 @@ class Backtest:
             self.warnings.append(f"Sin datos del benchmark {b}: no se compara.")
         elif b and closes[b].notna().any():
             usd = closes[b] / mep if self.reg.get(b).currency == "ARS" else closes[b]
+            usd = cupones.con_reinversion(b, usd)
             bench = (usd / usd.dropna().iloc[0] * equity["equity_usd"].iloc[0]).rename(b)
             metrics["benchmark_USD"] = performance(bench.dropna(), rf_usd)
         trips = round_trips(fills_df)

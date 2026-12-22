@@ -17,6 +17,8 @@ from __future__ import annotations
 import calendar
 from datetime import date
 
+import pandas as pd
+
 # tasa anual, fecha de emisión (los pagos son semestrales desde ahí) y
 # amortizaciones (fecha: % del nominal)
 CRONOGRAMAS: dict[str, dict] = {
@@ -133,3 +135,22 @@ def acreditar(portfolio, desde: date, hasta: date) -> list[dict]:
             portfolio.cash["USD"] = portfolio.cash.get("USD", 0.0) + usd
             out.append({"fecha": d.isoformat(), "especie": sym, "dolares": round(usd, 2)})
     return out
+
+
+def con_reinversion(symbol: str, precios: pd.Series) -> pd.Series:
+    """Cuánto vale la ON si lo cobrado se vuelve a invertir en ella.
+
+    `precios`: en dólares por cada 100 nominales, uno por rueda. Sirve
+    para comparar: solo con el precio, comprar una ON y esperar parece
+    no ganar nada, porque lo que rinde son los cupones. Si la especie no
+    tiene cronograma, devuelve los precios como vinieron.
+    """
+    validos = precios.dropna()
+    if not tiene(symbol) or len(validos) < 2:
+        return precios
+    fechas = validos.index
+    cobrado = pd.Series(0.0, index=fechas)
+    for d, monto in pagos(symbol, fechas[0].date(), fechas[-1].date()):
+        cobrado.iloc[fechas.searchsorted(pd.Timestamp(d))] += monto
+    diario = (validos + cobrado) / validos.shift(1)
+    return (diario.fillna(1.0).cumprod() * validos.iloc[0]).reindex(precios.index)

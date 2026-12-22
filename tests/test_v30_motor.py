@@ -450,6 +450,16 @@ def test_cupones_con_la_tasa_exacta(especie, cupon):
     assert sum(a for _, _, a in cupones.calendario(especie)) == 100
 
 
+def test_comparar_contra_una_on_cuenta_los_cupones():
+    dias = calendario.ruedas("2025-02-03", "2025-10-31")
+    precio = pd.Series(100.0, index=dias)
+    con = cupones.con_reinversion("YMCXO", precio)  # paga el 11/3 y el 11/9
+    assert con.loc["2025-03-10"] == 100
+    assert con.loc["2025-03-11"] == pytest.approx(104.375)
+    assert con.iloc[-1] == pytest.approx(100 * 1.04375**2)
+    assert cupones.con_reinversion("GGAL", precio) is precio
+
+
 # ---- 12. cuándo se conoce cada dato ----------------------------------
 def test_las_monedas_de_fred_se_publican_una_vez_por_semana():
     spec = fuentes.SERIES["real_brasil"]
