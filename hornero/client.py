@@ -35,7 +35,7 @@ import requests
 log = logging.getLogger(__name__)
 
 BASE_URL = "https://api.iolinversiones.com"
-KEYRING_SERVICE = "iolsim-iol"
+KEYRING_SERVICE = "iolsim-iol"  # el nombre de siempre: así sirve el usuario ya guardado
 
 
 class IOLError(RuntimeError):

@@ -36,19 +36,19 @@ ia = ["torch>=2.15.0", "transformers>=5.24.1"]
 pruebas = ["pytest>=9.2.0"]
 
 [project.scripts]
-hornero = "iolsim.__main__:main"
+hornero = "hornero.__main__:main"
 
 [tool.setuptools]
-packages = ["iolsim", "iolsim.estrategias", "iolsim.web"]
+packages = ["hornero", "hornero.estrategias", "hornero.web"]
 
 [tool.setuptools.package-data]
-"iolsim.web" = ["static/*"]
+"hornero.web" = ["static/*"]
 
 # ---- estilo: PEP 8 (código hasta 99 caracteres, comentarios y docstrings hasta 72) y PEP 257 ----
 [tool.ruff]
 line-length = 99
 target-version = "py313"            # sintaxis compatible con las herramientas; el programa usa 3.15
-extend-exclude = ["iolsim/web/static"]
+extend-exclude = ["hornero/web/static"]
 
 [tool.ruff.lint]
 select = [
@@ -86,5 +86,5 @@ testpaths = ["tests"]
 filterwarnings = ["error::DeprecationWarning", "error::FutureWarning"]
 
 [tool.bandit]
-exclude_dirs = ["tests", "iolsim/web/static"]
+exclude_dirs = ["tests", "hornero/web/static"]
 skips = ["B404", "B603"]

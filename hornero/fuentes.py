@@ -51,6 +51,7 @@ from . import calendario
 from .archivos import escribir
 from .byma import use_system_certificates
 from .data import ART
+from .efectivo import FONDOS
 
 log = logging.getLogger(__name__)
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Hornero/3.0 (simulador)"
@@ -414,29 +415,17 @@ SERIES |= {
     }
     for numero, sid, nombre, grupo, unidad, cuando in VARIABLES_BCRA
 }
-# Fondos de dinero para la plata sin invertir (ver `efectivo.py`)
+# Fondos para la plata sin invertir (ver `efectivo.py`)
 SERIES |= {
-    sid: {
-        "nombre": nombre,
+    f.serie: {
+        "nombre": f.nombre,
         "grupo": "Fondos",
         "fuente": "argentinadatos_fci",
-        "ruta": ruta,
+        "ruta": f.ruta,
         "publicacion": 1,
         "ayuda": "concepto:fondo_dinero",
     }
-    for sid, nombre, ruta in (
-        (
-            "fondo_premier_pesos",
-            "Premier Renta Corto Plazo en Pesos",
-            "premier-renta-cp-en-pesos-clase-b",
-        ),
-        (
-            "fondo_adcap_pesos",
-            "Adcap Ahorro Pesos",
-            "adcap-ahorro-pesos-fondo-de-dinero-clase-a",
-        ),
-        ("fondo_adcap_dolares", "Adcap Ahorro Dólares", "adcap-ahorro-dolares-clase-d"),
-    )
+    for f in FONDOS.values()
 }
 
 

@@ -11,6 +11,7 @@ import threading
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from . import cedears
 from .archivos import escribir
 from .cupones import ONS
 
@@ -196,6 +197,15 @@ class InstrumentRegistry:
                 kind=f["kind"],
                 currency=f["currency"],
                 divisor=float(f["divisor"]),
+                market=self.market,
+                source="tabla",
+            )
+        if cedears.buscar(s):  # la lista oficial de BYMA
+            en_dolares = s not in cedears.todos()  # AAPLD, AAPLC
+            return Instrument(
+                s,
+                kind="cedear",
+                currency="USD" if en_dolares else "ARS",
                 market=self.market,
                 source="tabla",
             )

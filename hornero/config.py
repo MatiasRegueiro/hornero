@@ -173,7 +173,7 @@ class Config(dict):
             if destino not in DESTINOS or (destino == "plazo_fijo" and moneda == "USD"):
                 raise ValueError(f"Destino desconocido para el efectivo en {moneda}: {destino}")
             if fondo not in FONDOS or FONDOS[fondo].moneda != moneda:
-                raise ValueError(f"{fondo} no es un fondo de dinero en {moneda} que conozca")
+                raise ValueError(f"{fondo} no es un fondo en {moneda} que conozca")
 
     def validate(self) -> None:
         """Revisa que los ajustes tengan valores válidos."""

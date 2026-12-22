@@ -11,18 +11,18 @@ import pandas as pd
 import pytest
 from conftest import make_bars
 
-from iolsim import allocation as al
-from iolsim import indicators as ind
-from iolsim import ml
-from iolsim import options as opt
-from iolsim.backtest import Backtest, result_to_dict
-from iolsim.config import Config
-from iolsim.costs import CostModel
-from iolsim.data import mep_series
-from iolsim.instruments import InstrumentRegistry
-from iolsim.portfolio import Portfolio
-from iolsim.risk import monte_carlo, optimal_f, round_trips, trade_quality
-from iolsim.strategy import Context, Strategy, builtin_strategies
+from hornero import allocation as al
+from hornero import indicators as ind
+from hornero import ml
+from hornero import options as opt
+from hornero.backtest import Backtest, result_to_dict
+from hornero.config import Config
+from hornero.costs import CostModel
+from hornero.data import mep_series
+from hornero.instruments import InstrumentRegistry
+from hornero.portfolio import Portfolio
+from hornero.risk import monte_carlo, optimal_f, round_trips, trade_quality
+from hornero.strategy import Context, Strategy, builtin_strategies
 
 
 # ---- indicadores -----------------------------------------------------
@@ -206,7 +206,7 @@ def test_computed_es_igual_al_calculo_directo(market, registry, cfg):
 # ---- catálogo completo -----------------------------------------------
 @pytest.fixture(scope="module")
 def mercado_completo():
-    from iolsim.estrategias import ACCIONES, BONOS, CEDEARS, ONS
+    from hornero.estrategias import ACCIONES, BONOS, CEDEARS, ONS
 
     syms = sorted(set(ACCIONES + CEDEARS + BONOS + ONS))
     data = {
@@ -279,7 +279,7 @@ def test_todas_las_estrategias_corren(sid, mercado_completo):
 
 
 def test_validacion_walk_forward_y_permutacion(market, registry, cfg):
-    from iolsim.validation import permutation_test, walk_forward
+    from hornero.validation import permutation_test, walk_forward
 
     class T(Strategy):
         universe = ["AAA"]

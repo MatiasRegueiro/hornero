@@ -2,7 +2,7 @@
 
 Backtest y paper trading con datos de IOL.
 
-El paquete se sigue llamando iolsim. Nunca envía órdenes reales.
+El paquete se sigue llamando hornero. Nunca envía órdenes reales.
 """
 
 __all__ = ["Strategy", "Context"]
@@ -10,10 +10,10 @@ __version__ = "2.5.0"
 
 
 def __getattr__(name):
-    # carga diferida: `python -m iolsim.actualizar` tiene que funcionar
+    # carga diferida: `python -m hornero.actualizar` tiene que funcionar
     # antes de que estén instaladas las librerías
     if name in ("Strategy", "Context"):
         from . import strategy
 
         return getattr(strategy, name)
-    raise AttributeError(f"module 'iolsim' has no attribute {name!r}")
+    raise AttributeError(f"module 'hornero' has no attribute {name!r}")

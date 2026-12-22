@@ -90,7 +90,7 @@ def update_libraries() -> bool:
     )
     flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
     subprocess.call(
-        [str(python), "-m", "iolsim.actualizar", "--pausa-si-falla"], cwd=ROOT, creationflags=flags
+        [str(python), "-m", "hornero.actualizar", "--pausa-si-falla"], cwd=ROOT, creationflags=flags
     )
     return not actualizar.missing()
 

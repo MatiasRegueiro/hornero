@@ -14,9 +14,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from iolsim.config import Config  # noqa: E402
-from iolsim.data import BarStore  # noqa: E402
-from iolsim.instruments import InstrumentRegistry  # noqa: E402
+from hornero.config import Config  # noqa: E402
+from hornero.data import BarStore  # noqa: E402
+from hornero.instruments import InstrumentRegistry  # noqa: E402
 
 
 def make_bars(start="2024-01-02", n=300, s0=1000.0, mu=0.0005, sigma=0.02, vol=1e6, seed=0):
@@ -90,7 +90,7 @@ def web(tmp_path_factory):
     a = d.mul(fx, axis=0)
     a["volume"] = 1e8
     store.merge("AL30", a)
-    from iolsim.web import server as srv
+    from hornero.web import server as srv
 
     srv.Handler.app = app = srv.App(root)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.Handler)

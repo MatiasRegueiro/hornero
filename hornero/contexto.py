@@ -648,7 +648,7 @@ def run_backtest(task: tuple) -> tuple[str, pd.Series | None, str | None]:
     except Exception as e:
         import traceback
 
-        logging.getLogger("iolsim").error(
+        logging.getLogger("hornero").error(
             "La estrategia %s falló en el análisis de contexto:\n%s", sid, traceback.format_exc()
         )
         return (

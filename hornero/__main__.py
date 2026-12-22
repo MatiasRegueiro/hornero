@@ -1,10 +1,10 @@
 """Punto de entrada.
 
-python -m iolsim            abre la aplicación en el navegador (con una
+python -m hornero            abre la aplicación en el navegador (con una
     consola: cerrala para salir)
-pythonw -m iolsim abrir     lo mismo, sin consola (lo usa el ícono del
+pythonw -m hornero abrir     lo mismo, sin consola (lo usa el ícono del
     escritorio)
-python -m iolsim paper      corre todas las cuentas de paper activas (lo
+python -m hornero paper      corre todas las cuentas de paper activas (lo
     usa la tarea programada)
 """
 

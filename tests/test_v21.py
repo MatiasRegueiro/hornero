@@ -8,10 +8,10 @@ from datetime import UTC, datetime, timedelta, timezone
 import pandas as pd
 import pytest
 
-from iolsim.backtest import Backtest
-from iolsim.paralelo import threads
-from iolsim.strategy import make_strategy
-from iolsim.validation import StrategySpec, permutation_test, run_sweep
+from hornero.backtest import Backtest
+from hornero.paralelo import threads
+from hornero.strategy import make_strategy
+from hornero.validation import StrategySpec, permutation_test, run_sweep
 
 
 def test_parametros_fuera_de_rango_y_no_numericos():
@@ -27,7 +27,7 @@ def test_parametros_fuera_de_rango_y_no_numericos():
 
 
 def test_todas_las_estrategias_se_crean_con_sus_valores_por_defecto():
-    from iolsim.strategy import builtin_strategies
+    from hornero.strategy import builtin_strategies
 
     for sid in builtin_strategies():
         make_strategy(sid, {})
@@ -79,7 +79,7 @@ def test_mep_de_respaldo_sin_el_par_de_bonos(market, registry, cfg):
 
 
 def test_orden_de_una_especie_sin_velas_se_cancela(market, registry, cfg):
-    from iolsim.strategy import Strategy
+    from hornero.strategy import Strategy
 
     class Rara(Strategy):
         universe = ["AAA"]
@@ -98,7 +98,7 @@ def test_orden_de_una_especie_sin_velas_se_cancela(market, registry, cfg):
 
 
 def test_noticias_repetidas_cerca_de_la_medianoche_cuentan_una_vez(tmp_path):
-    from iolsim.noticias import NewsDB, Tagger
+    from hornero.noticias import NewsDB, Tagger
 
     db = NewsDB(tmp_path / "n.sqlite")
     art = timezone(timedelta(hours=-3))
@@ -123,7 +123,7 @@ def test_noticias_repetidas_cerca_de_la_medianoche_cuentan_una_vez(tmp_path):
 def test_se_cierra_solo_sin_uso(tmp_path, monkeypatch):
     import threading
 
-    from iolsim.web import server
+    from hornero.web import server
 
     monkeypatch.setattr(server, "IDLE_MINUTES", 0.02)  # 1,2 segundos
     state = tmp_path / "servidor.json"
@@ -146,11 +146,11 @@ def test_bat_del_instalador_es_legible_por_cmd():
     text = data.decode("cp850")
     for label in ("found", "nopython", "failed"):
         assert f"goto {label}" in text and f"\r\n:{label}\r\n" in text
-    assert "pythoncore-3.15-64" in text and "-m iolsim.instalar" in text
+    assert "pythoncore-3.15-64" in text and "-m hornero.instalar" in text
 
 
 def test_el_cliente_de_iol_no_puede_operar():
-    from iolsim.client import IOLClient, IOLError
+    from hornero.client import IOLClient, IOLError
 
     c = IOLClient.__new__(IOLClient)  # sin credenciales: la traba actúa antes de pedir token
     for method, path in (
@@ -165,7 +165,7 @@ def test_el_cliente_de_iol_no_puede_operar():
 def test_la_cartera_de_on_cobra_cupones(registry, cfg):
     from datetime import date
 
-    from iolsim.cupones import ONS, pagos
+    from hornero.cupones import ONS, pagos
     from tests.conftest import make_bars
 
     idx_start = "2024-10-01"

@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from iolsim import contexto as cx
+from hornero import contexto as cx
 
 
 def _walk(n=900, drift=0.0, sd=0.01, seed=3, ar=0.0):
@@ -68,8 +68,8 @@ def test_la_evidencia_usa_la_etiqueta_del_dia_anterior():
 
 
 def test_analisis_completo_con_datos_sinteticos(tmp_path):
-    from iolsim.estrategias import ACCIONES
-    from iolsim.web.server import App
+    from hornero.estrategias import ACCIONES
+    from hornero.web.server import App
 
     app = App(tmp_path)
     store = app.store()
@@ -93,7 +93,7 @@ def test_analisis_completo_con_datos_sinteticos(tmp_path):
 
 
 def test_test_del_inversor():
-    from iolsim import perfil as pf
+    from hornero import perfil as pf
 
     prudente = {q["id"]: 0 for q in pf.PREGUNTAS}
     r = pf.evaluar(prudente)
@@ -109,14 +109,14 @@ def test_test_del_inversor():
     )
     with pytest.raises(ValueError, match="Falta responder"):
         pf.evaluar({"horizonte": 1})
-    from iolsim.strategy import builtin_strategies
+    from hornero.strategy import builtin_strategies
 
     assert set(builtin_strategies()) <= set(pf.ATRIBUTOS)
 
 
 def test_perfil_en_el_servidor(tmp_path):
-    from iolsim import perfil as pf
-    from iolsim.web.server import App
+    from hornero import perfil as pf
+    from hornero.web.server import App
 
     app = App(tmp_path)
     assert app.perfil()["resultado"] is None

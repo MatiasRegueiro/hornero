@@ -11,8 +11,8 @@ import pandas as pd
 import pytest
 from conftest import make_bars
 
-from iolsim import fuentes, modelos
-from iolsim import noticias as nw
+from hornero import fuentes, modelos
+from hornero import noticias as nw
 
 RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel><title>Google News</title>
@@ -298,8 +298,8 @@ def test_redes_keras_guardan_y_cargan_sin_h5py(tmp_path, kind):
 def test_gdelt_espera_ante_429_y_corta_sin_conexion(monkeypatch):
     import requests as rq
 
-    from iolsim import noticias as nw
-    from iolsim.fuentes import FuenteError
+    from hornero import noticias as nw
+    from hornero.fuentes import FuenteError
 
     class R:
         def __init__(self, code, body='{"timeline": []}'):

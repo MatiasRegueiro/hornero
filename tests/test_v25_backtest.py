@@ -10,19 +10,19 @@ import pandas as pd
 import pytest
 from conftest import make_bars
 
-from iolsim.backtest import Backtest
-from iolsim.config import Config
-from iolsim.costs import CostModel
-from iolsim.instruments import InstrumentRegistry
-from iolsim.metrics import performance
-from iolsim.strategy import Strategy, builtin_strategies
+from hornero.backtest import Backtest
+from hornero.config import Config
+from hornero.costs import CostModel
+from hornero.instruments import InstrumentRegistry
+from hornero.metrics import performance
+from hornero.strategy import Strategy, builtin_strategies
 
 N, CUT = 520, 430  # ruedas en total y rueda donde se corta la historia
 
 
 @pytest.fixture(scope="module")
 def mercado():
-    from iolsim.estrategias import ACCIONES, BONOS, CEDEARS, ONS
+    from hornero.estrategias import ACCIONES, BONOS, CEDEARS, ONS
 
     syms = sorted(set(ACCIONES + CEDEARS + BONOS + ONS))
     data = {

@@ -27,7 +27,7 @@ from .seguridad import system_exe
 ROOT = Path(__file__).resolve().parents[1]
 VENV = ROOT / ".venv"
 LOG = ROOT / "logs" / "instalacion.log"
-ICON = ROOT / "iolsim" / "web" / "static" / "hornero.ico"
+ICON = ROOT / "hornero" / "web" / "static" / "hornero.ico"
 WINDOWS = os.name == "nt"
 
 
@@ -81,7 +81,7 @@ def install_libraries() -> bool:
     )
     say("  vas a ver el avance abajo. No cierres esta ventana.")
     say()
-    code = subprocess.call([str(venv_python()), "-m", "iolsim.actualizar", "--forzar"], cwd=ROOT)
+    code = subprocess.call([str(venv_python()), "-m", "hornero.actualizar", "--forzar"], cwd=ROOT)
     say(f"  (pip terminó con código {code})")
     return code == 0
 
@@ -121,7 +121,7 @@ foreach ($dir in @($desk, $progs)) {
     $path = Join-Path $dir 'Hornero.lnk'
     $l = $ws.CreateShortcut($path)
     $l.TargetPath = $env:HORNERO_DESTINO
-    $l.Arguments = '-m iolsim abrir'
+    $l.Arguments = '-m hornero abrir'
     $l.WorkingDirectory = $env:HORNERO_CARPETA
     $l.IconLocation = $env:HORNERO_ICONO + ',0'
     $l.Description = $env:HORNERO_DESCRIPCION
@@ -176,7 +176,7 @@ def launch() -> None:
         subprocess, "CREATE_NEW_PROCESS_GROUP", 0
     )
     subprocess.Popen(
-        [str(venv_python(windowed=True)), "-m", "iolsim", "abrir"],
+        [str(venv_python(windowed=True)), "-m", "hornero", "abrir"],
         cwd=ROOT,
         creationflags=flags,
         close_fds=True,
@@ -252,7 +252,7 @@ def main() -> int:
         )
     else:
         say(
-            "  Listo. Para abrir el programa sin ícono: .venv\\Scripts\\pythonw.exe -m iolsim "
+            "  Listo. Para abrir el programa sin ícono: .venv\\Scripts\\pythonw.exe -m hornero "
             "abrir"
         )
     if not sys.stdin or not sys.stdin.isatty():

@@ -8,11 +8,11 @@
 Reglas: la estrategia decide al cierre de cada rueda con datos hasta ese
 día (ctx.history, ctx.history_usd, ctx.computed_last) y sus órdenes se
 ejecutan en la rueda siguiente. Mirá las estrategias del catálogo en
-iolsim/estrategias/ como ejemplos completos.
+hornero/estrategias/ como ejemplos completos.
 """
 
-from iolsim import Strategy
-from iolsim import indicators as ind
+from hornero import Strategy
+from hornero import indicators as ind
 
 
 class MiEstrategia(Strategy):

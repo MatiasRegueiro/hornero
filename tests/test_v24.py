@@ -11,13 +11,13 @@ import pandas as pd
 import pytest
 from conftest import make_bars
 
-from iolsim import allocation as al
-from iolsim import calendario
-from iolsim import data as dt
-from iolsim.backtest import Backtest
-from iolsim.config import Config
-from iolsim.instruments import InstrumentRegistry
-from iolsim.strategy import builtin_strategies
+from hornero import allocation as al
+from hornero import calendario
+from hornero import data as dt
+from hornero.backtest import Backtest
+from hornero.config import Config
+from hornero.instruments import InstrumentRegistry
+from hornero.strategy import builtin_strategies
 
 
 def _market(
@@ -82,7 +82,7 @@ def test_time_return_no_concentra_en_una_sola():
 # ---- -----------------------------------------------------------------
 # Carver, Systematic Trading: multiplicadores de diversificación
 def test_multiplicadores_de_carver():
-    from iolsim.estrategias.tendencia import diversification_multiplier, ewmac_fdm
+    from hornero.estrategias.tendencia import diversification_multiplier, ewmac_fdm
 
     assert diversification_multiplier(np.full((3, 3), 0.5)) == pytest.approx(
         1.22, abs=0.01
@@ -149,7 +149,7 @@ def test_rsi_stokes_entra_al_perforar_y_sale_al_dia_siguiente():
 
 # ---- Gray y Vogel: «fip» en dos pasos --------------------------------
 def test_fip_elige_la_suba_mas_continua():
-    from iolsim.estrategias.momentum import MomentumRotacion
+    from hornero.estrategias.momentum import MomentumRotacion
 
     idx = pd.bdate_range("2022-01-03", periods=300)
     smooth = pd.Series(100 * np.exp(np.linspace(0, 0.5, 300)), index=idx)  # sube de a poco
@@ -160,7 +160,7 @@ def test_fip_elige_la_suba_mas_continua():
         * np.exp(np.random.default_rng(1).normal(0, 0.001, 300).cumsum() * 0)
         * (1 - 0.0004 * (np.arange(300) % 2))
     )  # muchos días negativos
-    from iolsim import indicators as ind
+    from hornero import indicators as ind
 
     assert ind.frog_in_pan(smooth, 252, 21) < ind.frog_in_pan(jumpy, 252, 21)
     assert "dos pasos" in " ".join(MomentumRotacion.rules)

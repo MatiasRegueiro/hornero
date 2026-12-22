@@ -31,6 +31,7 @@ from .portfolio import (
     Order,
     Portfolio,
     ejecutar_dolar,
+    encolar,
     execute,
     orden_de_ejecucion,
 )
@@ -323,6 +324,7 @@ class Backtest:
         ctx._set(cal[0], dict(zip(nombres, filas[0], strict=True)), float(mep[0]))
         self.s.initialize(ctx)
 
+        esperas = {m: efectivo.espera(self.cfg, m) for m in ("ARS", "USD")}
         pending: list[Order] = []
         all_orders: list[Order] = []
         fills: list[Fill] = []
@@ -335,8 +337,10 @@ class Backtest:
                 for moneda, f in factores.items():
                     if pf.cash[moneda] > 0:
                         pf.cash[moneda] *= f[i]
-            # 1) órdenes del cierre anterior
-            fills.extend(self._ejecutar(pending, i, day, m, pf))
+            # 1) órdenes del cierre anterior que ya tienen la plata
+            en_camino = [o for o in pending if o.espera]
+            ahora = [o for o in pending if not o.espera]
+            fills.extend(self._ejecutar(ahora, i, day, m, pf))
             # 2) cupones y amortizaciones de las ON, en dólares
             if i:
                 coupons.extend(cupones.acreditar(pf, cal[i - 1].date(), day.date()))
@@ -349,8 +353,9 @@ class Backtest:
             # 4) estrategia
             ctx._set(day, prices, m)
             self.s.on_close(ctx)
-            pending = ctx._take_orders()
-            all_orders.extend(pending)
+            nuevas = ctx._take_orders()
+            all_orders.extend(nuevas)
+            pending = encolar(nuevas, en_camino, esperas, self.reg)
         for o in pending:
             o.status, o.note = "cancelled", "generada en la última rueda del backtest"
 

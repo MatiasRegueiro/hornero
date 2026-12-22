@@ -437,7 +437,7 @@ class Context:
         `fn` recibe el DataFrame de velas (o la Serie de cierres en USD
         si `usd=True`, o las velas en USD si `usd="velas"`) y debe ser
         CAUSAL: el valor de cada fecha solo puede depender de datos
-        hasta esa fecha (todas las funciones de `iolsim.indicators` lo
+        hasta esa fecha (todas las funciones de `hornero.indicators` lo
         son). Así se calcula una sola vez en todo el backtest.
         """
         s = symbol.upper()

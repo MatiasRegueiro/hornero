@@ -29,6 +29,7 @@ class Order:
     status: str = "pending"  # pending | filled | partial | cancelled | rejected
     filled_qty: float = 0.0
     note: str = ""
+    espera: int = 0  # ruedas que faltan para que esté la plata del fondo
 
     @property
     def side(self) -> str:
@@ -271,3 +272,25 @@ def orden_de_ejecucion(order: Order) -> int:
     Ventas, venta de dólares, compras y compra de dólares.
     """
     return (1 if order.symbol == DOLAR else 0) + (2 if order.side == "buy" else 0)
+
+
+def encolar(nuevas: list[Order], en_camino: list[Order], esperas: dict, registry) -> list[Order]:
+    """Órdenes para la rueda que viene.
+
+    Con la plata en un fondo que paga a los dos días, una compra espera
+    una rueda. `en_camino` son las compras que ya estaban esperando: si
+    la estrategia vuelve a pedir la misma especie, queda la primera.
+    """
+    for o in en_camino:
+        o.espera -= 1
+    esperando = {o.symbol for o in en_camino}
+    cola = list(en_camino)
+    for o in nuevas:
+        if o.symbol in esperando:
+            o.status, o.note = "cancelled", "ya había una compra esperando la plata del fondo"
+            continue
+        if o.side == "buy":
+            moneda = "ARS" if o.symbol == DOLAR else registry.get(o.symbol).currency
+            o.espera = esperas.get(moneda, 0)
+        cola.append(o)
+    return cola

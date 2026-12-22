@@ -122,7 +122,7 @@ def test_estrategias_con_datos_externos(web):
     call, job, root = web
     j = job("/api/backtest", {"estrategia": "riesgo_pais", "universo": ["GGAL", "YPFD"]})
     assert j["estado"] == "error" and j.get("faltantes_series") == ["riesgo_pais"]
-    from iolsim.fuentes import MacroStore
+    from hornero.fuentes import MacroStore
 
     idx = pd.bdate_range("2023-01-02", periods=500)
     MacroStore(root / "datos").save(

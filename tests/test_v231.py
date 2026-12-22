@@ -13,11 +13,11 @@ import pandas as pd
 import pytest
 from conftest import make_bars
 
-from iolsim import paralelo
-from iolsim.backtest import Backtest
-from iolsim.config import Config
-from iolsim.instruments import InstrumentRegistry
-from iolsim.strategy import builtin_strategies
+from hornero import paralelo
+from hornero.backtest import Backtest
+from hornero.config import Config
+from hornero.instruments import InstrumentRegistry
+from hornero.strategy import builtin_strategies
 
 
 # ---- -----------------------------------------------------------------
@@ -25,7 +25,7 @@ from iolsim.strategy import builtin_strategies
 # septiembre de 2020)
 @pytest.fixture(scope="module")
 def mep_tardio():
-    from iolsim.estrategias import ACCIONES, BONOS, CEDEARS, ONS
+    from hornero.estrategias import ACCIONES, BONOS, CEDEARS, ONS
 
     syms = sorted(set(ACCIONES + CEDEARS + BONOS + ONS))
     n, late = 560, 300  # el par de bonos aparece 300 ruedas después
@@ -104,7 +104,7 @@ def test_el_mep_publicado_completa_el_tramo_sin_bonos(mep_tardio):
 
 
 def test_computed_last_devuelve_none_sin_dato():
-    from iolsim.strategy import Context
+    from hornero.strategy import Context
 
     df = make_bars(n=50)
     ctx = Context(
@@ -146,7 +146,7 @@ def test_un_error_de_una_tarea_no_hace_correr_todo_de_nuevo(monkeypatch):
 
 
 def test_la_evidencia_sigue_si_una_estrategia_falla(monkeypatch):
-    from iolsim import contexto as cx
+    from hornero import contexto as cx
 
     class Roto:
         def __init__(self, *a, **k):
@@ -155,7 +155,7 @@ def test_la_evidencia_sigue_si_una_estrategia_falla(monkeypatch):
         def run(self):
             raise TypeError("algo raro")
 
-    monkeypatch.setattr("iolsim.backtest.Backtest", Roto)
+    monkeypatch.setattr("hornero.backtest.Backtest", Roto)
     sid, rets, err = cx.run_backtest(("x", lambda p: None, {}, None, None, {}))
     assert sid == "x" and rets is None and "TypeError" in err
 
@@ -172,7 +172,7 @@ class _Resp:
 
 @pytest.fixture
 def gdelt(monkeypatch):
-    from iolsim import noticias as nw
+    from hornero import noticias as nw
 
     monkeypatch.setattr(nw, "GDELT_GAP", 0.0)
     monkeypatch.setattr(nw, "_gdelt_blocked_until", [0.0])
@@ -260,7 +260,7 @@ def test_gdelt_limitado_corta_todo(gdelt, monkeypatch, tmp_path):
     assert n == []
 
     # desde la página: deja de pedir las demás especies
-    from iolsim.web.server import App
+    from hornero.web.server import App
 
     app = App(tmp_path)
     monkeypatch.setattr(app, "tagger", lambda: None)
@@ -291,7 +291,7 @@ class _Vault:
 
 
 def test_sin_almacen_cifrado_no_guarda_la_contrasena(monkeypatch):
-    from iolsim import client
+    from hornero import client
 
     monkeypatch.setattr(client, "_vault", lambda: None)
     with pytest.raises(client.IOLError, match="nunca la escribo en un archivo"):
@@ -301,7 +301,7 @@ def test_sin_almacen_cifrado_no_guarda_la_contrasena(monkeypatch):
 def test_el_almacen_de_texto_no_cuenta_como_seguro(monkeypatch):
     import keyring
 
-    from iolsim import client
+    from hornero import client
 
     class Plano:
         pass
@@ -313,7 +313,7 @@ def test_el_almacen_de_texto_no_cuenta_como_seguro(monkeypatch):
 
 
 def test_la_contrasena_no_queda_en_memoria_ni_los_tokens(monkeypatch):
-    from iolsim import client
+    from hornero import client
 
     v = _Vault()
     monkeypatch.setattr(client, "_vault", lambda: v)
@@ -321,7 +321,7 @@ def test_la_contrasena_no_queda_en_memoria_ni_los_tokens(monkeypatch):
     monkeypatch.delenv("IOL_PASSWORD", raising=False)
     client.save_credentials("usuario1", "clave1")
     client.save_credentials("usuario2", "clave2")
-    assert ("iolsim-iol", "usuario1") not in v.d  # no queda la del usuario anterior
+    assert ("hornero-iol", "usuario1") not in v.d  # no queda la del usuario anterior
     assert client.get_credentials() == ("usuario2", "clave2")
     assert "Administrador de credenciales" in client.credentials_store()
 
@@ -347,8 +347,8 @@ def test_la_contrasena_no_queda_en_memoria_ni_los_tokens(monkeypatch):
 
 
 def test_ajustes_no_devuelve_la_contrasena(monkeypatch, tmp_path):
-    from iolsim import client
-    from iolsim.web.server import App
+    from hornero import client
+    from hornero.web.server import App
 
     v = _Vault()
     monkeypatch.setattr(client, "_vault", lambda: v)
@@ -356,13 +356,15 @@ def test_ajustes_no_devuelve_la_contrasena(monkeypatch, tmp_path):
     st = App(tmp_path).estado()
     txt = json.dumps(st, ensure_ascii=False, default=str)
     assert (
-        "muy-secreta" not in txt and "usuario.prueba" not in txt and st["credenciales"]["guardadas"]
+        "muy-secreta" not in txt
+        and "usuario.prueba" not in txt
+        and st["credenciales"]["guardadas"]
     )
 
 
 # ---- datos de la economía --------------------------------------------
 def test_una_primera_descarga_casi_vacia_no_se_guarda(monkeypatch, tmp_path):
-    from iolsim import fuentes
+    from hornero import fuentes
 
     store = fuentes.MacroStore(tmp_path)
     one = pd.DataFrame({"close": [2848945.25]}, index=pd.DatetimeIndex(["2026-10-16"]))

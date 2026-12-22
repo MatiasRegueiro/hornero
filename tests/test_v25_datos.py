@@ -10,8 +10,8 @@ import pandas as pd
 import pytest
 from conftest import make_bars
 
-from iolsim import data as dt
-from iolsim import fuentes
+from hornero import data as dt
+from hornero import fuentes
 
 
 class FakeClient:
@@ -153,7 +153,7 @@ def test_series_nuevas_son_atributos_de_mercado():
     f = fuentes.macro_features_from(series, idx)
     for sid in series:
         assert f"{sid}_ret_21" in f
-    from iolsim import modelos
+    from hornero import modelos
 
     need = modelos.macro_series_needed(["mercado"])
     assert {"cobre", "maiz", "trigo", "real_brasil", "euro", "merval"} <= set(need)

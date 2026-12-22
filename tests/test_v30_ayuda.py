@@ -1,7 +1,7 @@
 """Cada dato y cada ajuste tiene su explicación."""
 
-from iolsim import ayuda, fuentes
-from iolsim.config import DEFAULTS
+from hornero import ayuda, fuentes
+from hornero.config import DEFAULTS
 
 
 def test_cada_serie_tiene_su_explicacion():

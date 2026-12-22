@@ -11,16 +11,16 @@ import pandas as pd
 import pytest
 from conftest import make_bars
 
-from iolsim import calendario, contexto, cupones, efectivo, fuentes, modelos
-from iolsim import noticias as nw
-from iolsim.archivos import OcupadoError, candado, escribir
-from iolsim.backtest import Backtest
-from iolsim.config import Config
-from iolsim.data import BarStore, velas_en_dolares
-from iolsim.instruments import InstrumentRegistry
-from iolsim.paper import PaperTrader
-from iolsim.risk import monte_carlo
-from iolsim.strategy import Strategy, builtin_strategies
+from hornero import calendario, contexto, cupones, efectivo, fuentes, modelos
+from hornero import noticias as nw
+from hornero.archivos import OcupadoError, candado, escribir
+from hornero.backtest import Backtest
+from hornero.config import Config
+from hornero.data import BarStore, velas_en_dolares
+from hornero.instruments import InstrumentRegistry
+from hornero.paper import PaperTrader
+from hornero.risk import monte_carlo
+from hornero.strategy import Strategy, builtin_strategies
 
 
 class Quieta(Strategy):

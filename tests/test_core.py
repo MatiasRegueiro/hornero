@@ -1,14 +1,14 @@
 import pandas as pd
 import pytest
 
-from iolsim.backtest import Backtest, fill_price_backtest
-from iolsim.config import Config
-from iolsim.costs import CostModel
-from iolsim.data import mep_series, normalize_bars
-from iolsim.instruments import Instrument, InstrumentRegistry
-from iolsim.metrics import performance
-from iolsim.portfolio import Order, Portfolio, execute
-from iolsim.strategy import Strategy, load_strategy
+from hornero.backtest import Backtest, fill_price_backtest
+from hornero.config import Config
+from hornero.costs import CostModel
+from hornero.data import mep_series, normalize_bars
+from hornero.instruments import Instrument, InstrumentRegistry
+from hornero.metrics import performance
+from hornero.portfolio import Order, Portfolio, execute
+from hornero.strategy import Strategy, load_strategy
 
 
 # ---- costos ----------------------------------------------------------
@@ -228,7 +228,7 @@ def test_metricas_basicas():
 def test_cargar_estrategia_y_parametros(tmp_path):
     f = tmp_path / "e.py"
     f.write_text(
-        "from iolsim import Strategy\nclass X(Strategy):\n    universe=['A']\n"
+        "from hornero import Strategy\nclass X(Strategy):\n    universe=['A']\n"
         "    params={'n': 10, 'x': 0.5, 'flag': True}\n    def on_close(self, ctx): pass\n"
     )
     s = load_strategy(f, {"n": "20", "x": "0.25", "flag": "false"})
@@ -241,7 +241,7 @@ def test_cargar_estrategia_y_parametros(tmp_path):
 def test_sharpe_probabilistico_y_deflactado():
     import numpy as np
 
-    from iolsim.metrics import deflated_sharpe, expected_max_sharpe, probabilistic_sharpe
+    from hornero.metrics import deflated_sharpe, expected_max_sharpe, probabilistic_sharpe
 
     rng = np.random.default_rng(0)
     bueno = pd.Series(rng.normal(0.002, 0.01, 1000))
@@ -258,7 +258,7 @@ def test_sharpe_probabilistico_y_deflactado():
 def test_atr_tamano_por_volatilidad_e_inercia(market, registry, cfg):
     import itertools
 
-    from iolsim.strategy import Context
+    from hornero.strategy import Context
 
     data, _ = market
     pf = Portfolio(cash={"ARS": 1_000_000.0, "USD": 0.0})
@@ -292,7 +292,7 @@ def test_atr_tamano_por_volatilidad_e_inercia(market, registry, cfg):
     )
     assert atr == pytest.approx(tr.mean())
     assert ctx.qty_by_atr("AAA", 0.001) == pytest.approx(1_000_000 * 0.001 / atr)
-    pf.positions["AAA"] = __import__("iolsim.portfolio", fromlist=["Position"]).Position(
+    pf.positions["AAA"] = __import__("hornero.portfolio", fromlist=["Position"]).Position(
         100, 500_000
     )
     assert ctx.order_target_qty("AAA", 105, buffer=0.10) is None  # dentro de ±10 %: no opera
@@ -300,7 +300,7 @@ def test_atr_tamano_por_volatilidad_e_inercia(market, registry, cfg):
 
 
 def test_barrido_dentro_y_fuera_de_muestra(market, registry, cfg):
-    from iolsim.validation import run_sweep
+    from hornero.validation import run_sweep
 
     class T(Strategy):
         universe = ["AAA", "BBB"]

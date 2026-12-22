@@ -114,7 +114,9 @@ CONCEPTOS = {
     "fondo_dinero": _e(
         "Fondo de dinero",
         "Un fondo común que pone la plata en cauciones, cuentas remuneradas y plazos fijos "
-        "cortos. Rinde todos los días y se rescata en el día.",
+        "cortos. Rinde todos los días y se rescata en el día. Los de renta fija compran letras y "
+        "bonos cortos: suelen rendir más, pueden tener días en rojo y pagan al día hábil "
+        "siguiente.",
         "Es donde conviene dejar los pesos que una estrategia todavía no usa.",
     ),
     "sp500": _e(
@@ -775,26 +777,28 @@ AJUSTES = {
     ),
     "cuenta.efectivo_ars": _e(
         "Dónde quedan los pesos sin invertir",
-        "Un fondo de dinero (se rescata en el día), un plazo fijo a 30 días, una tasa fija que "
-        "elijas o la cuenta, sin rendir.",
+        "Un fondo de IOL, un plazo fijo a 30 días, una tasa fija que elijas o la cuenta, sin "
+        "rendir.",
         "Cambia mucho el resultado: hay estrategias que pasan la mayor parte del tiempo con la "
         "plata afuera. El plazo fijo solo sirve para las que operan una vez por mes o menos.",
     ),
     "cuenta.fondo_ars": _e(
         "Fondo para los pesos",
-        "El fondo de dinero de IOL que se usa para los pesos sin invertir, con el valor real de "
-        "cada día.",
-        "Los fondos de dinero rinden parecido entre sí. Se eligió el que tiene más historia.",
+        "El fondo de IOL que se usa para los pesos sin invertir, con el valor real de cada día.",
+        "Uno que paga en el día o al siguiente llega a tiempo para comprar, porque las acciones y "
+        "los CEDEARs también se pagan al día siguiente. Los de renta fija suelen rendir más, pero "
+        "algún día pueden bajar.",
     ),
     "cuenta.efectivo_usd": _e(
         "Dónde quedan los dólares sin invertir",
-        "Un fondo de dinero en dólares, una tasa fija o la cuenta, sin rendir.",
+        "Un fondo en dólares, una tasa fija o la cuenta, sin rendir.",
         "Pesa poco: el fondo en dólares rinde cerca de 2 % por año.",
     ),
     "cuenta.fondo_usd": _e(
         "Fondo para los dólares",
-        "El fondo de dinero en dólares de IOL que se usa para los dólares sin invertir.",
-        "Tiene datos desde septiembre de 2024. Antes de esa fecha, los dólares no rinden nada.",
+        "El fondo en dólares de IOL que se usa para los dólares sin invertir.",
+        "Si paga los rescates a los dos días, cada compra en dólares se hace una rueda después. "
+        "Antes de que el fondo existiera, los dólares no rinden nada.",
     ),
     "cuenta.rendimiento_efectivo_ars_tna": _e(
         "Rendimiento del efectivo en pesos",

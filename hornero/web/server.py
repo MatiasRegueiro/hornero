@@ -58,7 +58,7 @@ from ..instruments import InstrumentRegistry
 from ..seguridad import safe_child, system_exe
 from ..strategy import all_strategies, make_strategy, user_strategies
 
-log = logging.getLogger("iolsim.web")
+log = logging.getLogger("hornero.web")
 STATIC = Path(__file__).parent / "static"
 TASK_NAME = "Hornero - paper trading"
 OLD_TASK_NAMES = ("IOL Simulador - paper trading",)  # nombres anteriores (se migran solos)
@@ -1835,7 +1835,7 @@ class App:
         # (C:\Users\José\…)
         bat.write_text(
             f'@echo off\r\nchcp 65001 >nul\r\ncd /d "{self.root}"\r\nset PYTHONUTF8=1\r\n'
-            f'"{_console_python()}" -m iolsim paper >> "{self.root / "logs" / "paper.log"}" '
+            f'"{_console_python()}" -m hornero paper >> "{self.root / "logs" / "paper.log"}" '
             f"2>&1\r\n",
             encoding="utf-8",
         )

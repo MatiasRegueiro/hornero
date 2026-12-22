@@ -7,8 +7,8 @@ fondo de dinero de verdad, 48 %.
 
 Ahora hay cuatro destinos:
 
-  * «fondo»: un fondo de dinero que se suscribe en IOL y se rescata en
-    el día. Se usa el valor real de la cuotaparte de cada rueda.
+  * «fondo»: un fondo que se suscribe en IOL. Se usa el valor real de la
+    cuotaparte de cada rueda.
   * «plazo_fijo»: 30 días a la tasa promedio del BCRA. Solo para
     estrategias que operan una vez por mes o menos: la plata queda
     trabada.
@@ -17,6 +17,12 @@ Ahora hay cuatro destinos:
 
 Los valores de los fondos salen de la CNV, por ArgentinaDatos: son los
 mismos que muestra IOL (comparados cuotaparte por cuotaparte).
+
+Cuándo está la plata. Las acciones, CEDEARs y bonos se pagan al día
+hábil siguiente de comprarlos (T+1). Un fondo que paga en el día (T+0)
+o al siguiente (T+1), rescatado la mañana de la compra, llega a tiempo.
+Con uno que paga a los dos días (T+2), la compra se hace una rueda
+después.
 """
 
 from __future__ import annotations
@@ -32,22 +38,118 @@ DIAS_PLAZO_FIJO = 30
 
 @dataclass(frozen=True)
 class Fondo:
-    """Fondo de dinero que se puede suscribir en IOL."""
+    """Fondo que se puede suscribir en IOL."""
 
     simbolo: str  # como figura en IOL
     nombre: str
     moneda: str
     serie: str  # id en `fuentes.SERIES`
+    ruta: str  # nombre en ArgentinaDatos, con la clase que ofrece IOL
+    dias: int = 0  # hábiles hasta cobrar un rescate, según IOL
+    clase: str = "dinero"  # «dinero» o «renta fija»
 
 
+# La clase (A, B, D…) es la que tiene la misma cuotaparte que IOL: se
+# compararon los valores del 18/12/2026, iguales hasta el sexto decimal.
 FONDOS: dict[str, Fondo] = {
     f.simbolo: f
     for f in (
-        Fondo("PRCPPEB", "Premier Renta Corto Plazo en Pesos", "ARS", "fondo_premier_pesos"),
-        Fondo("ADRDOLA", "Adcap Ahorro Pesos", "ARS", "fondo_adcap_pesos"),
-        Fondo("ADCUSAD", "Adcap Ahorro Dólares", "USD", "fondo_adcap_dolares"),
+        Fondo(
+            "PRCPPEB",
+            "Premier Renta Corto Plazo en Pesos",
+            "ARS",
+            "fondo_premier_pesos",
+            "premier-renta-cp-en-pesos-clase-b",
+        ),
+        Fondo(
+            "ADRDOLA",
+            "Adcap Ahorro Pesos",
+            "ARS",
+            "fondo_adcap_pesos",
+            "adcap-ahorro-pesos-fondo-de-dinero-clase-a",
+        ),
+        Fondo(
+            "PRFAHOB",
+            "Premier Renta Fija Ahorro",
+            "ARS",
+            "fondo_premier_ahorro",
+            "premier-renta-fija-ahorro-clase-b",
+            1,
+            "renta fija",
+        ),
+        Fondo(
+            "PRPLPEB",
+            "Premier Renta Plus en Pesos",
+            "ARS",
+            "fondo_premier_plus",
+            "premier-renta-plus-en-pesos-clase-b",
+            1,
+            "renta fija",
+        ),
+        Fondo(
+            "PRMCAPB",
+            "Premier Capital",
+            "ARS",
+            "fondo_premier_capital",
+            "premier-capital-clase-b",
+            1,
+            "renta fija",
+        ),
+        Fondo(
+            "CNXPOPA",
+            "Adcap Pesos Plus",
+            "ARS",
+            "fondo_adcap_plus",
+            "adcap-pesos-plus-clase-a",
+            1,
+            "renta fija",
+        ),
+        Fondo(
+            "ADBAICA",
+            "Adcap Cobertura",
+            "ARS",
+            "fondo_adcap_cobertura",
+            "adcap-cobertura-clase-a",
+            1,
+            "renta fija",
+        ),
+        Fondo(
+            "IOLCAMA",
+            "IOL Cash Management",
+            "ARS",
+            "fondo_iol_cash",
+            "iol-cash-management-clase-a",
+            1,
+            "renta fija",
+        ),
+        Fondo(
+            "ADCUSAD",
+            "Adcap Ahorro Dólares",
+            "USD",
+            "fondo_adcap_dolares",
+            "adcap-ahorro-dolares-clase-d",
+        ),
+        Fondo(
+            "IOLDOLD",
+            "IOL Dólar Ahorro Plus",
+            "USD",
+            "fondo_iol_dolar",
+            "iol-dolar-ahorro-plus-clase-d",
+            1,
+            "renta fija",
+        ),
+        Fondo(
+            "ADCGLOA",
+            "Adcap Renta Dólar",
+            "USD",
+            "fondo_adcap_renta_dolar",
+            "adcap-renta-dolar-clase-d",
+            2,
+            "renta fija",
+        ),
     )
 }
+CUANDO_PAGA = {0: "en el día", 1: "al día hábil siguiente", 2: "a los dos días hábiles"}
 SERIE_PLAZO_FIJO = "tasa_plazo_fijo"
 
 
@@ -59,6 +161,15 @@ def series_necesarias(cfg) -> list[str]:
         if cuenta[f"efectivo_{moneda}"] == "fondo":
             out.append(FONDOS[cuenta[f"fondo_{moneda}"]].serie)
     return out
+
+
+def espera(cfg, moneda: str) -> int:
+    """Ruedas que hay que esperar para comprar con plata del fondo."""
+    cuenta = cfg["cuenta"]
+    clave = moneda.lower()
+    if cuenta[f"efectivo_{clave}"] != "fondo":
+        return 0
+    return max(0, FONDOS[cuenta[f"fondo_{clave}"]].dias - 1)
 
 
 def _tasa_diaria(tna: float) -> float:
@@ -147,7 +258,8 @@ def _pesos(cuenta, series: dict, inicio, mensual: bool) -> Rendimiento:
         return Rendimiento(None, avisos)
     avisos.append(
         f"Los pesos sin invertir fueron al fondo {fondo.nombre} ({fondo.simbolo} en IOL), con "
-        "su valor real de cada día."
+        f"su valor real de cada día. Los rescates se cobran {CUANDO_PAGA[fondo.dias]}"
+        + (", y por eso cada compra se hizo una rueda después." if fondo.dias > 1 else ".")
     )
     primero = valor.index[0]
     if inicio < primero:
@@ -173,7 +285,13 @@ def _dolares(cuenta, series: dict) -> Rendimiento:
     valor = series.get(fondo.serie)
     if valor is None or valor.dropna().empty:
         return Rendimiento(None, [])
-    return Rendimiento(valor.dropna().sort_index(), [])
+    avisos = []
+    if fondo.dias > 1:
+        avisos.append(
+            f"{fondo.nombre} paga los rescates {CUANDO_PAGA[fondo.dias]}: las compras en dólares "
+            "se hicieron una rueda después."
+        )
+    return Rendimiento(valor.dropna().sort_index(), avisos)
 
 
 def armar(cfg, series: dict | None, inicio, mensual: bool = False) -> dict[str, Rendimiento]:

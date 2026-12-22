@@ -40,6 +40,7 @@ from .portfolio import (
     Order,
     Portfolio,
     ejecutar_dolar,
+    encolar,
     execute,
     orden_de_ejecucion,
 )
@@ -422,6 +423,8 @@ class PaperTrader:
             )
             return pending, []
         rows = []
+        en_camino = [o for o in pending if o.espera]  # esperan la plata del fondo
+        pending = [o for o in pending if not o.espera]
         for o in pending:  # lo que no se ejecutó en su rueda se cancela, como en el backtest
             o.status = "cancelled" if o.filled_qty <= EPS else "partial"
             o.note = o.note or "venció sin ejecutarse"
@@ -450,7 +453,10 @@ class PaperTrader:
         ctx._set(signal_day, closes, float(mep_hist[mep_hist.index <= signal_day].iloc[-1]))
         self.s.initialize(ctx)
         self.s.on_close(ctx)
-        pending = ctx._take_orders()
+        nuevas = ctx._take_orders()
+        esperas = {m: efectivo.espera(self.cfg, m) for m in ("ARS", "USD")}
+        pending = encolar(nuevas, en_camino, esperas, self.reg)
+        rows.extend(o.to_dict() for o in nuevas if o.status == "cancelled")
         st["last_signal_date"] = str(signal_day.date())
         detalle = ", ".join(
             f"{'compra' if o.side == 'buy' else 'venta'} {abs(o.qty):g} {o.symbol}"
@@ -498,6 +504,10 @@ class PaperTrader:
         origen = "paper-sim" if self.simulated else "paper"
         fills, siguen, listas = [], [], []
         for o in sorted(pending, key=orden_de_ejecucion):
+            if o.espera:
+                o.note = "espera que el fondo pague el rescate"
+                siguen.append(o)
+                continue
             if o.symbol == DOLAR:
                 bono = self.reg.get(self.mep_pair[0])
                 slip = float(self.cfg["ejecucion"]["slippage_bps"].get(bono.kind, 0)) / 1e4

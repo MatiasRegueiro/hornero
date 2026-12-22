@@ -1,0 +1,455 @@
+# CEDEARs que se negocian en BYMA. Lista oficial del 2026-11-30
+simbolo,nombre,mercado,cedears,acciones
+AABA,Altaba Inc.,NASDAQ,3,1
+AAL,American Airlines Group Inc,NASDAQ,2,1
+AAP,Advanced Auto Parts Inc,NYSE,14,1
+AAPL,Apple Inc.,NASDAQ,20,1
+ABBV,AbbVie Inc.,NYSE,10,1
+ABEV,Ambev S.A.,NASDAQ,1,3
+ABEV3,Ambev S.A.,B3,1,1
+ABNB,Airbnb Inc,NASDAQ,15,1
+ABT,Abbott Labs,NYSE,4,1
+ACN,Accenture,NYSE,75,1
+ACWI,iShares MSCI ACWI ETF,NASDAQ,26,1
+ADBE,Adobe Systems Incorporated,NASDAQ,44,1
+ADGO,Adecoagro S.A.,NYSE,1,1
+ADI,Analog Devices,NASDAQ,15,1
+ADP,Automatic Data Processing Inc.,NASDAQ,6,1
+ADS,Adidas AG,XETRA,22,1
+AEG,Aegon N.V.,NYSE,1,1
+AEM,Agnico Eagle Mines Limited,NYSE,6,1
+AI,C3.AI INC,NYSE,5,1
+AIG,American International Group (AIG),NYSE,5,1
+AKO.B,Embotelladora Andina S.A.,NYSE,1,1
+ALAB,Astera Labs Inc,NASDAQ,44,1
+AMAT,Applied Materials Inc.,NASDAQ,5,1
+AMD,"Advanced Micro Devices, Inc.",NASDAQ,10,1
+AMGN,Amgen Inc.,NASDAQ,30,1
+AMX,America Movil,NYSE,1,1
+AMZN,"Amazon.Com, Inc.",NYSE,144,1
+ANET,Arista Networks Inc.,NYSE,29,1
+ANF,Abercrombie & Fitch Co,NYSE,1,1
+ANT,"Anthropic, PBC",NASDAQ,15,1
+AOCA,Aluminum Corp Of China,NYSE,1,1
+ARCO,Arcos Dorados Holdings Inc.,NYSE,1,2
+ARKK,ARK INNOVATION,NYSE,10,1
+ARM,ARM Holdings Plc,NASDAQ,27,1
+ASML,ASML HOLDING NV,NASDAQ,146,1
+ASR,"Grupo Aeroportuario Del Sureste , S.A.B. de C.V.",NYSE,20,1
+ASTS,AST SpaceMobile Inc,NASDAQ,15,1
+ATAD,Pjsc Tatneft,LONDON STOCK EXCHANGE,4,1
+AUY,Yamana Gold Inc.,NYSE,1,1
+AVGO,Broadcom Inc.,NASDAQ,39,1
+AVY,Avery Dennison Corp.,NYSE,18,1
+AXP,American Express Co,NYSE,15,1
+AZN,Astrazeneca Plc,NYSE,4,1
+B,Barrick Gold Corp,NYSE,2,1
+BA,The Boeing Company,NYSE,24,1
+BA.C,Bank Of America Corporation,NYSE,4,1
+BABA,Alibaba Group Holding Limited,NYSE,9,1
+BAK,Braskem SA,NYSE,2,1
+BAS,Basf SE,FRANKFURT,2,1
+BAYN,Bayer AG,FRANKFURT,3,1
+BB,Blackberry Limited,NASDAQ,3,1
+BBAS3,Banco do Brasil S.A.,B3,2,1
+BBAX,JPMorgan BetaBuilders Dev Asia Pacific ex-Japan,CBOE,13,1
+BBCA,JPMorgan BetaBuilders Canada ETF,CBOE,20,1
+BBD,Banco Bradesco S.A.,NYSE,1,1
+BBDC3,Banco Bradesco S.A.,B3,1,1
+BBV,Bilbao Vizcaya Argentaria S.A.,NYSE,1,1
+BCS,Barclays Bank Plc,NYSE,1,1
+BHP,Bhp Group Ltd,NYSE,2,1
+BIDU,"Baidu, Inc.",NASDAQ,11,1
+BIIB,Biogen Inc.,NASDAQ,13,1
+BIOX,Bioceres Crop Solutions Corp.,NYSE,1,1
+BK,The Bank Of New York Mellon Corp.,NYSE,2,1
+BKNG,Booking,NASDAQ,700,1
+BKR,Baker Hughes Co,NASDAQ,7,1
+BMNR,"Bitmine Inmersion Technologies, Inc.",NYSE,8,1
+BMY,Bristol-Myers Squibb Company,NYSE,3,1
+BNG,Bunge Limited,NYSE,5,1
+BP,BP PCL,NYSE,5,1
+BPA11,Banco BTG Pactual S.A.,B3,1,1
+BRFS,BRF S.A.,NYSE,1,3
+BRKB,Berkshire Hathaway Inc.,NYSE,22,1
+BSBR,Banco Santander (Brasil) S.A.,NYSE,1,1
+BSN,Danone,FRANKFURT,20,1
+BX,Blackstone Inc.,NYSE,30,1
+C,Citigroup Inc,NYSE,3,1
+CAAP,Corporación America Airports S.A.,NYSE,1,4
+CAH,Cardinal Health Inc,NYSE,3,1
+CAJ,Canon Inc,NYSE,2,1
+CAR,Avis Budget Group Inc.,NASDAQ,26,1
+CAT,Caterpillar Inc,NYSE,20,1
+CBRD,Companhia Brasileira De Dis NPV ADR,NYSE,1,1
+CCJ,Cameco Corporation,NYSE,23,1
+CCL,Carnival,NYSE,3,1
+CDE,Coeur Mining Inc.,NYSE,1,1
+CEG,CONSTELLATION ENERGY CORPORATION,NASDAQ,45,1
+CIBR,First Trust NASDAQ Cybersecurity,NASDAQ,10,1
+CL,Colgate Palmolive Co,NYSE,3,1
+CLS,CELESTICA INC,NYSE,20,1
+COIN,Coinbase Global Inc,NASDAQ,27,1
+COP,ConocoPhillips,NYSE,25,1
+COPX,Global X Copper Miners ETF,NYSE,14,1
+COST,Costco Wholesale Corp,NASDAQ,48,1
+CQQQ,Invesco China Technology ETF,NYSE,10,1
+CRM,Salesforce Inc.,NYSE,18,1
+CRWD,"CrowdStrike Holdings, Inc.",NASDAQ,79,1
+CRWV,CoreWeave Inc,NASDAQ,27,1
+CS,Credit Suisse Group,NYSE,1,1
+CSCO,Cisco Systems Inc,NASDAQ,5,1
+CSNA3,Companhia Siderúrgica Nacional S.A.,B3,1,1
+CVS,CVS Health,NYSE,15,1
+CVX,Chevron Corp.,NYSE,16,1
+CX,Cemex S.A.B. de CV,NYSE,1,1
+DAL,Delta Air Lines,NYSE,8,1
+DBA,Invesco DB Agriculture Fund,NYSE,6,1
+DBB,Invesco DB Base Metals Fund,NYSE,5,1
+DD,Dupont de Nemours Inc.,NYSE,5,1
+DE,Deere & Co.,NYSE,40,1
+DECK,DECKERS OUTDOOR CORPORATION,NYSE,25,1
+DELL,DELL TECHNOLOGIES INC,NYSE,74,1
+DEO,Diageo PLC,NYSE,6,1
+DHR,Danaher Corp,NYSE,54,1
+DIA,SPDR DOW JONES INDUSTRIAL,NYSE,20,1
+DISN,The Walt Disney Co.,NYSE,12,1
+DOCU,DocuSign Inc.,NASDAQ,22,1
+DOW,DOW Inc,NYSE,6,1
+DTEA,Deutsche Telekom Ag,OTC,3,1
+E,Eni Spa,NYSE,4,1
+EA,Electronic Arts Inc,NASDAQ,14,1
+EBAY,Ebay Inc.,NASDAQ,2,1
+EBR,Centrais Eléctricas Brasileiras S.A. - Eletrobras,NYSE,1,4
+ECL,Ecolab Inc,NYSE,56,1
+EEM,ISHARES MSCI EMERGING MARKET,NYSE,5,1
+EFA,iShares MSCI EAFE ETF,NYSE,18,1
+EFX,Equifax Inc.,NYSE,16,1
+ELP,Companhia Paranaense de Energía - COPEL,NYSE,1,3
+EOAN,E.On Se,FRANKFURT,6,1
+EQNR,Equinor Asa,NYSE,6,1
+ERIC,Lm Ericsson Telephone Co.,NASDAQ,2,1
+ERJ,Embraer-Empresa Brasileira de Aeronáutica S.A.,NYSE,1,1
+ESGU,IShares ESG Aware MSCI USA ETF,NASDAQ,30,1
+ETHA,ISHARES ETHEREUM TR ETF,NASDAQ,5,1
+ETSY,Etsy Inc.,NASDAQ,16,1
+EWJ,iShares MSCI JAPAN ETF,NYSE,14,1
+EWY,iShares MSCI South Korea ETF,NYSE,50,1
+EWZ,ISHARES MSCI BRAZIL CAP,NYSE,2,1
+F,Ford Motor Company,NYSE,1,1
+FCX,Freeport Mcmoran Copper & Gold Inc.,NYSE,3,1
+FDX,Fedex Corp,NYSE,10,1
+FISV,"Fiserv, Inc.",NASDAQ,11,1
+FMCC,Freddie Mac (Federal Home Loan),OTC,1,1
+FMX,Fomento Economico Mexicano - Femsa,NYSE,6,1
+FNMA,"Fed. Natl, Mortgage - Fannie Mae",OTC,1,1
+FSLR,First Solar Inc.,NASDAQ,18,1
+FXI,ISHARES CHINA LARGE-CAP ETF,NYSE,5,1
+GDX,Van Eck Gold Miners ETF/USA,NYSE,10,1
+GE,General Electric Co.,NYSE,8,1
+GEV,GE VERNOVA INC,NYSE,180,1
+GFI,Gold Fields Ltd.,NYSE,1,1
+GGB,Gerdau S.A.,NYSE,1,4
+GILD,"Gilead Sciences, Inc.",NASDAQ,4,1
+GLD,ETF SPDR GOLD TRUST,NYSE,50,1
+GLNG,Golar LNG Ltd.,NASDAQ,10,1
+GLOB,Globant S.A.,NYSE,18,1
+GLW,Corning Inc.,NYSE,4,1
+GM,General Motors Co,NYSE,6,1
+GOOGL,Alphabet Inc.,NASDAQ,58,1
+GPRK,Geopark Ltd.,NYSE,1,1
+GRMN,Garmin Ltd.,NASDAQ,3,1
+GS,"The Goldman Sachs Group, Inc",NYSE,13,1
+GSK,GSK Plc.,NYSE,4,1
+GT,Goodyear Tire & Rubber co./the,NASDAQ,2,1
+HAL,Halliburton Co.,NYSE,2,1
+HAPV3,Hapvida Participacoes E Investimentos S.A.,B3,1,1
+HD,The Home Depot Inc.,NYSE,32,1
+HDB,Hdfc Bank Limited.,NYSE,2,1
+HHPD,Hon Hai Precision Industry Co. Ltd.,LONDON STOCK EXCHANGE,2,1
+HIMS,"Hims & Hers Health, Inc.",NYSE,4,1
+HL,Hecla Mining Co .,NYSE,1,1
+HMC,Honda Motor Co. Ltd,NYSE,1,1
+HMY,Harmony Gold Mining Company Ltd.,NYSE,1,1
+HNPIY,Huaneng Power Intl,NYSE,1,1
+HOG,Harley-Davidson Inc.,NYSE,3,1
+HON,Honeywell International Inc.,NYSE,8,1
+HOOD,Robinhood Markets Inc,NASDAQ,29,1
+HPQ,Hp Inc,NYSE,1,1
+HSBC,Hsbc Holdings Plc,NYSE,2,1
+HSY,The Hershey Company,NYSE,21,1
+HUT,Hut 8 Mining Corp.,NASDAQ,5,1
+HWM,Howmet Aerospace Inc.,NYSE,1,1
+IBB,iShares Nasdaq Biotechnology ETF,NASDAQ,27,1
+IBIT,ISHARES BITCOIN TRUST,NASDAQ,10,1
+IBKR,INTERACTIVE BROKERS GROUP INC,NASDAQ,17,1
+IBM,International Business Machines,NYSE,15,1
+IBN,Icici Bank Ltd.,NYSE,1,1
+ICLN,iShares Global Clean Energy ETF,NASDAQ,5,1
+IEMG,iShares Core MSCI Emerging Markets ETF,NYSE,12,1
+IEUR,iShares Core MSCI Europe ETF,NYSE,11,1
+IFF,International Flavors & Fragrances Inc.,NYSE,12,1
+IGPT,Invesco AI and Next Gen Software ETF,NYSE,10,1
+IJH,iShares CORE S&P MID-CAP ETF,NYSE,12,1
+ILF,IShares Latin America 40 ETF,NYSE,6,1
+ILIT,iShares Lithium Miners and Producers ETF,NASDAQ,3,1
+INDA,iShares MSCI India ETF,CBOE,10,1
+INFY,Infosys Limited,NASDAQ,1,1
+ING,Ing Groep Nv,NYSE,3,1
+INTC,Intel Corporation,NASDAQ,5,1
+IP,International Paper Co.,NYSE,4,1
+IREN,Iren Ltd,NASDAQ,12,1
+ISRG,Intuitive Surgical inc,NASDAQ,90,1
+ITA,iShares U.S. Aerospace & Defense,CBOE,50,1
+ITUB,Itaú Unibanco Holding S.A.,NYSE,1,1
+ITUB3,Banco Itaú Unibanco S.A,B3,1,1
+IVE,iShares S&P 500 Value ETF,NYSE,40,1
+IVV,IShares Core S&P 500 ETF,NYSE,692,1
+IVW,iShares S&P 500 Growth ETF,NYSE,20,1
+IWM,ISHARES TRUST RUSSELL 2000,NYSE,10,1
+JCI,Johnson Controls International,NYSE,2,1
+JD,"Jd.Com, Inc.",NASDAQ,4,1
+JMIA,Adr Jumia Technologies Ag,NYSE,1,1
+JMOM,JPMorgan US Momentum Factor ETF,NYSE,17,1
+JNJ,Johnson & Johnson,NYSE,15,1
+JOYY,JOYY Inc.,NASDAQ,5,1
+JPM,J.P. Morgan & Chase Co.,NYSE,15,1
+KB,Kb Financial Group Inc.,NYSE,2,1
+KEEL,Bitfarms Ltd.,NASDAQ,1,5
+KEP,Korea Electric Power Corp.,NYSE,1,1
+KGC,Kinross Gold Corp,NYSE,1,1
+KLAC,KLA CORP,NASDAQ,34,1
+KMB,Kimberly-Clark Corp.,NYSE,6,1
+KO,The Coca Cola Company,NYSE,5,1
+KOFM,"Coca-Cola Femsa, S.A.B. De C.V.",NYSE,2,1
+LAC,Lithium Americas Corp,NYSE,1,1
+LAR,Lithium Americas (Argentina) Corp,NYSE,1,1
+LFC,China Life Insurance,NYSE,2,1
+LIN,LINDE PLC,NASDAQ,102,1
+LKOD,Pjsc Lukoil,LONDON STOCK EXCHANGE,4,1
+LLY,Eli Lilly and Company,NYSE,56,1
+LMT,Lockheed Martin Corporation,NYSE,20,1
+LND,Brasilagro - Co Brasileira de Propriedades Agrícolas,NYSE,1,1
+LRCX,Lam Research Corp,NASDAQ,56,1
+LREN3,Lojas Renner S.A.,B3,1,1
+LVS,Las Vegas Sands Corp,NYSE,2,1
+LYG,Lloyds Banking Group Plc,NYSE,2,1
+MA,Mastercard Inc.,NYSE,33,1
+MBG,Mercedes-Benz Group AG,FRANKFURT,4,1
+MBT,Mobile Telesystems,NYSE,2,1
+MCD,Mcdonald'S Corp.,NYSE,24,1
+MDLZ,Mondelez,NASDAQ,15,1
+MDT,Medtronic Public Limited Company,NYSE,4,1
+MELI,Mercadolibre Inc.,NASDAQ,120,1
+META,Meta Platforms Inc,NASDAQ,24,1
+MFG,Mizuho Financial Group,NYSE,1,1
+MGLU3,Magazine Luiza S.A.,B3,1,1
+MMC,Marsh & Mclennan Companies Inc.,NYSE,16,1
+MMM,3M Company,NYSE,10,1
+MO,Altria Group Inc.,NYSE,4,1
+MOS,The Mosaic Co,NYSE,5,1
+MP,MP Materials Corp.,NYSE,10,1
+MRK,Merck & Co. Inc.,NYSE,5,1
+MRNA,Moderna Inc,NASDAQ,19,1
+MRVL,Marvell Technology Inc,NASDAQ,14,1
+MS,MORGAN STANLEY,NYSE,41,1
+MSFT,Microsoft Corp.,NASDAQ,30,1
+MSI,"Motorola Solutions, Inc.",NYSE,20,1
+MSTR,Microstrategy Inc Cl A New,NASDAQ,20,1
+MU,Micron Technology Inc,NASDAQ,5,1
+MUFG,Mitsubishi Ufj Financial Group,NYSE,1,1
+MUX,McEwen Mining Inc,NYSE,2,1
+NATU3,NATURA COSMETICOS SA,B3,1,1
+NBIS,Nebius Group N.V.,NASDAQ,27,1
+NEC1,Nec Corporation,FRANKFURT,1,3
+NEE,"NextEra Energy, Inc.",NYSE,19,1
+NEM,Newmont Corporation,NYSE,3,1
+NFLX,"Netflix, Inc.",NASDAQ,48,1
+NG,Novagold Resources INC.,NYSE,1,4
+NGG,National Grid Plc,NYSE,2,1
+NIO,NIO Inc.,NYSE,4,1
+NKE,Nike Inc.,NYSE,12,1
+NLM,Novolipetsk Steel PJSC,LONDON STOCK EXCHANGE,2,1
+NMR,"Nomura Holdings, Inc",NYSE,1,1
+NOKA,Nokia Corporation,NYSE,1,1
+NOW,SERVICENOW INC,NYSE,172,1
+NSAN,"Nissan Motor Co., Ltd",OTC,1,1
+NTES,"Netease, Inc",NASDAQ,14,1
+NTRA,NATERA INC,NASDAQ,51,1
+NU,NU Holdings Ltd/Cayman Islands,NYSE,2,1
+NUE,Nucor Corp,NYSE,16,1
+NVDA,Nvidia Corporation,NASDAQ,24,1
+NVO,NOVO NORDISK A/S,NYSE,7,1
+NVS,Novartis Ag,NYSE,4,1
+NXE,Nexgen Energy LTD,NYSE,1,1
+O,Realty Income Corp.,NYSE,13,1
+OGZD,Pjsc Gazprom,LONDON STOCK EXCHANGE,2,1
+OKLO,Oklo Inc,NYSE,28,1
+ONDS,Ondas Holdings Inc.,NASDAQ,2,1
+ORAN,Orange S.A.,NYSE,1,1
+ORCL,Oracle Corporation,NYSE,3,1
+ORLY,O'reilly Automotive Inc,NASDAQ,222,1
+OXY,Occidental Petroleum Corp.,NYSE,5,1
+PAAS,Pan American Silver Corp.,NASDAQ,3,1
+PAC,"Grupo Aeroportuario del Pacifico, S.A.B. de C.V.",NYSE,16,1
+PAGS,Pagseguro Digital Ltd,NYSE,3,1
+PANW,Palo Alto Networks Inc,NASDAQ,50,1
+PATH,UIPATH INC,NYSE,2,1
+PBI,Pitney Bowes Inc,NYSE,1,1
+PBR,Petrobras (ADR),NYSE,1,1
+PCAR,Paccar Inc.,NASDAQ,3,1
+PCRF,Panasonic Corporation,OTC,2,1
+PDD,PDD HOLDINGS INC,NASDAQ,25,1
+PEP,Pepsico Inc,NASDAQ,18,1
+PETR3,Petrobras - Petróleo Brasileiro S.A.,B3,1,1
+PFE,Pfizer Inc.,NYSE,4,1
+PG,Procter & Gamble,NYSE,15,1
+PHG,Koninklijke Philips N.V.,NYSE,5,1
+PINS,Pinterest,NYSE,7,1
+PKS,Posco Holdings Inc.,NYSE,3,1
+PLD,PROLOGIS INC,NYSE,29,1
+PLTR,Palantir Technologies Inc,NYSE,3,1
+PM,Philip Morris International,NYSE,18,1
+PRIO3,Petro Rio S.A.,B3,2,1
+PSO,Pearson Plc,NYSE,1,1
+PSQ,PROSHARES SHORT QQQ,NYSE,8,1
+PSX,Phillips 66,NYSE,6,1
+PTR,Petrochina Co Ltd,NYSE,4,1
+PYPL,"Paypal Holdings, Inc.",NASDAQ,8,1
+QCOM,Qualcomm Inc.,NASDAQ,11,1
+QQQ,INVESCO QQQ TRUST,NASDAQ,20,1
+RACE,Ferrari,NYSE,83,1
+RBLX,Roblox Corp.,NYSE,2,1
+RCTB4,Telebras PN,B3,1,1000
+REMX,VanEck Rare Earth and Strategic Metals ETF,NYSE,13,1
+RENT3,Localiza Rent A Car S.A.,B3,2,1
+RGTI,RIGETTI COMPUTING INC,NASDAQ,2,1
+RIO,Rio Tinto Plc,NYSE,8,1
+RIOT,Riot Platforms,NASDAQ,3,1
+RKLB,Rocket Lab Corp,NASDAQ,12,1
+ROKU,Roku,NASDAQ,13,1
+ROST,"Ross Stores, Inc.",NASDAQ,4,1
+RSP,Invesco S&P 500 eql wght ETF,NYSE,30,1
+RTX,Raytheon Technologies Corp,NYSE,5,1
+SAN,Banco Santander S.A,NYSE,1,4
+SAP,Sap Se,NYSE,6,1
+SATL,Satellogic Inc.,NASDAQ,1,1
+SBS,Companhia de Saneamento Básico do Estado de São Paulo–Sabesp,NYSE,1,2
+SBSP3,Cia Saneamento Básico de SP,B3,1,1
+SBUX,Starbucks Corporation,NASDAQ,12,1
+SCCO,Southern Copper Corp,NYSE,2,1
+SCHW,Charles Schwab,NYSE,13,1
+SDA,SunCar Technology Group Inc,NASDAQ,2,1
+SE,Sea Ltd.,NYSE,32,1
+SH,PROSHARES SHORT S&P500,NYSE,8,1
+SHEL,Royal Dutch Shell Plc,NYSE,2,1
+SHOP,Shopify Inc.,NYSE,107,1
+SHPW,Shapeways Holdings Inc,NYSE,1,2
+SHW,SHERWIN-WILLIAMS CO/THE,NYSE,69,1
+SI,Silvergate Bancorp,NYSE,10,1
+SID,Companhia Siderúrgica Nacional,NYSE,1,8
+SIEGY,Siemens Ag Adr,OTC,3,1
+SKHY,SK HYNIX INC,NASDAQ,25,1
+SLB,Schlumberger Ltd,NYSE,3,1
+SLV,iShares SILVER TRUST,NYSE,6,1
+SMH,VAN ECK SEMICONDUCTOR ETF,NASDAQ,50,1
+SMSN,Samsung Electronics Co. Ltd.,LONDON STOCK EXCHANGE,14,1
+SNA,Snap-On Inc,NYSE,6,1
+SNAP,Snap Inc.,NYSE,1,1
+SNDK,Sandisk Corporation,NASDAQ,170,1
+SNOW,Snowflake Inc.,NYSE,30,1
+SNP,China Petroleum & Chem,NYSE,3,1
+SONY,Sony Group Corporation,NYSE,8,1
+SPCE,Virgin Galactic,NYSE,1,2
+SPCX,SPACE EXPLORATION TECHNOLOGIES CORP.,NASDAQ,50,1
+SPGI,S&P Global Inc,NYSE,45,1
+SPHQ,Invesco S&P 500 quality ETF,NYSE,14,1
+SPOT,Spotify Technology S.A.,NYSE,28,1
+SPXL,DIREXION DAILY S&P 500 BULL 3X,NYSE,25,1
+SPY,SPDR S&P 500,NYSE,60,1
+STLA,Stellantis,NYSE,5,1
+STNE,StoneCo Ltd,NASDAQ,3,1
+SUZ,Suzano Papel E Celulose S.A.,NYSE,1,1
+SUZB3,Suzano S.A.,B3,1,1
+SWKS,Skyworks Solutions,NASDAQ,21,1
+SYY,Sysco Corp.,NYSE,8,1
+T,At &T Inc.,NYSE,3,1
+TCOM,TRIP.COM Group Ltd.,NASDAQ,2,1
+TEAM,ATLASSIAN CORPORATION,NASDAQ,47,1
+TEM,TEMPUS AI INC,NASDAQ,12,1
+TEN,Tenaris,NYSE,1,1
+TGT,Target Corporation,NYSE,24,1
+TIIAY,Telecom Italia S.P.A. Ordinary Shares,NYSE,1,1
+TIMB,Tim Participações S.A.,NYSE,1,1
+TIMS3,TIM S.A.,B3,1,1
+TJX,TJX Companies Inc/The,NYSE,22,1
+TLN,TALEN ENERGY CORP,NASDAQ,63,1
+TM,Toyota Motor Corporation,NYSE,15,1
+TMO,Thermo Fisher Scientific Inc.,NYSE,22,1
+TMUS,T-mobile,NASDAQ,33,1
+TQQQ,ProShares UltraPro QQQ,NASDAQ,25,1
+TRIP,"Tripadvisor, Inc.",NASDAQ,2,1
+TRVV,The Travelers Cos. Inc.,NYSE,6,1
+TSLA,"Tesla, Inc.",NASDAQ,15,1
+TSM,Taiwan Semiconductor Manufacturing,NYSE,9,1
+TTE,TotalEnergies SE,NYSE,3,1
+TTM,Tata Motors Ltd,NYSE,1,1
+TV,Grupo Televisa S.A.,NYSE,3,1
+TWLO,Twilio Inc,NYSE,36,1
+TWTR,"Twitter, Inc.",NYSE,2,1
+TXN,Texas Instruments Inc,NASDAQ,5,1
+TXR,Ternium S.A.,NYSE,4,1
+UAL,United Airlines Holdings Inc.,NASDAQ,5,1
+UBER,Uber Technologies Inc.,NYSE,2,1
+UGP,Ultrapar Participações S.A.,NYSE,1,1
+UL,Unilever PLC - Sponsored,NYSE,3,1
+UNH,UnitedHealth Group Inc.,NYSE,33,1
+UNP,Union Pacific Corp.,NYSE,20,1
+UPST,Upstart Hldgs Inc,NASDAQ,5,1
+URA,Global X Uranium ETF,NYSE,5,1
+URBN,Urban Outfitters INC.,NASDAQ,2,1
+USB,U.S. Bancorp,NYSE,5,1
+USO,United States Oil Fund,NYSE,15,1
+V,Visa Inc,NYSE,18,1
+VALE,Vale S.A.,NYSE,2,1
+VALE3,Vale S.A.,B3,1,1
+VEA,Vanguard FTSE Developed Markets ETF,NYSE,10,1
+VIG,VANGUARD DIVIDEND APPRECIATION,NYSE,39,1
+VIST,Vista Energy S.A.B. de C.V.,NYSE,3,1
+VIV,Telefônica Brasil S.A.,NYSE,1,1
+VIVT3,Telefônica Brasil S.A.,B3,1,1
+VOD,Vodafone Group Plc,NASDAQ,1,1
+VRSN,"Verisign, Inc.",,6,1
+VRTX,VERTEX PHARMACEUTICALS INC,NYSE,101,1
+VST,VISTRA CORPORATION,NYSE,26,1
+VXX,iPath Series B S&P 500 VIX,CBOE,5,1
+VZ,Verizon Communications Inc.,NYSE,4,1
+WBA,Walgreens Boots Alliance Inc.,NASDAQ,3,1
+WBO,Weibo Corporation,NASDAQ,6,1
+WDC,WESTERN DIGITAL CORP,NASDAQ,92,1
+WEAT,Teucrium Wheat Fund,NYSE,5,1
+WEGE3,Weg S.A.,B3,1,1
+WELL,WELLTOWER INC,NYSE,48,1
+WFC,Wells Fargo & Co.,NYSE,5,1
+WMT,Walmart Inc.,NYSE,18,1
+XLB,The Materials Select Sector SPDR Fund,NYSE,18,1
+XLC,The Communication Services Select Sector SPDR Fund,NYSE,19,1
+XLE,ENERGY SELECT SECTOR SPDR FUND,NYSE,2,1
+XLF,FINANCIAL SELECT SECTOR SPDR FUND,NYSE,2,1
+XLI,The Industrial Select Sector SPDR Fund,NYSE,28,1
+XLK,The Technology Select Sector SPDR Fund,NYSE,46,1
+XLP,The Consumer Staples Select Sector SPDR Fund,NYSE,16,1
+XLRE,The Real Estate Select Sector SPDR Fund,NYSE,9,1
+XLU,Utilities Select Sector SPDR Fund,NYSE,15,1
+XLV,The Health Care Select Sector SPDR Fund,NYSE,29,1
+XLY,The Consumer Discretionary Select Sector SPDR Fund,NYSE,43,1
+XME,State Street SPDR S&P Metals & Mining ETF,NYSE,30,1
+XOM,Exxon Mobil Corporation,NYSE,10,1
+XP,XP Inc,NASDAQ,4,1
+XPEV,XPENG INC,NYSE,4,1
+XROX,Xerox Holding Corporation,NYSE,1,1
+XSMO,Invesco S and P SmallCap Momentum ETF,NYSE,15,1
+XYZ,Square Inc.,NYSE,20,1
+YELP,Yelp Inc.,NYSE,2,1
+YZCA,Yanzhou Coal Mining Co. Ltd.,OTC,2,1
+ZM,Zoom Video Communications Inc.,NASDAQ,47,1

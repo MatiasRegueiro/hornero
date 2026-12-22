@@ -3,7 +3,7 @@
 Lo llaman el instalador y el ícono de Hornero.
 
 Busca versiones nuevas una vez por semana, o antes si falta alguna
-librería o cambió requirements.txt. `python -m iolsim.actualizar
+librería o cambió requirements.txt. `python -m hornero.actualizar
 --forzar` actualiza ya. Lo que hace pip queda en logs/pip.log.
 """
 
@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REQ = ROOT / "requirements.txt"
-STAMP = Path(sys.prefix) / "iolsim_actualizado.txt"
+STAMP = Path(sys.prefix) / "hornero_actualizado.txt"
 KERAS = "keras>=3.15.1"
 MODULES = [
     "requests",

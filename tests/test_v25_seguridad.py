@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from iolsim import fuentes, seguridad
+from hornero import fuentes, seguridad
 
 
 @pytest.mark.parametrize(
@@ -100,7 +100,7 @@ def test_encabezados_de_seguridad(web):
 
 def test_content_length_negativo(web):
     call, _, _ = web
-    from iolsim.web import server as srv
+    from hornero.web import server as srv
 
     code, _, body = _raw(
         call.base,

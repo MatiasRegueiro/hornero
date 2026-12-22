@@ -3,10 +3,10 @@ import json
 import pandas as pd
 import pytest
 
-from iolsim.backtest import Backtest
-from iolsim.client import IOLClient, IOLError, parse_depth, parse_quote
-from iolsim.paper import PaperTrader, replay
-from iolsim.strategy import Strategy
+from hornero.backtest import Backtest
+from hornero.client import IOLClient, IOLError, parse_depth, parse_quote
+from hornero.paper import PaperTrader, replay
+from hornero.strategy import Strategy
 
 
 class Tendencia(Strategy):
@@ -173,8 +173,8 @@ def test_parsers_de_cotizacion_y_puntas():
 def test_byma_parsea_velas_diarias_e_intradiarias(monkeypatch):
     from datetime import date as _date
 
-    from iolsim import byma
-    from iolsim.data import normalize_bars
+    from hornero import byma
+    from hornero.data import normalize_bars
 
     c = byma.BymaOpenClient.__new__(byma.BymaOpenClient)  # sin conexión
     c.suffix = ""
@@ -206,7 +206,7 @@ def test_byma_parsea_velas_diarias_e_intradiarias(monkeypatch):
 
 
 def test_comparar_fuentes(market):
-    from iolsim.byma import compare_sources
+    from hornero.byma import compare_sources
 
     data, _ = market
     a = data["AAA"]

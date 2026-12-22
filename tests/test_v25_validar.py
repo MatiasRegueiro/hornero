@@ -11,16 +11,16 @@ import pandas as pd
 import pytest
 from conftest import make_bars
 
-from iolsim.backtest import Backtest
-from iolsim.strategy import (
+from hornero.backtest import Backtest
+from hornero.strategy import (
     Strategy,
     builtin_strategies,
     make_strategy,
     suggested_grid,
     suggested_values,
 )
-from iolsim.validation import permutation_test
-from iolsim.web import server as srv
+from hornero.validation import permutation_test
+from hornero.web import server as srv
 
 
 @pytest.mark.parametrize("sid", sorted(builtin_strategies()))
@@ -153,7 +153,7 @@ def test_actualizar_todo_sigue_aunque_falte_el_usuario(web, monkeypatch):
 
 def test_tabla_de_datos_nombra_la_fuente(web):
     call, _, root = web
-    from iolsim.data import BarStore
+    from hornero.data import BarStore
 
     BarStore(root / "datos", "EEUU").merge("SPY", make_bars(start="2015-01-02", n=30, s0=200))
     code, d = call("GET", "/api/datos")
