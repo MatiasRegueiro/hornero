@@ -335,8 +335,8 @@ class BarStore:
         return data, missing
 
 
-def _dias(n: int) -> str:
-    return f"{n} día" if n == 1 else f"{n} días"
+def _hay(n: int, uno: str, muchos: str) -> str:
+    return f"{n} {uno if n == 1 else muchos}"
 
 
 def quality_report(df: pd.DataFrame) -> list[str]:
@@ -351,29 +351,31 @@ def quality_report(df: pd.DataFrame) -> list[str]:
     bad_c = df[(df["close"] > df["high"] * (1 + tol)) | (df["close"] < df["low"] * (1 - tol))]
     if len(bad_c):
         out.append(
-            f"{_dias(len(bad_c))} con el cierre fuera del mínimo y el máximo (el "
+            f"{_hay(len(bad_c), 'día', 'días')} con el cierre fuera del mínimo y el máximo (el "
             f"{bad_c.index[0]:%d/%m/%Y})"
         )
     bad_o = df[(df["open"] > df["high"] * (1 + tol)) | (df["open"] < df["low"] * (1 - tol))]
     if len(bad_o):
         out.append(
-            f"{_dias(len(bad_o))} con la apertura fuera del mínimo y el máximo (el "
+            f"{_hay(len(bad_o), 'día', 'días')} con la apertura fuera del mínimo y el máximo (el "
             f"{bad_o.index[0]:%d/%m/%Y})"
         )
     zero = int((df["volume"] <= 0).sum())
     if zero:
-        out.append(f"{_dias(zero)} sin operaciones")
+        out.append(f"{_hay(zero, 'día', 'días')} sin operaciones")
     gaps = df.index.to_series().diff().dt.days
     big = gaps[gaps > 10]
     if len(big):
         out.append(
-            f"{len(big)} {'hueco' if len(big) == 1 else 'huecos'} de más de 10 días (hasta el {big.index[0]:%d/%m/%Y})"
+            f"{_hay(len(big), 'hueco', 'huecos')} de más de 10 días "
+            f"(hasta el {big.index[0]:%d/%m/%Y})"
         )
     jumps = df["close"].pct_change().abs()
     j = jumps[jumps > 0.30]
     if len(j):
         out.append(
-            f"{len(j)} {'salto' if len(j) == 1 else 'saltos'} de más de 30 % de un día al otro (el {j.index[0]:%d/%m/%Y})"
+            f"{_hay(len(j), 'salto', 'saltos')} de más de 30 % de un día al otro "
+            f"(el {j.index[0]:%d/%m/%Y})"
         )
     return out
 
