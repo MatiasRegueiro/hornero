@@ -959,8 +959,8 @@ PARAMS = {
     ),
     "pesos": _e(
         "Pesos objetivo",
-        "Qué parte de la cartera va a cada especie, en el orden del universo, separados "
-        "por coma (vacío = iguales).",
+        "Qué porcentaje va a cada especie, en su orden y separados por una barra: 70/30. Vacío: "
+        "partes iguales.",
         "Definen el riesgo de la cartera: más peso en acciones, más riesgo.",
     ),
     "banda": _e(
@@ -1012,20 +1012,19 @@ PARAMS = {
     ),
     "modelo": _e(
         "Tipo de modelo",
-        "gradiente (gradient boosting), bosque (bosque aleatorio) o logistica.",
-        "Gradiente suele ser el más preciso; logística, el más simple de entender.",
+        "Con qué método aprende: gradient boosting, bosque aleatorio o regresión logística.",
+        "El primero suele ser el más preciso; la regresión, la más simple de entender.",
     ),
     "modo": _e(
         "Modo",
-        "«meta»: el modelo solo filtra las compras de una tendencia (EMA 50/100). «direccion»: el "
-        "modelo decide solo.",
-        "El modo meta es más robusto: el modelo solo tiene que decidir cuándo NO "
-        "entrar (López de Prado, meta-etiquetado).",
+        "Si el modelo solo filtra las compras de una tendencia (EMA 50/100) o decide todo.",
+        "Filtrar es más robusto: el modelo solo tiene que decidir cuándo NO entrar (López de "
+        "Prado, meta-etiquetado).",
     ),
     "datos": _e(
         "Datos para entrenar",
-        "Qué grupos de datos usa el modelo: tecnicos, mercado, macro y noticias, "
-        "separados por coma.",
+        "Qué mira el modelo además de los precios: otros mercados, la economía argentina o las "
+        "noticias.",
         "Más datos no siempre es mejor: cada dato agrega ruido y riesgo de sobreajuste.",
     ),
     "min_noticias": _e(
@@ -1201,7 +1200,7 @@ PARAM_ESPECIFICOS = {
     ),
     ("rotacion_pares", "media"): _e(
         "Tipo de media",
-        "«movil» (media común) o «kalman» (se adapta sola).",
+        "Un promedio común o el filtro de Kalman, que se adapta solo.",
         "Kalman sigue mejor los cambios lentos de la relación entre los dos activos.",
     ),
     ("riesgo_pais", "media"): _e(

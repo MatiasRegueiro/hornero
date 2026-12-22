@@ -109,9 +109,39 @@ def test_parametros_fuera_de_rango_y_no_numericos():
         make_strategy("tendencia_ema", {"rapida": "diez"})
     with pytest.raises(ValueError, match="más corta que la lenta"):
         make_strategy("tendencia_ema", {"rapida": 150, "lenta": 100})
-    with pytest.raises(ValueError, match="gradiente, bosque o logistica"):
+    with pytest.raises(ValueError, match="Bosque aleatorio o Regresión logística"):
         make_strategy("clasificador_ml", {"modelo": "magia"})
     assert make_strategy("tendencia_ema", {"rapida": "30"}).params["rapida"] == 30
+
+
+def test_lo_que_se_elige_de_una_lista_se_valida():
+    """«regresión» con tilde usaba, sin avisar, otro ranking."""
+    for sid, clase in all_strategies().items():
+        for clave, opciones in clase.choices.items():
+            assert clase.params[clave] in opciones, sid
+            for valor in opciones:
+                assert make_strategy(sid, {clave: valor}).params[clave] == valor
+            with pytest.raises(ValueError, match="elegí"):
+                make_strategy(sid, {clave: "regresión"})
+    ficha = {p["clave"]: p for p in all_strategies()["momentum_rotacion"].describe()["parametros"]}
+    assert ficha["ranking"]["opciones"][0] == ("retorno", "Lo que subió en el año")
+    assert ficha["top"]["opciones"] == []
+
+
+def test_los_porcentajes_de_la_cartera_fija():
+    def pesos(texto, especies=("SPY", "GD30")):
+        return make_strategy("cartera_fija", {"pesos": texto}, list(especies)).weights()
+
+    assert pesos("70/30") == {"SPY": 0.7, "GD30": 0.3}
+    assert pesos(" 12,5 / 50 ") == {"SPY": 0.125, "GD30": 0.5}
+    assert pesos("") == {"SPY": 0.49, "GD30": 0.49}
+    with pytest.raises(ValueError, match="sumar más de 100"):
+        pesos("70/40")
+    with pytest.raises(ValueError, match="barra: 70/30"):
+        pesos("mitad y mitad")
+    r = _run("cartera_fija", _market(n=60), universe=["GGAL", "YPFD", "PAMP"])
+    assert any("3 especies y 2 porcentajes" in a for a in r.warnings)
+    assert {f.symbol for f in r.fills.itertuples()} == {"GGAL", "YPFD", "PAMP"}
 
 
 def test_todas_las_estrategias_se_crean_con_sus_valores_por_defecto():
@@ -193,7 +223,7 @@ def test_rsi_stokes_entra_al_perforar_y_sale_al_dia_siguiente():
     if trips is not None and len(trips):
         assert trips["ruedas"].max() <= 3 if "ruedas" in trips else True
     with pytest.raises(ValueError):
-        all_strategies()["rsi_corto"](variante="otra").validate()
+        all_strategies()["rsi_corto"](variante="otra")
 
 
 def test_fip_elige_la_suba_mas_continua():

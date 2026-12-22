@@ -26,11 +26,10 @@ class MomentumRotacion(Strategy):
         "tendencia, sin saltos bruscos y con el mercado en alza."
     )
     rules = [
-        "Ranking a elección: «retorno» (12 meses salteando el último, el momentum «genérico» de "
-        "Gray y "
-        "Vogel), «regresion» (pendiente anualizada × R² de 90 ruedas, Clenow) o «fip» (Gray y "
-        "Vogel: de las "
-        "que más subieron, las de suba más continua: «frog in the pan»).",
+        "Ranking a elección: lo que subió en el año (12 meses salteando el último, el momentum "
+        "«genérico» de Gray y Vogel), suba pareja (pendiente anualizada × R² de 90 ruedas, "
+        "Clenow) o «fip» (Gray y Vogel: de las que más subieron, las de suba más continua: «frog "
+        "in the pan»).",
         "«fip» va en dos pasos como en el libro: primero el doble de las que se van a comprar, "
         "por retorno, y entre ellas las de ID más negativo, ID = signo(retorno) × (% días "
         "negativos − % positivos).",
@@ -66,7 +65,7 @@ class MomentumRotacion(Strategy):
     }
     param_info = {
         "top": ("Cantidad de especies", 1, 20),
-        "ranking": ("Ranking: retorno, regresion o fip", None, None),
+        "ranking": ("Ranking", None, None),
         "ventana": ("Ruedas del momentum", 63, 504),
         "saltear": ("Ruedas recientes a saltear", 0, 63),
         "cada_meses": ("Rebalancear cada (meses)", 1, 12),
@@ -83,6 +82,14 @@ class MomentumRotacion(Strategy):
             "Clenow (Stocks on the Move) usa 0,001 con 20 a 25 acciones; con 3 a 5, "
             "algo como 0,005.",
         ),
+    }
+
+    choices = {
+        "ranking": {
+            "retorno": "Lo que subió en el año",
+            "regresion": "Suba pareja (regresión)",
+            "fip": "Suba de a poco (fip)",
+        }
     }
 
     @property

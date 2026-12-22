@@ -120,13 +120,9 @@ class ClasificadorML(Strategy):
         "min_entrenamiento": 400,
     }
     param_info = {
-        "modo": (
-            "Modo: «meta» (filtra la tendencia) o «direccion» (predice la dirección)",
-            None,
-            None,
-        ),
-        "modelo": ("Modelo: gradiente, bosque o logistica", None, None),
-        "datos": ("Datos para entrenar (tecnicos, mercado, macro, noticias)", None, None),
+        "modo": ("Modo", None, None),
+        "modelo": ("Modelo", None, None),
+        "datos": ("Datos para entrenar", None, None),
         "horizonte": ("Horizonte de la etiqueta (ruedas)", 3, 60),
         "barrera": ("Barreras en múltiplos de volatilidad", 0.5, 5.0),
         "reentrenar": ("Reentrenar cada (ruedas)", 5, 252),
@@ -135,25 +131,26 @@ class ClasificadorML(Strategy):
         "min_entrenamiento": ("Observaciones mínimas para entrenar", 100, 5000),
     }
 
-    @override
-    def validate(self):
-        p = self.params
-        if p["modo"] not in ("meta", "direccion"):
-            raise ValueError("«Modo»: escribí meta o direccion")
-        if p["modelo"] not in ("gradiente", "bosque", "logistica"):
-            raise ValueError("«Modelo»: escribí gradiente, bosque o logistica")
-        self.groups  # noqa: B018 - valida los grupos de datos
+    choices = {
+        "modo": {"meta": "Filtrar una tendencia", "direccion": "Decidir solo"},
+        "modelo": {
+            "gradiente": "Gradient boosting",
+            "bosque": "Bosque aleatorio",
+            "logistica": "Regresión logística",
+        },
+        "datos": {
+            "tecnicos": "Solo los precios",
+            "tecnicos,mercado": "Precios y mercados del mundo",
+            "tecnicos,macro": "Precios y datos de Argentina",
+            "tecnicos,noticias": "Precios y noticias",
+            "tecnicos,mercado,macro,noticias": "Todo",
+        },
+    }
 
     @property
     def groups(self) -> list[str]:
         """Grupos de datos que usa el modelo."""
-        g = [x.strip().lower() for x in str(self.params["datos"]).split(",") if x.strip()]
-        bad = [x for x in g if x not in ("tecnicos", "mercado", "macro", "noticias")]
-        if bad:
-            raise ValueError(
-                f"Datos desconocidos: {', '.join(bad)} (usá tecnicos, mercado, macro o noticias)"
-            )
-        return g or ["tecnicos"]
+        return self.params["datos"].split(",")
 
     @override
     def series_needed(self) -> list[str]:

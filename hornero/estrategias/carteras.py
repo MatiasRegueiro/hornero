@@ -84,27 +84,41 @@ class CarteraFija(Strategy):
     universe = ["SPY", "GD30"]
     benchmark = "SPY"
     exige_liquidez = False
-    params = {"pesos": "0.5,0.5", "banda": 0.05}
+    params = {"pesos": "50/50", "banda": 0.05}
     param_info = {
-        "pesos": ("Pesos separados por coma (suman ≤ 1)", None, None),
+        "pesos": ("Porcentaje de cada una, como 70/30", None, None),
         "banda": ("Banda de rebalanceo", 0.0, 0.3),
     }
 
-    def weights(self):
-        """Pesos de la cartera, leídos del parámetro «pesos»."""
+    def _escritos(self) -> list[float]:
+        partes = [x for x in self.params["pesos"].split("/") if x.strip()]
+        return [float(x.replace(",", ".")) / 100 for x in partes]
+
+    @override
+    def validate(self):
         try:
-            w = [float(x) for x in str(self.params["pesos"]).split(",") if x.strip()]
+            w = self._escritos()
         except ValueError:
-            w = []
-        if len(w) != len(self.universe):
-            w = [0.98 / len(self.universe)] * len(self.universe)
-        return dict(zip(self.universe, w, strict=True))
+            raise ValueError("Escribí los porcentajes separados por una barra: 70/30") from None
+        if any(x < 0 for x in w) or sum(w) > 1.0001:
+            raise ValueError("Los porcentajes no pueden sumar más de 100")
+
+    def weights(self) -> dict[str, float]:
+        """Parte de cada especie; iguales si no hay una por especie."""
+        w, n = self._escritos(), len(self.universe)
+        return dict(zip(self.universe, w if len(w) == n else [0.98 / n] * n, strict=True))
 
     @override
     def on_close(self, ctx):
         if not _monthly(ctx):
             return
         target = self.weights()
+        escritos = len(self._escritos())
+        if escritos not in (0, len(target)):
+            ctx.avisos[:] = [
+                f"Hay {len(target)} especies y {escritos} porcentajes: se repartió en partes "
+                "iguales."
+            ]
         if any(not ctx.close(s) for s in target):
             ctx.state.pop("mes", None)
             return

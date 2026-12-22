@@ -6,7 +6,7 @@ import { barraDeAvance, ir, textos } from "../base/entorno.js";
 import { cambio, dolares, fecha, justo, numero, plural, porciento, signo } from "../base/formato.js";
 import { graficoDeLineas } from "../base/grafico.js";
 import { Cancelado, ErrorDelMotor, pedir, preparar, usarAjustes } from "../base/motor.js";
-import { campo, casillaDePlata, cifra, nivel, tilde } from "../base/piezas.js";
+import { campo, casillaDePlata, cifra, nivel, selector, tilde } from "../base/piezas.js";
 import { anotar, borrarPrueba, comparar, esDeFabrica, guardarPrueba, identificar, resumirPedido } from "../base/pruebas.js";
 import { trabajoEnGitHub } from "../base/corridas.js";
 import { guardarPreferencia, leerPreferencia } from "../base/preferencias.js";
@@ -142,6 +142,7 @@ function opciones({ ficha, pedido, ajustes, t, especies, alProbar, alVolver }) {
       nuevo.parametros[p.clave] = p.tipo === "bool" ? dato.checked : p.tipo === "str" ? dato.value.trim() : Number(dato.value);
     };
     if (p.tipo === "bool") return tilde(p.etiqueta, { checked: Boolean(valorDe(p)), al_change }, p.ayuda);
+    if (p.opciones.length) return campo(p.etiqueta, selector(p.opciones, valorDe(p), { al_change }), { tema: p.ayuda });
     const entrada = p.tipo === "str"
       ? h("input", { type: "text", value: valorDe(p), al_change, spellcheck: "false" })
       : h("input", { type: "number", value: valorDe(p), min: p.min, max: p.max, step: p.tipo === "int" ? 1 : "any", required: true, al_change });

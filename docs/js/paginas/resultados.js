@@ -21,7 +21,8 @@ export function cambios(pedido, ficha) {
   if (pedido.universo) out.push(pedido.universo.length > 4 ? `${pedido.universo.length} especies` : pedido.universo.join(", "));
   for (const [k, v] of Object.entries(pedido.parametros ?? {})) {
     const p = ficha?.parametros.find((x) => x.clave === k);
-    out.push(`${(p?.etiqueta ?? k).toLowerCase()}: ${typeof v === "boolean" ? (v ? "sí" : "no") : String(v).replace(".", ",")}`);
+    const elegida = p?.opciones?.find(([valor]) => valor === v)?.[1];
+    out.push(`${(p?.etiqueta ?? k).toLowerCase()}: ${elegida ?? (typeof v === "boolean" ? (v ? "sí" : "no") : String(v).replace(".", ","))}`);
   }
   if (pedido.cuenta?.efectivo_ars) out.push({ plazo_fijo: "con plazo fijo", nada: "sin invertir el efectivo" }[pedido.cuenta.efectivo_ars] ?? "con fondo");
   if (pedido.desde || pedido.hasta) out.push("otras fechas");

@@ -185,4 +185,6 @@ test("nombres de las cuentas de práctica y resumen de cambios", () => {
   assert.equal(nombreDeCarpeta("hrp", ["hrp", "hrp_2"]), "hrp_3");
   assert.equal(cambios({ estrategia: "x" }, FICHA), "valores de fábrica");
   assert.equal(cambios({ universo: ["KO"], parametros: { rapida: 20, en_dolares: false } }, FICHA), "KO; media rápida: 20; en dólares: no");
+  const ranking = { parametros: [{ clave: "ranking", etiqueta: "Ranking", valor: "retorno", opciones: [["retorno", "x"], ["fip", "Suba de a poco"]] }] };
+  assert.equal(cambios({ parametros: { ranking: "fip" } }, ranking), "ranking: Suba de a poco");
 });

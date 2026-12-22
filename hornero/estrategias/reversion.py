@@ -26,7 +26,7 @@ class BandasBollinger(Strategy):
     rules = [
         "z = (precio − media de `ventana` ruedas) ÷ desvío.",
         "Compra si z < −`entrada` (y, con filtro, si el precio está sobre la media de 200).",
-        "Vende cuando z vuelve a `salida` (el promedio) o tras `max_dias` ruedas.",
+        "Vende cuando z supera −`salida` (con 0, al volver a la media) o tras `max_dias` ruedas.",
         "Chan desaconseja los stops en reversión a la media; la salida por tiempo cumple ese "
         "papel.",
     ]
@@ -126,7 +126,7 @@ class RSICorto(Strategy):
         "exposicion": 0.95,
     }
     param_info = {
-        "variante": ("Variante: «2 ruedas» o «stokes»", None, None),
+        "variante": ("Variante", None, None),
         "ruedas_rsi": ("Ruedas del RSI (variante de 2 ruedas)", 2, 30),
         "sobreventa": ("Nivel de sobreventa", 1, 40),
         "salida": ("Nivel de salida (variante de 2 ruedas)", 40, 95),
@@ -134,15 +134,12 @@ class RSICorto(Strategy):
         "exposicion": ("Exposición máxima total", 0.1, 1.0),
     }
 
-    @override
-    def validate(self):
-        if str(self.params["variante"]).strip().lower() not in ("2 ruedas", "stokes"):
-            raise ValueError("La variante tiene que ser «2 ruedas» o «stokes»")
+    choices = {"variante": {"2 ruedas": "2 ruedas (Connors)", "stokes": "Stokes (Kaufman)"}}
 
     @override
     def on_close(self, ctx):
         p = self.params
-        stokes = str(p["variante"]).strip().lower() == "stokes"
+        stokes = p["variante"] == "stokes"
         days = ctx.state.setdefault("dias", {})
         w = p["exposicion"] / len(self.universe)
         k = p["ruedas_rsi"]
@@ -355,12 +352,13 @@ class RotacionPares(Strategy):
     param_info = {
         "ventana": ("Ventana de la media (0 = vida media)", 0, 250),
         "ventana_vida_media": ("Ruedas para estimar la vida media", 30, 500),
-        "media": ("Tipo de media: movil o kalman", None, None),
+        "media": ("Tipo de media", None, None),
         "umbral": ("Desvíos para rotar", 0.5, 4.0),
         "z_maximo": ("Desvío máximo (cambio de régimen)", 2, 10),
         "margen_costos": ("Reversión mínima en múltiplos del costo", 0.0, 5.0),
         "reserva_efectivo": ("Efectivo de reserva", 0.0, 0.2),
     }
+    choices = {"media": {"movil": "Promedio móvil", "kalman": "Filtro de Kalman"}}
 
     @override
     def on_close(self, ctx):

@@ -83,8 +83,8 @@ ESTRATEGIAS: dict[str, dict] = {
         ),
         "parametros": {
             "pesos": (
-                "Proporción de cada especie, en el orden del universo. Más peso en acciones: "
-                "más retorno esperado y caídas más grandes."
+                "Porcentaje de cada especie, en su orden: 70/30. Más peso en acciones: más "
+                "retorno esperado y caídas más grandes."
             ),
             "banda": (
                 "Cuánto se tolera que se desvíe un peso antes de rebalancear. Banda chica: "
@@ -334,8 +334,8 @@ ESTRATEGIAS: dict[str, dict] = {
                 "por su ATR como en Stocks on the Move; más alto, posiciones más grandes."
             ),
             "ranking": (
-                "Cómo se mide el momentum: «retorno» (simple), «regresion» (sube parejo, "
-                "de Clenow) o «fip» (premia las subas de a poco, de Gray y Vogel)."
+                "Cómo se mide el momentum: lo que subió en el año, la suba pareja (Clenow) o la "
+                "suba de a poco («frog in the pan», de Gray y Vogel)."
             ),
             "ventana": "Ruedas del momentum. 252 = un año.",
             "saltear": "Ruedas recientes que no se cuentan (el último mes suele revertir).",
@@ -516,12 +516,11 @@ ESTRATEGIAS: dict[str, dict] = {
             "funciona. Por eso se saca del entrenamiento todo lo que roza el futuro."
         ),
         "parametros": {
-            "modo": "«meta»: filtra las compras de una tendencia; «direccion»: predice si sube o "
+            "modo": "Si el modelo filtra las compras de una tendencia o predice solo si sube o "
             "baja.",
-            "modelo": "Tipo de modelo: gradiente (por defecto), bosque o logística (el más "
-            "simple).",
-            "datos": "Qué información usa: tecnicos, mercado, macro, noticias (separados por "
-            "coma).",
+            "modelo": "Con qué método aprende. La regresión logística es el más simple.",
+            "datos": "Qué mira además de los precios: otros mercados, la economía argentina o "
+            "las noticias.",
             "horizonte": (
                 "Cuántas ruedas espera como máximo para ver si la compra salió bien. Más largo: "
                 "operaciones "
@@ -634,7 +633,8 @@ ESTRATEGIAS: dict[str, dict] = {
         "bien": "En subas largas con retrocesos frecuentes.",
         "mal": "Cuando la tendencia de fondo se da vuelta. " + _COSTOS,
         "parametros": {
-            "variante": "«2 ruedas» (la popularizada por Connors) o «stokes» (la de Kaufman).",
+            "variante": "La de 2 ruedas, que popularizó Connors, o la de Stokes, que describe "
+            "Kaufman.",
             "ruedas_rsi": "Ruedas del RSI. Pocas: reacciona a caídas de 2-3 días.",
             "sobreventa": "Nivel de RSI para comprar. Más bajo: espera caídas más fuertes.",
             "salida": "Nivel de RSI para vender. Más alto: espera más recuperación antes de "
@@ -704,7 +704,7 @@ ESTRATEGIAS: dict[str, dict] = {
                 "tarda en notar "
                 "que la relación cambió."
             ),
-            "media": "«movil» (promedio común) o «kalman» (se adapta sola).",
+            "media": "Un promedio común o el filtro de Kalman, que se adapta solo.",
             "umbral": "Desvíos para rotar. Más alto: rota menos.",
             "z_maximo": (
                 "Desvío a partir del cual sospecha un cambio de régimen y no rota. Más bajo: más "

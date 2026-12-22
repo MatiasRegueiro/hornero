@@ -53,6 +53,7 @@ class Strategy:
     benchmark: str | None = None
     params: dict = {}
     param_info: dict = {}
+    choices: dict[str, dict[str, str]] = {}  # los que se eligen de una lista: {valor: cómo se lee}
     # los que barre «Validar» por defecto: nombres (valores alrededor
     # del de fábrica) o {nombre: [valores]};
     # None: los dos primeros numéricos
@@ -82,6 +83,8 @@ class Strategy:
                 else (None, None)
             )
             val = self.params[k]
+            if k in cls.choices and val not in cls.choices[k]:
+                raise ValueError(f"«{label}»: elegí {' o '.join(cls.choices[k].values())}")
             if (
                 isinstance(val, (int, float))
                 and not isinstance(val, bool)
@@ -252,6 +255,7 @@ def _param_info(cls, key: str, value) -> dict:
         "min": pad[1],
         "max": pad[2],
         "ayuda": pad[3] or "",
+        "opciones": list(cls.choices.get(key, {}).items()),
     }
 
 
