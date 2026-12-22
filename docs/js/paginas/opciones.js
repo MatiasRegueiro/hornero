@@ -23,17 +23,6 @@ const redondear = (x) => (x >= 1000 ? Math.round(x / 10) * 10 : x >= 100 ? Math.
 export const armarPatas = (plantilla, precio) =>
   plantilla.patas.map((p) => ({ tipo: p.tipo, cantidad: p.cantidad * LOTE, strike: p.tipo === "accion" ? 0 : redondear(precio * p.strike), prima: p.tipo === "accion" ? precio : null }));
 
-/** Dónde el resultado al vencimiento cruza el cero. */
-export function equilibrios(precios, resultado) {
-  const out = [];
-  for (let i = 1; i < precios.length; i += 1) {
-    const [a, b] = [resultado[i - 1], resultado[i]];
-    if (a === 0) out.push(precios[i - 1]);
-    else if (a * b < 0) out.push(precios[i - 1] + ((precios[i] - precios[i - 1]) * -a) / (b - a));
-  }
-  return out;
-}
-
 export async function mostrar(lugar, { senal }) {
   const t = await textos();
   const datos = leerPreferencia("opciones") ?? { plantilla: "lanzamiento_cubierto", spot: 8000, dias: 45, vol: 0.45, tasa: 0.25, patas: null };
@@ -57,11 +46,9 @@ export async function mostrar(lugar, { senal }) {
   }, 350);
 
   const pintar = (r) => {
-    const max = Math.max(...r.al_vencimiento);
-    const min = Math.min(...r.al_vencimiento);
-    const crece = r.al_vencimiento.at(-1) === max && r.al_vencimiento.at(-1) > r.al_vencimiento.at(-2);
-    const cae = r.al_vencimiento.at(-1) === min && r.al_vencimiento.at(-1) < r.al_vencimiento.at(-2);
-    const cruces = equilibrios(r.precios, r.al_vencimiento);
+    // maximo y minimo son null cuando no tienen límite.
+    const pierde = r.minimo === null ? "Sin piso" : r.minimo < 0 ? pesos(-r.minimo) : "Nada";
+    const gana = r.maximo === null ? "Sin techo" : r.maximo > 0 ? pesos(r.maximo) : "Nada";
     poner(
       salida,
       h(
@@ -74,11 +61,11 @@ export async function mostrar(lugar, { senal }) {
         "section.cifras.sueltas",
         { "aria-label": "En números" },
         cifra(r.costo_neto >= 0 ? "Ponés" : "Cobrás", pesos(Math.abs(r.costo_neto)), { detalle: "sin comisiones" }),
-        cifra("Lo más que ganás", crece ? "Sin techo" : pesos(max), { clase: "sube" }),
-        cifra("Lo más que perdés", cae ? "Sin piso" : pesos(-min), { clase: "baja" }),
-        cifra("No ganás ni perdés en", cruces.length ? cruces.map((x) => `$ ${justo(x)}`).join(" y ") : "–"),
+        cifra("Lo más que ganás", gana, { clase: "sube" }),
+        cifra("Lo más que perdés", pierde, { clase: "baja", detalle: r.minimo_en_cero && r.minimo < 0 ? "si la acción cae a cero" : "" }),
+        cifra("No ganás ni perdés en", r.equilibrios.map((x) => `$ ${justo(x)}`).join(" y ") || "–"),
       ),
-      cae && h("p.nota", "Esta combinación puede perder sin límite. En IOL además pide garantías."),
+      r.minimo === null && h("p.nota", "Esta combinación puede perder sin límite. En IOL además pide garantías."),
       hoja(
         "Qué la mueve",
         tabla(

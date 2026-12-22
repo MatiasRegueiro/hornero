@@ -153,7 +153,8 @@ def monte_carlo(
     starts = rng.integers(0, n - block + 1, size=(n_sims, math.ceil(n / block)))
     idx = (starts[:, :, None] + np.arange(block)).reshape(n_sims, -1)[:, :n]
     paths = np.cumprod(1 + r[idx], axis=1)
-    dd = (paths / np.maximum.accumulate(paths, axis=1) - 1).min(axis=1)
+    # el punto de partida (1) también es un máximo
+    dd = (paths / np.maximum(np.maximum.accumulate(paths, axis=1), 1) - 1).min(axis=1)
     years = n / 252
     cagr = paths[:, -1] ** (1 / years) - 1
     return {

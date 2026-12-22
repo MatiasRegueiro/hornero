@@ -121,7 +121,7 @@ class Strategy:
     def series_needed(self) -> list[str]:
         """Series externas que usa la estrategia.
 
-        Macro:<id> o noticias:<especie>:<campo>.
+        Se piden como `macro:<id>` o `noticias:<especie>:<campo>`.
         """
         return list(getattr(self, "external", []) or [])
 
@@ -140,7 +140,7 @@ class Strategy:
 
     @classmethod
     def describe(cls) -> dict:
-        """Ficha de la estrategia para la aplicación."""
+        """Ficha de la estrategia para la página."""
         return {
             "id": cls.id or cls.__name__.lower(),
             "nombre": cls.name or cls.__name__,
@@ -182,14 +182,17 @@ def suggested_values(value, lo=None, hi=None) -> list:
     return out if len(out) > 1 else []
 
 
-def suggested_grid(cls) -> dict[str, list]:
-    """Grilla de «Validar» con valores ya cargados.
+def suggested_grid(cls, params: dict | None = None) -> dict[str, list]:
+    """Grilla de «Validar»: los parámetros que importan y sus vecinos.
 
-    Los parámetros principales de la estrategia (si no los marca, los
-    dos primeros numéricos) con tres valores cada uno.
+    Son los que marca la estrategia o, si no marca ninguno, los dos
+    primeros numéricos. `params`: los valores que se están probando; sin
+    eso, los de fábrica.
     """
+    valores = {**cls.params, **(params or {})}
     if isinstance(cls.main_params, dict):  # valores elegidos a mano (umbrales, probabilidades…)
-        return {k: list(v) for k, v in cls.main_params.items() if k in cls.params}
+        elegidos = {k: list(v) for k, v in cls.main_params.items() if k in cls.params}
+        return {k: v if valores[k] in v else sorted([*v, valores[k]]) for k, v in elegidos.items()}
     keys = (
         cls.main_params
         if cls.main_params is not None
@@ -203,7 +206,7 @@ def suggested_grid(cls) -> dict[str, list]:
     for k in keys:
         if k in cls.params:
             info = _param_info(cls, k, cls.params[k])
-            vals = suggested_values(cls.params[k], info["min"], info["max"])
+            vals = suggested_values(valores[k], info["min"], info["max"])
             if vals:
                 grid[k] = vals
     return grid
@@ -342,7 +345,7 @@ class Context:
         s = self._series.get(name)
         if s is None:
             raise KeyError(
-                f"No hay datos de la serie «{name}». Descargala desde Datos o Noticias."
+                f"No hay datos de la serie «{name}». Se baja sola todos los días hábiles."
             )
         end = self._hasta(s.index)
         return s.iloc[max(0, end - n) if n else 0 : end]
@@ -358,7 +361,7 @@ class Context:
             s = self._series.get(name)
             if s is None:
                 raise KeyError(
-                    f"No hay datos de la serie «{name}». Descargala desde Datos o Noticias."
+                    f"No hay datos de la serie «{name}». Se baja sola todos los días hábiles."
                 )
             s = s.dropna()
             dias = calendario.ruedas(s.index[0], s.index[-1]) if len(s) else s.index
@@ -374,7 +377,7 @@ class Context:
         """
         df = self._data.get(symbol.upper())
         if df is None:
-            raise KeyError(f"No hay datos de {symbol}. Agregalo al universo y descargá los datos.")
+            raise KeyError(f"No hay precios de {symbol}: agregala en Datos.")
         end = self._hasta(df.index)
         start = max(0, end - n) if n else 0
         return df.iloc[start:end]
@@ -391,7 +394,7 @@ class Context:
         s = symbol.upper()
         df = self._data.get(s)
         if df is None:
-            raise KeyError(f"No hay datos de {s}. Agregalo al universo y descargá los datos.")
+            raise KeyError(f"No hay precios de {s}: agregala en Datos.")
         full = self._full_usd(s)
         end = self._hasta(full.index)
         if not n:
@@ -442,7 +445,7 @@ class Context:
         key = (s, name, usd)
         if key not in self._cache:
             if s not in self._data:
-                raise KeyError(f"No hay datos de {s}. Agregalo al universo y descargá los datos.")
+                raise KeyError(f"No hay precios de {s}: agregala en Datos.")
             if usd == "velas":
                 base = self.velas_usd(s)
             else:
@@ -522,7 +525,7 @@ class Context:
         key = ("__atr__", s, n)
         if key not in self._cache:
             if s not in self._data:
-                raise KeyError(f"No hay datos de {s}. Agregalo al universo y descargá los datos.")
+                raise KeyError(f"No hay precios de {s}: agregala en Datos.")
             self._cache[key] = ind.atr(self._data[s], n).to_numpy()
         end = self._hasta(self._data[s].index)
         return None if end < n + 1 else float(self._cache[key][end - 1])
@@ -663,9 +666,8 @@ class Context:
     ) -> Order | None:
         """Lleva la posición a `target` unidades.
 
-        `buffer` (ej. 0.10): no opera si ya estás dentro.
-
-        de ±10 % del objetivo ("position inertia", Carver, Systematic
+        `buffer` (por ejemplo, 0.10): no opera si ya está a menos de
+        10 % del objetivo («position inertia», Carver, Systematic
         Trading).
         """
         s = symbol.upper()

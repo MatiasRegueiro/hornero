@@ -85,17 +85,15 @@ def performance(equity: pd.Series, rf_annual: float = 0.0) -> dict:
     peak = eq.cummax()
     dd = eq / peak - 1
     max_dd = dd.min()
-    # duración máxima de un drawdown (días corridos desde el pico hasta
-    # recuperar)
-    longest, start = 0, None
+    # lo que más tardó en volver a su máximo, en días corridos desde el
+    # máximo; si todavía no volvió, hasta hoy
+    longest, maximo, abajo = 0, dd.index[0], False
     for t, v in dd.items():
-        if v < 0 and start is None:
-            start = t
-        elif v >= 0 and start is not None:
-            longest = max(longest, (t - start).days)
-            start = None
-    if start is not None:
-        longest = max(longest, (dd.index[-1] - start).days)
+        if v < 0 or abajo:
+            longest = max(longest, (t - maximo).days)
+        abajo = v < 0
+        if not abajo:
+            maximo = t
     return {
         "desde": str(eq.index[0].date()),
         "hasta": str(eq.index[-1].date()),

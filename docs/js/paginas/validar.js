@@ -103,7 +103,6 @@ export function panelDeValidar({ pedido, ficha, conceptos, previa, alTerminar, s
     poner(fila.abajo, barra);
     const datos = { ...pedido, tipo };
     if (tipo === "permutacion") datos.permutaciones = PERMUTACIONES;
-    else datos.grilla = ficha.grilla_sugerida;
     const r = ficha.lenta
       ? await trabajoEnGitHub("validar", datos, { senal: control.signal, alCambiar: () => barra.avance(0, "Calculando en GitHub. Puede tardar media hora: no cierres esta pantalla.") })
       : await pedir("validar", datos, { senal: control.signal, avance: (parte, texto) => barra.avance(parte, texto || "Probando…") });
@@ -130,6 +129,7 @@ export function panelDeValidar({ pedido, ficha, conceptos, previa, alTerminar, s
     }
     ocupado = false;
     for (const b of caja.querySelectorAll("button.comprobar")) b.disabled = false;
+    if (preguntas.every((p) => lecturas[p.tipo])) todas?.remove();
     pintarFinal();
   };
 
@@ -138,6 +138,14 @@ export function panelDeValidar({ pedido, ficha, conceptos, previa, alTerminar, s
     const d = dictamen(lecturas, preguntas.length);
     poner(final, d && h("p.nota", h("b", { clase: color(d.bien) }, `${d.dice}. `), d.texto));
   };
+
+  const todas = preguntas.length > 1 && !preguntas.every((p) => lecturas[p.tipo])
+    ? h(
+        "div.fila",
+        boton("Comprobar todo", () => correr(preguntas.map((p) => p.tipo).filter((x) => !lecturas[x])), { clase: "comprobar" }),
+        h("span.suave.chico", "Tarda unos minutos. No cierres esta pantalla."),
+      )
+    : null;
 
   poner(
     caja,
@@ -154,12 +162,7 @@ export function panelDeValidar({ pedido, ficha, conceptos, previa, alTerminar, s
         return h("li", h("div.fila.entre", h("div.crece", h("b", p.pregunta, ayuda(conceptos[p.tema])), h("p.suave.chico", p.explica)), derecha), abajo);
       }),
     ),
-    preguntas.length > 1 && Object.keys(lecturas).length < preguntas.length &&
-      h(
-        "div.fila",
-        boton("Comprobar todo", () => correr(preguntas.map((p) => p.tipo).filter((x) => !lecturas[x])), { clase: "comprobar" }),
-        h("span.suave.chico", "Tarda unos minutos. No cierres esta pantalla."),
-      ),
+    todas,
     sinGrilla && h("p.suave.chico", "Esta estrategia no tiene números para mover, así que las otras dos preguntas no aplican."),
   );
   pintarFinal();

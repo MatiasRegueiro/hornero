@@ -1,11 +1,6 @@
 """Qué rinde la plata que una estrategia no tiene invertida.
 
-Hasta la 2.5 los pesos quietos rendían la BADLAR, la tasa de los plazos
-fijos grandes. Eso favorecía a las estrategias con mucho efectivo: de
-noviembre de 2018 a diciembre de 2026 la BADLAR dio 60 % anual y un
-fondo de dinero de verdad, 48 %.
-
-Ahora hay cuatro destinos:
+Cuatro destinos:
 
   * «fondo»: un fondo que se suscribe en IOL. Se usa el valor real de la
     cuotaparte de cada rueda.
@@ -14,6 +9,10 @@ Ahora hay cuatro destinos:
     trabada.
   * «tasa»: una tasa fija escrita en Ajustes.
   * «nada»: no rinde.
+
+No se usa la BADLAR, la tasa de los plazos fijos grandes: de noviembre
+de 2018 a diciembre de 2026 dio 60 % anual y un fondo de dinero de
+verdad, 48 %. Favorecería a las estrategias con mucho efectivo.
 
 Los valores de los fondos salen de la CNV, por ArgentinaDatos: son los
 mismos que muestra IOL (comparados cuotaparte por cuotaparte).
@@ -31,11 +30,10 @@ import numpy as np
 import pandas as pd
 
 from .fondos import CUANDO_PAGA, FONDOS
+from .textos import pct
 
 DESTINOS = ("fondo", "plazo_fijo", "tasa", "nada")
 DIAS_PLAZO_FIJO = 30
-
-
 SERIE_PLAZO_FIJO = "tasa_plazo_fijo"
 
 
@@ -127,12 +125,12 @@ def _pesos(cuenta, series: dict, inicio, mensual: bool) -> Rendimiento:
         if tasa is None:
             avisos.append(
                 "Falta la tasa de plazo fijo del BCRA: los pesos sin invertir no rindieron nada. "
-                "Bajala en Datos."
+                "Se baja sola todos los días hábiles."
             )
             return Rendimiento(None, avisos)
         avisos.append(
             f"Los pesos sin invertir fueron a un plazo fijo a 30 días (tasa promedio "
-            f"{float(tasa[tasa.index >= inicio].mean()):.0%} anual, según el BCRA)."
+            f"{pct(float(tasa[tasa.index >= inicio].mean()), 0)} anual, según el BCRA)."
         )
         return Rendimiento(_indice_por_tasa(tasa), avisos)
     fondo = FONDOS[cuenta["fondo_ars"]]
@@ -141,7 +139,7 @@ def _pesos(cuenta, series: dict, inicio, mensual: bool) -> Rendimiento:
     if valor.empty:
         avisos.append(
             f"Falta el valor del fondo {fondo.nombre}: los pesos sin invertir no rindieron nada. "
-            "Bajalo en Datos."
+            "Se baja solo todos los días hábiles."
         )
         return Rendimiento(None, avisos)
     avisos.append(

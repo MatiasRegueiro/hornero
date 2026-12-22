@@ -37,6 +37,8 @@ import pandas as pd
 
 from . import calendario
 
+log = logging.getLogger(__name__)
+
 TRADING_DAYS = 252
 MIN_RUEDAS_NOTICIAS = 60
 ER_TREND = 0.20  # efficiency ratio de 60 ruedas: un paseo al azar ronda 0,13 (1/√60)
@@ -632,12 +634,13 @@ def summary(snapshot: dict, contexts: list[str]) -> list[str]:
     return out
 
 
-# ---- -----------------------------------------------------------------
-# evidencia: un backtest por estrategia (se reparte entre núcleos)
+# ---- evidencia -------------------------------------------------------
 def run_backtest(task: tuple) -> tuple[str, pd.Series | None, str | None]:
-    """Task = (id, StrategySpec, velas, registro, ajustes, series).
+    """Un backtest de una estrategia (se reparten entre núcleos).
 
-    Devuelve los retornos diarios en dólares.
+    task = (id, StrategySpec, velas, registro, ajustes, series).
+    Devuelve sus retornos diarios en dólares o por qué no se pudo: una
+    con un problema no frena el análisis de las demás.
     """
     sid, spec, data, registry, cfg, series = task
     from .backtest import Backtest
@@ -647,16 +650,6 @@ def run_backtest(task: tuple) -> tuple[str, pd.Series | None, str | None]:
         return sid, r.equity["equity_usd"].pct_change().dropna(), None
     except (KeyError, ValueError) as e:
         return sid, None, str(e).strip("'\"")
-    # noqa: BLE001 - una estrategia con un problema no frena el análisis
-    # de las demás
-    except Exception as e:
-        import traceback
-
-        logging.getLogger("hornero").error(
-            "La estrategia %s falló en el análisis de contexto:\n%s", sid, traceback.format_exc()
-        )
-        return (
-            sid,
-            None,
-            f"no se pudo probar ({type(e).__name__}: {e}); el detalle quedó en logs/app.log",
-        )
+    except Exception as e:  # noqa: BLE001 - se anota y se sigue
+        log.exception("La estrategia %s falló en el análisis del contexto", sid)
+        return sid, None, f"no se pudo probar ({type(e).__name__}: {e})"

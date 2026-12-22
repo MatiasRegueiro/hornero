@@ -161,7 +161,7 @@ def test_la_pc_deja_un_archivo_por_tarea(tmp_path):
     assert list(velas) == ["GGAL"]
     assert velas["GGAL"]["instrumento"]["asset_type"] == "CEDEARS"
     puntas = leer(tmp_path, "puntas.json")
-    assert puntas["abierto"] is True
+    assert puntas["leido"] == "2026-12-22T16:30:00-03:00"
     assert puntas["especies"] == {"GGAL": {"ultimo": 10.0, "compras": [[9.0, 5.0]],
                                            "ventas": [[11.0, 5.0]]}}  # fmt: skip
     assert "ROTA" in leer(tmp_path, "estado.json")["velas"]["fallaron"]
@@ -174,6 +174,81 @@ def test_si_falla_una_tarea_las_demas_siguen(tmp_path):
     assert not estado["cuenta"]["ok"]
     assert estado["puntas"]["ok"]
     assert not (tmp_path / "cuenta.json").exists()
+
+
+def test_sin_usuario_guardado_queda_anotado(tmp_path, monkeypatch):
+    def nadie():
+        raise IOLError("No hay credenciales de IOL guardadas en esta PC")
+
+    monkeypatch.setattr("hornero.client.get_credentials", nadie)
+    assert pc.correr(["cuenta", "velas"], {}, tmp_path) == 2
+    estado = leer(tmp_path, "estado.json")
+    assert "No hay credenciales" in estado["cuenta"]["error"]
+    assert estado["velas"]["cuando"].endswith("-03:00")  # aunque la PC tenga otra zona horaria
+
+
+def test_las_velas_se_piden_de_a_un_anio():
+    pedidos = []
+
+    class Cliente(IOLDePrueba):
+        def bars(self, s, mercado, desde, hasta):
+            pedidos.append((desde, hasta))
+            return []
+
+    pc.leer_velas(Cliente(), {"velas": {"GGAL": "2024-12-01"}}, date(2026, 12, 22))
+    assert pedidos[0][0] == date(2024, 12, 1)
+    assert pedidos[-1][1] == date(2026, 12, 22)
+    for (_, hasta), (desde, _) in zip(pedidos, pedidos[1:], strict=False):
+        assert desde == hasta + timedelta(days=1)  # sin huecos ni días repetidos
+
+
+def test_la_cadena_de_opciones_pide_una_especie(tmp_path):
+    assert pc.correr(["opciones"], {}, tmp_path, "ggal", IOLDePrueba(), AHORA) == 0
+    assert leer(tmp_path, "opciones.json")["especie"] == "GGAL"
+    assert pc.correr(["opciones"], {}, tmp_path, "../x", IOLDePrueba(), AHORA) == 1
+
+
+# ---- guardar el usuario ----------------------------------------------
+@pytest.fixture
+def teclado(monkeypatch):
+    """Contesta lo que pide el programa y anota lo que se guarda."""
+    guardado, respuestas = [], {}
+    monkeypatch.setattr("builtins.input", lambda pregunta: respuestas[pregunta.split()[0]])
+    monkeypatch.setattr("getpass.getpass", lambda _: "clave larga")
+    monkeypatch.setattr("hornero.client.save_credentials", lambda *x: guardado.append(x))
+    return guardado, respuestas
+
+
+def test_el_usuario_se_guarda_si_iol_lo_acepta(teclado, monkeypatch, capsys):
+    guardado, respuestas = teclado
+    respuestas |= {"Usuario": " yo@correo ", "¿Cambiarlo?": "n"}
+
+    def nadie():
+        raise IOLError("no hay")
+
+    monkeypatch.setattr("hornero.client.get_credentials", nadie)
+    monkeypatch.setattr(IOLClient, "login", lambda self: "token")
+    assert pc.pedir_usuario() == 0
+    assert guardado == [("yo@correo", "clave larga")]
+    assert "clave larga" not in capsys.readouterr().out
+
+    def rechaza(self):
+        raise IOLError("Usuario o contraseña incorrectos", 401)
+
+    monkeypatch.setattr(IOLClient, "login", rechaza)
+    assert pc.pedir_usuario() == 1
+    assert len(guardado) == 1
+
+
+def test_si_ya_hay_un_usuario_pregunta_antes_de_cambiarlo(teclado, monkeypatch, capsys):
+    guardado, respuestas = teclado
+    respuestas["¿Cambiarlo?"] = "n"
+    monkeypatch.setattr("hornero.client.get_credentials", lambda: ("matias", "x"))
+    assert pc.pedir_usuario() == 0
+    assert not guardado
+    dicho = capsys.readouterr().out
+    assert "ma•••" in dicho
+    assert "matias" not in dicho
 
 
 def test_sin_evolucion_la_cuenta_igual_sirve(tmp_path):
@@ -294,3 +369,15 @@ def test_un_error_de_github_no_muestra_el_permiso():
     with pytest.raises(OSError, match="403") as e:
         Nube("yo/datos", "secreto", "pc", Caido()).leer("x.json")
     assert "secreto" not in str(e.value)
+
+
+def test_guardar_en_un_repositorio_sin_permiso_se_avisa(tmp_path):
+    class SinPermiso:
+        def request(self, metodo, *_, **__):
+            return Respuesta(404, {})
+
+    archivo = tmp_path / "x.json"
+    archivo.write_text("{}")
+    assert Nube("yo/datos", "p", "pc", SinPermiso()).leer("x.json") is None
+    with pytest.raises(OSError, match="404 a POST"):
+        Nube("yo/datos", "p", "pc", SinPermiso()).guardar({"x.json": archivo}, "x")

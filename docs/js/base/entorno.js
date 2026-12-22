@@ -44,9 +44,10 @@ export const logo = () =>
 export const comoConectar = () =>
   h(
     "ol.numerada",
-    h("li", "Bajá ", afuera("Hornero", `https://github.com/${REPO_SITIO}/archive/refs/heads/main.zip`), " y descomprimí la carpeta donde quieras."),
-    h("li", "Entrá en «instalar» y abrí ", h("b", "Conectar esta PC.bat"), ". Va diciendo qué hacer."),
+    h("li", "Bajá ", afuera("Hornero", `https://github.com/${REPO_SITIO}/archive/refs/heads/main.zip`), " y descomprimilo donde quieras."),
+    h("li", "Entrá en «instalar» y abrí ", h("b", "Conectar esta PC.bat"), ". Va diciendo qué hacer y se guarda solo en ", h("b", "%LOCALAPPDATA%\\Hornero"), "."),
     h("li", "Cuando te lo pida, escribí tu usuario y tu contraseña de IOL. Quedan en el Administrador de credenciales de Windows y no salen de tu PC."),
+    h("li", "Cuando diga «Listo», borrá lo que bajaste: ya no hace falta."),
   );
 
 /** Barra que muestra cómo va algo que tarda, con su «Cancelar». */

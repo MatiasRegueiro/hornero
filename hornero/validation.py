@@ -350,15 +350,13 @@ def permutation_test(
 ) -> dict:
     """p-valor = (permutaciones con Sharpe >= real + 1) / (n + 1).
 
-    Usa la misma permutación de días.
-
-    para todas las especies (conserva las correlaciones entre ellas).
+    Usa la misma permutación de días para todas las especies: conserva
+    las correlaciones entre ellas.
 
     Las especies se alinean a un mismo calendario desde el primer día en
     que todas tienen velas, y el Sharpe real se mide sobre esos mismos
     datos sin mezclar: así se comparan peras con peras (Masters, cap.
-    7). Antes el real se medía con la historia completa y las
-    permutaciones con la recortada.
+    7).
     """
     cal_all = pd.DatetimeIndex(sorted(set().union(*[df.index for df in data.values()])))
     common = {k: v.reindex(cal_all).ffill().dropna() for k, v in data.items()}

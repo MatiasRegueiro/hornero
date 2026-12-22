@@ -45,7 +45,8 @@ export function veredicto(r) {
     frases.push(`Desde ${contra.desde.slice(0, 4)}, cuando empieza la historia de ${contra.nombre}, dio ${cambio(contra.estrategia)} por año; comprar ${contra.nombre} y no tocarlo, ${cambio(contra.otra)}.`);
   }
   const anios = USD.dias_max_drawdown / 365;
-  frases.push(`En el peor momento perdió ${porciento(-USD.max_drawdown, 0)}${anios >= 1 ? ` y pasó ${plural(Math.round(anios), "año")} por debajo de su máximo` : ""}.`);
+  frases.push(`En el peor momento perdió ${porciento(-USD.max_drawdown, 0)}.`);
+  if (anios >= 1) frases.push(`Llegó a estar ${plural(Math.round(anios), "año")} por debajo de su máximo.`);
   return { titulo, texto: frases.join(" ") };
 }
 
@@ -186,7 +187,7 @@ function opciones({ ficha, pedido, ajustes, t, especies, alProbar, alVolver }) {
 
 /** Adónde va la plata que no está invertida, y cuánto cambia el final. */
 function sinInvertir({ r, ficha, destino, conocidos, ajustes, t, alCambiar }) {
-  const fondo = t.fondos.find((f) => f.simbolo === (ajustes.cuenta?.fondo_ars ?? "PRFAHOB"));
+  const fondo = t.fondos.find((f) => f.simbolo === (ajustes.cuenta?.fondo_ars ?? t.fabrica["cuenta.fondo_ars"]));
   const posibles = ["fondo", ...(ficha.mensual ? ["plazo_fijo"] : []), "nada"];
   if (!posibles.includes(destino)) posibles.push(destino);
   const maximo = Math.max(...posibles.map((d) => conocidos[d] ?? 0), 0.01);
@@ -262,7 +263,11 @@ export async function mostrar(lugar, { partes, senal }) {
         for (const k of Object.keys(conocidos)) delete conocidos[k];
         correr(nuevo);
       },
-      alVolver: () => ir(`probar/${ficha.id}`) ?? (partes.length < 2 && mostrar(lugar, { partes: [ficha.id], senal })),
+      alVolver: () => {
+        const ruta = `#/probar/${ficha.id}`;
+        if (location.hash === ruta) mostrar(lugar, { partes: [ficha.id], senal });
+        else location.hash = ruta;
+      },
     }));
   }, { "aria-expanded": "false" });
 
@@ -331,8 +336,12 @@ export async function mostrar(lugar, { partes, senal }) {
             "div.botones",
             botonGuardar,
             boton("Practicar esta", async () => {
-              if (!yaGuardada()) await guardar();
-              ir(`practicar/nueva/${id}`);
+              try {
+                if (!yaGuardada()) await guardar();
+                ir(`practicar/nueva/${id}`);
+              } catch (error) {
+                avisar(error.message, { mal: true });
+              }
             }),
           ),
         ),
@@ -348,8 +357,12 @@ export async function mostrar(lugar, { partes, senal }) {
           pedido, ficha, conceptos: t.conceptos, previa: validacion, senal,
           alTerminar: async (nueva) => {
             validacion = nueva;
-            await guardar({ validacion: nueva });
-            botonGuardar.textContent = "Guardada";
+            try {
+              await guardar({ validacion: nueva });
+              botonGuardar.textContent = "Guardada";
+            } catch (error) {
+              avisar(`No se pudo guardar la validación: ${error.message}`, { mal: true });
+            }
           },
         }), { abierto: true }),
         plegable("¿Por qué operó?", () => operaciones(r)),

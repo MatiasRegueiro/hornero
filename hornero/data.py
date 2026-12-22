@@ -25,9 +25,6 @@ _ALIASES = {
         "fecha",
         "fechahora",
         "datetime",
-        "gmttime",
-        "localtime",
-        "utctime",
         "time",
         "timestamp",
         "t",
@@ -50,8 +47,8 @@ def _pick(cols: dict[str, str], name: str) -> str | None:
 def normalize_bars(rows) -> pd.DataFrame:
     """Convierte velas (dicts o un DataFrame) al formato estándar.
 
-    Acepta los nombres de campo de la API de IOL, del MCP de IOL y de
-    CSVs comunes. Fechas: ISO, 'dd/mm/yyyy' o timestamp Unix (segundos o
+    Acepta los nombres de campo que usa IOL en su API y otros comunes.
+    Fechas: ISO, «dd/mm/aaaa» o marca de tiempo de Unix (en segundos o
     milisegundos).
     """
     df = rows.copy() if isinstance(rows, pd.DataFrame) else pd.DataFrame(list(rows))
@@ -67,9 +64,6 @@ def normalize_bars(rows) -> pd.DataFrame:
             raise ValueError(f"No encuentro la columna de cierre en {list(df.columns)}")
         if src is not None:
             mapping[name] = src
-    # Si hay 'date' y 'time' (como en el MCP), preferir 'date'
-    if "date" in cols and mapping["date"] != cols["date"]:
-        mapping["date"] = cols["date"]
     out = pd.DataFrame({k: df[v] for k, v in mapping.items()})
     d = out["date"]
     if pd.api.types.is_numeric_dtype(d):
@@ -77,13 +71,8 @@ def normalize_bars(rows) -> pd.DataFrame:
         idx = pd.to_datetime(d, unit=unit, utc=True).dt.tz_convert(ART).dt.tz_localize(None)
     else:
         s = d.astype(str).str.strip()
-        if s.str.fullmatch(r"\d{8} \d{6}").all():  # HistData: 20150102 170000
-            idx = pd.to_datetime(s, format="%Y%m%d %H%M%S")
-        else:
-            dayfirst = s.str.match(
-                r"^\d{1,2}[/.]\d{1,2}[/.]\d{4}"
-            ).all()  # 02/01/2015 o 02.01.2015 (Dukascopy)
-            idx = pd.to_datetime(s, dayfirst=bool(dayfirst), utc=False, format="mixed")
+        dayfirst = s.str.match(r"^\d{1,2}/\d{1,2}/\d{4}").all()  # 02/01/2015
+        idx = pd.to_datetime(s, dayfirst=bool(dayfirst), utc=False, format="mixed")
         if getattr(idx.dt, "tz", None) is not None:
             idx = idx.dt.tz_convert(ART).dt.tz_localize(None)
     stamps = pd.DatetimeIndex(idx)
@@ -95,13 +84,10 @@ def normalize_bars(rows) -> pd.DataFrame:
     out.index = stamps
     out = out[COLUMNS].dropna(subset=["close"])
     out = out[out["close"] > 0]
-    out = out[
-        ~out.index.duplicated(keep="last")
-    ].sort_index()  # misma vela repetida (descargas solapadas)
+    out = out[~out.index.duplicated(keep="last")].sort_index()  # lecturas solapadas
     days = out.index.normalize()
     if days.has_duplicates:
-        # velas de minutos u horas (p. ej. un CSV de Dukascopy o
-        # HistData): se arman las velas diarias
+        # más de una vela en un día (con hora): se arma la diaria
         out = out.groupby(days).agg(
             {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}
         )
@@ -261,12 +247,11 @@ class BarStore:
     """Velas diarias guardadas en CSV, una especie por archivo."""
 
     def __init__(self, folder: str | Path, market: str = "BCBA", kind_of=None, local_peers=()):
-        """`kind_of(especie)` → «accion», «cedear», «bono»….
+        """Abre (o crea) la carpeta `velas`.
 
-        Con eso `load_many` ajusta splits y cambios de.
-
-        ratio. `local_peers`: acciones locales para comparar cuando hay
-        pocas en el pedido.
+        `kind_of(especie)` devuelve «accion», «cedear», «bono»…: con eso
+        `load_many` ajusta splits y cambios de ratio. `local_peers`:
+        acciones locales para comparar cuando hay pocas en el pedido.
         """
         self.folder = Path(folder)
         self.market = market

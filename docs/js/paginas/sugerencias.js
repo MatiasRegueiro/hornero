@@ -1,11 +1,11 @@
 // Cómo está el mercado hoy y qué estrategias suelen andar en un momento así.
 
 import { leer, leerMio } from "../base/datos.js";
-import { ayuda, boton, enlace, h, hoja, plegable, poner } from "../base/dom.js";
+import { boton, enlace, h, hoja, plegable, poner } from "../base/dom.js";
 import { textos } from "../base/entorno.js";
 import { cambio, fecha, numero, plural, porciento } from "../base/formato.js";
 import { graficoDeLineas } from "../base/grafico.js";
-import { cabeza, enLosLibros, nivel, pastillas } from "../base/piezas.js";
+import { cabeza, cifra, enLosLibros, nivel, pastillas } from "../base/piezas.js";
 
 const PRIMERAS = 5;
 
@@ -93,7 +93,7 @@ function mercado(c, t) {
     h(
       "div.pliegos",
       plegable("Qué se midió", () => [
-        h("div.cifras", medidas.map(([n, v, tema]) => h("div", h("div.suave.chico", n, ayuda(tema)), h("div.cifra", v)))),
+        h("div.cifras", medidas.map(([n, v, tema]) => cifra(n, v, { tema }))),
         h("ul.lista", c.contextos.map((k) => {
           const info = c.contextos_info[k];
           return h("li", h("b", info.nombre), h("p", info.explica), h("p.suave.chico", info.mide));
@@ -118,7 +118,7 @@ export async function mostrar(lugar) {
         poner(
           lista,
           h("ul.lista", visibles.slice(0, cuantas).map((r) => estrategia(r, fichas.get(r.id), Boolean(perfil)))),
-          visibles.length > cuantas && boton(`Ver las otras ${visibles.length - cuantas}`, () => {
+          visibles.length > cuantas && boton(visibles.length - cuantas === 1 ? "Ver la otra" : `Ver las otras ${visibles.length - cuantas}`, () => {
             cuantas = Infinity;
             pintarLista();
           }),

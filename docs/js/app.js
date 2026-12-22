@@ -5,7 +5,7 @@ import { ErrorDeToken } from "./acceso/github.js";
 import { programaPropio } from "./base/confiable.js";
 import { conectar } from "./base/datos.js";
 import { depurar } from "./base/depurar.js";
-import { cargando, h, mostrarError, poner, s } from "./base/dom.js";
+import { avisar, cargando, h, mostrarError, poner, s } from "./base/dom.js";
 import { ir, logo, textos } from "./base/entorno.js";
 import { sinTildes } from "./base/formato.js";
 import { guardarPreferencia } from "./base/preferencias.js";
@@ -43,11 +43,11 @@ const PRINCIPALES = ["inicio", "cartera", "perfil", "datos", "sugerencias", "pro
 const CONSULTA = ["resultados", "noticias", "aprender", "opciones"];
 const ABAJO = {
   inicio: "M3 10.5 12 3l9 7.5M5.5 9v10h13V9",
-  cartera: "M3 6.5h16.5a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18zM3 6.500 16 3v3.500M16.500 13h1",
+  cartera: "M3 6.5h16.5a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18zM3 6.5 16 3v3.5M16.5 13h1",
   probar: "M3 19h18M4 15l5-5 4 3 7-8",
-  practicar: "M12 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 7v4.500l3 2",
+  practicar: "M12 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 7v4.5l3 2",
 };
-const MAS = "M4 6h16M4 11.500h16M4 17h16";
+const MAS = "M4 6h16M4 11.5h16M4 17h16";
 
 const lugar = document.querySelector("#app");
 let principal = null; // el <main>
@@ -121,7 +121,8 @@ function armazon() {
 let primera = true;
 async function mostrarPagina() {
   if (!principal) return;
-  if (location.hash && !location.hash.startsWith("#/")) return; // un ancla dentro de la página
+  // Un ancla dentro de la página no cambia de pantalla, salvo que todavía no haya ninguna.
+  if (actual && location.hash && !location.hash.startsWith("#/")) return;
   const { pagina, partes } = rutaDe();
   actual?.abort();
   const control = new AbortController();
@@ -173,8 +174,8 @@ export function buscar(texto, t) {
 
 let buscador = null;
 async function abrirBuscador() {
-  if (buscador || !principal) return;
   const t = await textos();
+  if (buscador || !principal) return;
   let salen = [];
   let elegido = 0;
   const lista = h("ul", { role: "listbox", id: "salen" });
@@ -220,6 +221,7 @@ async function abrirBuscador() {
 
 async function entrar(sesion) {
   conectar(sesion);
+  actual = null;
   armazon();
   await mostrarPagina();
 }
@@ -230,6 +232,13 @@ addEventListener("keydown", (e) => {
     e.preventDefault();
     abrirBuscador();
   }
+});
+
+// Lo que falle sin que nadie lo atienda queda para el diagnóstico.
+addEventListener("error", (e) => depurar("Error sin atender:", e.error ?? e.message));
+addEventListener("unhandledrejection", (e) => {
+  depurar("Error sin atender:", e.reason);
+  if (e.reason?.name !== "Cancelado") avisar(e.reason?.message ?? "Algo salió mal. El detalle está en Ajustes, Estado de Hornero.", { mal: true });
 });
 
 if ("serviceWorker" in navigator && document.documentElement.dataset.version) {

@@ -107,6 +107,7 @@ MOTIVOS = {
 # Desde el 2 de noviembre de 2026, acciones y CEDEARs a 24 horas operan
 # hasta las 18:00; los bonos y el contado inmediato, hasta las 17:00.
 CAMBIO_HORARIO = date(2026, 11, 2)
+APERTURA = time(10, 30)
 _CON_HORARIO_NUEVO = frozenset({"accion", "cedear", ""})
 
 
@@ -146,6 +147,11 @@ def cierre(dia: date, tipo: str = "accion") -> time:
     """Hora de cierre de la rueda para un tipo de instrumento."""
     nuevo = dia >= CAMBIO_HORARIO and tipo in _CON_HORARIO_NUEVO
     return time(18, 0) if nuevo else time(17, 0)
+
+
+def esta_abierto(ahora: datetime, tipo: str = "accion") -> bool:
+    """Dice si a esa hora (local) se está negociando."""
+    return es_rueda(ahora.date()) and APERTURA <= ahora.time() < cierre(ahora.date(), tipo)
 
 
 def ultima_cerrada(ahora: datetime, tipo: str = "accion") -> date:

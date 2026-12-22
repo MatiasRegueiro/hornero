@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import tempfile
 import time
 from pathlib import Path
@@ -46,6 +47,16 @@ PANTALLAS = [
     "ajustes",
     "estado",
 ]
+
+
+# En cada grupo de cifras, los números de un renglón van a la par.
+NUMEROS_TORCIDOS = """() => [...document.querySelectorAll(".cifras")].flatMap((grupo) => {
+  const renglones = Map.groupBy(grupo.children, (x) => Math.round(x.getBoundingClientRect().top));
+  return [...renglones.values()].flatMap((xs) => {
+    const altos = xs.map((x) => Math.round(x.querySelector(".valor").getBoundingClientRect().top));
+    return new Set(altos).size > 1 ? [xs.map((x) => x.textContent.slice(0, 20))] : [];
+  });
+})"""
 
 
 class Recorrido:
@@ -227,6 +238,26 @@ def buscador(r: Recorrido) -> None:
     expect(p.locator(".glosario dt").first).to_contain_text("aída")
 
 
+def depurar(r: Recorrido) -> None:
+    """El diagnóstico se copia, sin el token; los avisos se prenden."""
+    p = r.pagina
+    r.contexto.grant_permissions(["clipboard-read", "clipboard-write"])
+    p.goto(f"{r.direccion}#depurar")
+    p.reload()  # abrir con #depurar no deja la página en blanco
+    expect(p.locator(".portada h1")).to_be_visible(timeout=20_000)
+    r.ir("estado")
+    p.get_by_role("button", name="Copiar el diagnóstico").click()
+    expect(p.get_by_text("Copiado.")).to_be_visible()
+    copiado = p.evaluate("navigator.clipboard.readText()")
+    assert "github_pat_" not in copiado
+    assert json.loads(copiado)["version"]
+    p.get_by_text("Para depurar").click()
+    casilla = p.get_by_role("checkbox", name=re.compile("consola del navegador"))
+    expect(casilla).to_be_checked()
+    casilla.uncheck()
+    expect(p.locator("pre.registro")).to_be_visible()
+
+
 def accesible(r: Recorrido, donde: str) -> None:
     """Axe: contraste, etiquetas, roles y orden de los títulos."""
     r.pagina.evaluate(AXE)
@@ -247,6 +278,8 @@ def mirar_todo(r: Recorrido, nombre: str) -> None:
         )
         r.captura(f"{nombre}_{ruta.replace('/', '_')}")
         assert sobra <= 0, f"{nombre}, {ruta}: se pasa {sobra} px de ancho"
+        torcidas = r.pagina.evaluate(NUMEROS_TORCIDOS)
+        assert not torcidas, f"{nombre}, {ruta}: números a distinta altura: {torcidas}"
         r.sin_errores(f"{nombre}, {ruta}")
         accesible(r, f"{nombre}, {ruta}")
 
@@ -291,7 +324,10 @@ def principal() -> None:
         print("Armando datos inventados")
         jornada = datos.armar(carpeta)
         github = falsos.GitHub(carpeta)
-        sitio = falsos.Sitio(SITIO)
+        # sin el acceso.json de verdad: se empieza como la primera vez
+        copia = Path(temporal) / "sitio"
+        shutil.copytree(SITIO, copia, ignore=shutil.ignore_patterns("acceso.json"))
+        sitio = falsos.Sitio(copia)
         navegador = pw.chromium.launch(
             executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome")
         )
@@ -307,10 +343,11 @@ def principal() -> None:
             ("practicar", lambda: practicar(compu, github)),
             ("cartera", lambda: cartera(compu, github)),
             ("buscador", lambda: buscador(compu)),
+            ("depurar", lambda: depurar(compu)),
             ("compu", lambda: mirar_todo(compu, "compu")),
         ]
         # acceso.json pasa a estar publicado, como después de configurar
-        acceso = SITIO / "acceso.json"
+        acceso = copia / "acceso.json"
         try:
             for nombre, paso in pasos:
                 print(nombre)
@@ -335,8 +372,6 @@ def principal() -> None:
         except AssertionError, Error:
             compu.captura("falla_compu")
             raise
-        finally:
-            acceso.unlink(missing_ok=True)
         print("Todo bien.")
 
 

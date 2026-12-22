@@ -66,9 +66,17 @@ def market(tmp_path):
     return data, store
 
 
-def pytest_configure(config):
-    # advertencias internas de Keras con PyTorch (no son del programa)
-    config.addinivalue_line("filterwarnings", "ignore::DeprecationWarning:keras.*")
+@pytest.fixture(autouse=True)
+def calendario_intacto():
+    """Cada prueba devuelve el calendario del módulo como estaba."""
+    from hornero import calendario as cal
+
+    antes = [(x, x.copy()) for x in (cal.FERIADOS, cal.SIN_LIQUIDAR, cal.MOTIVOS, cal.PROVISORIOS)]
+    yield
+    for actual, copia in antes:
+        actual.clear()
+        actual.update(copia)
+    cal._indice.cache_clear()
 
 
 # un taller con datos de prueba: seis acciones, el par del MEP y series

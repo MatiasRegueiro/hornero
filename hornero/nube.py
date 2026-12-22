@@ -43,7 +43,7 @@ class Nube:
             headers={**self._encabezados, "Accept": acepta},
             timeout=60,
         )
-        if r.status_code == 404:
+        if r.status_code == 404 and metodo == "GET":
             return None
         if r.status_code >= 400:
             raise OSError(f"GitHub respondió {r.status_code} a {metodo} {ruta.split('?')[0]}")

@@ -1,6 +1,7 @@
 """Ajustes: valores por defecto + `ajustes.json`.
 
-Lo edita la página Ajustes de la aplicación.
+Lo edita la pantalla Ajustes. Las claves que no aparecen ahí se pueden
+cambiar a mano en ese archivo.
 """
 
 from __future__ import annotations
@@ -9,11 +10,10 @@ import copy
 import json
 from pathlib import Path
 
-# Tarifas: tarifario público de IOL, nivel Gold (noviembre 2026):
-# comisión 0,5 % + IVA para
-# acciones, bonos, CEDEARs y ONs; derechos de mercado 0,05 % + IVA
-# (acciones y CEDEARs),
-# 0,01 % (bonos y ONs) y 0,2 % + IVA (opciones).
+# Tarifas: tarifario público de IOL, nivel Gold (noviembre de 2026):
+# comisión 0,5 % + IVA para acciones, bonos, CEDEARs y ON; derechos de
+# mercado 0,05 % + IVA (acciones y CEDEARs), 0,01 % (bonos y ON) y
+# 0,2 % + IVA (opciones).
 DEFAULTS: dict = {
     "cuenta": {
         "capital_inicial_ars": 1_000_000.0,
@@ -68,14 +68,11 @@ DEFAULTS: dict = {
         "margen_limite_bps": 10,
         "slippage_bps": {"accion": 10, "cedear": 10, "bono": 5, "on": 10, "letra": 2},
     },
-    "paper": {
-        "sin_puntas": "esperar",
-        "historia_inicial_dias": 730,
-    },
+    "paper": {"sin_puntas": "esperar"},
     "metricas": {"tasa_libre_riesgo_ars": 0.0, "tasa_libre_riesgo_usd": 0.0},
     # Noticias: días hacia atrás en cada búsqueda, fuentes apagadas,
-    # canales RSS propios y palabras extra
-    # por especie (por ejemplo {"GGAL": ["galicia"]}).
+    # canales RSS propios y palabras extra por especie (por ejemplo
+    # {"GGAL": ["galicia"]}).
     "noticias": {
         "dias": 30,
         "fuentes_inactivas": [],
@@ -98,22 +95,6 @@ def _n(x: float) -> str:
     )
 
 
-def _migrar(data: dict) -> dict:
-    """Pasa los ajustes de versiones anteriores a los de ahora.
-
-    Hasta la 2.5 había una sola casilla: «el efectivo rinde la BADLAR».
-    """
-    cuenta = data.get("cuenta")
-    if isinstance(cuenta, dict) and "efectivo_ars_badlar" in cuenta:
-        cuenta = dict(cuenta)
-        rendia = cuenta.pop("efectivo_ars_badlar")
-        cuenta.setdefault("efectivo_ars", "fondo" if rendia else "tasa")
-        if float(cuenta.get("rendimiento_efectivo_usd_tna") or 0) > 0:
-            cuenta.setdefault("efectivo_usd", "tasa")
-        return {**data, "cuenta": cuenta}
-    return data
-
-
 def _merge(base: dict, extra: dict) -> dict:
     out = copy.deepcopy(base)
     for k, v in (extra or {}).items():
@@ -127,23 +108,20 @@ def _merge(base: dict, extra: dict) -> dict:
 class Config(dict):
     """Ajustes con los valores por defecto ya mezclados."""
 
-    path: Path | None = None
-
     @classmethod
     def load(cls, path: str | Path | None = None) -> Config:
         """Lee los ajustes de `path` y los mezcla con los de fábrica."""
         data = {}
         if path is not None and Path(path).exists():
             data = json.loads(Path(path).read_text(encoding="utf-8"))
-        cfg = cls(_merge(DEFAULTS, _migrar(data)))
-        cfg.path = Path(path) if path else None
+        cfg = cls(_merge(DEFAULTS, data))
         cfg.validate()
         return cfg
 
     @classmethod
     def from_dict(cls, extra: dict | None = None) -> Config:
         """Ajustes de fábrica con los cambios de `extra`."""
-        cfg = cls(_merge(DEFAULTS, _migrar(extra or {})))
+        cfg = cls(_merge(DEFAULTS, extra or {}))
         cfg.validate()
         return cfg
 
@@ -205,7 +183,6 @@ class Config(dict):
             rng(f"ejecucion.slippage_bps.{kind}", f"Deslizamiento ({kind})", 0, 1000)
         rng("metricas.tasa_libre_riesgo_ars", "Tasa libre de riesgo en pesos", -0.5, 5)
         rng("metricas.tasa_libre_riesgo_usd", "Tasa libre de riesgo en dólares", -0.5, 1)
-        rng("paper.historia_inicial_dias", "Días de historia inicial del paper", 250, 20000)
         rng("noticias.dias", "Días de noticias por búsqueda", 1, 90)
         for k in ("bono_pesos", "bono_dolares"):
             if not str(self["mep"][k]).strip():

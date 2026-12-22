@@ -37,6 +37,9 @@ export function alPreparar(funcion) {
   return () => oyentes.delete(funcion);
 }
 
+/** En qué anda el motor, para el diagnóstico. */
+export const estadoDelMotor = () => ultimoEstado.fase;
+
 function avisar(estado) {
   ultimoEstado = estado;
   for (const funcion of oyentes) funcion(estado);
@@ -50,9 +53,15 @@ function crear() {
     if (!pedido) return undefined;
     if (data.tipo === "avance") return pedido.avance?.(data.parte, data.texto);
     pedidos.delete(data.numero);
-    if (data.tipo === "error") return pedido.rechazar(new Error(data.error));
+    if (data.tipo === "error") {
+      depurar("Falló el motor:", data.error);
+      return pedido.rechazar(new Error(data.error));
+    }
     const respuesta = typeof data.respuesta === "string" ? JSON.parse(data.respuesta) : data.respuesta;
-    if (respuesta?.ok === false) return pedido.rechazar(new ErrorDelMotor(respuesta));
+    if (respuesta?.ok === false) {
+      depurar("El motor no pudo:", respuesta.interno ?? respuesta.error);
+      return pedido.rechazar(new ErrorDelMotor(respuesta));
+    }
     return pedido.resolver(respuesta?.datos ?? respuesta);
   };
   trabajador.onerror = (evento) => {

@@ -22,9 +22,6 @@ recomendación de inversión.
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 # (clave, pregunta, [(respuesta, puntos)]); 0 = lo más prudente, 3 = lo
 # más arriesgado
 PREGUNTAS: list[dict] = [
@@ -266,18 +263,3 @@ def encaje(sid: str, nivel: str | None, p: dict) -> dict:
         score += bonus
         why.append((1, "atiende directamente lo que buscás"))
     return {"puntaje": round(score, 2), "motivos": [{"signo": s, "texto": t} for s, t in why]}
-
-
-def guardar(folder: Path, resultado: dict) -> None:
-    """Guarda el resultado del test del inversor."""
-    (folder / "perfil.json").write_text(
-        json.dumps(resultado, ensure_ascii=False, indent=1), encoding="utf-8"
-    )
-
-
-def cargar(folder: Path) -> dict | None:
-    """Resultado guardado del test del inversor, o None."""
-    try:
-        return json.loads((folder / "perfil.json").read_text(encoding="utf-8"))
-    except OSError, ValueError:
-        return None

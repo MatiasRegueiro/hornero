@@ -13,7 +13,7 @@ const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 const SE_LEE = {
   publicado: /^web\/(?:calculado\/)?[a-z_]+\.(?:json|zip)$/,
   pc: /^(?:cuenta|puntas|opciones|estado)\.json$/,
-  main: /^(?:usuario\/[a-z]+|docs\/acceso)\.json$/,
+  main: /^usuario\/(?:ajustes|perfil|resultados|practicas)\.json$/,
 };
 const TRABAJO = /^trabajo-\d{8}-[a-z0-9]{4,20}$/;
 const SE_GUARDA = /^(?:usuario\/(?:ajustes|perfil|resultados|practicas)|docs\/acceso)\.json$/;
@@ -41,7 +41,6 @@ export function validarRepo(repo) {
 
 const codificador = new TextEncoder();
 const decodificador = new TextDecoder();
-export const esperar = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
 
 export class GitHub {
   #token;

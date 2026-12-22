@@ -1,9 +1,12 @@
-"""El calendario de BYMA: lectura de su página y días de pago."""
+"""Ruedas, feriados y horarios de BYMA."""
 
-from datetime import date
+from __future__ import annotations
+
+from datetime import date, datetime
 
 import pytest
 
+from hornero import calendario
 from hornero import calendario as cal
 
 TEXTO = """
@@ -15,19 +18,6 @@ Fecha Día Motivo
 1 de Enero de 2027 Viernes Año Nuevo 2027 (1)
 Referencias 1. Feriado Nacional Inamovible / Ley 27.399
 """
-
-
-@pytest.fixture(autouse=True)
-def calendario_intacto():
-    partes = (cal.FERIADOS, cal.SIN_LIQUIDAR, cal.PROVISORIOS)
-    antes, motivos = [set(p) for p in partes], dict(cal.MOTIVOS)
-    yield
-    for parte, valor in zip(partes, antes, strict=True):
-        parte.clear()
-        parte.update(valor)
-    cal.MOTIVOS.clear()
-    cal.MOTIVOS.update(motivos)
-    cal._indice.cache_clear()
 
 
 def test_lee_la_pagina_de_byma():
@@ -75,3 +65,28 @@ def test_proximos_dias_especiales():
         ("2027-01-01", "cerrado"),
     ]
     assert not dias[0]["provisorio"]
+
+
+@pytest.mark.parametrize(
+    ("dia", "abre"),
+    [
+        ("2026-11-09", False),  # visita del Papa: las librerías lo dan como hábil
+        ("2026-12-31", False),
+        ("2026-12-24", True),  # se negocia, sin liquidación
+        ("2026-12-07", True),
+        ("2026-12-08", False),
+        ("2026-12-19", False),
+    ],
+)
+def test_feriados_de_byma(dia, abre):
+    assert calendario.es_rueda(date.fromisoformat(dia)) is abre
+
+
+def test_cuantas_ruedas_faltan():
+    # del 2 al 21 de diciembre hay 12: el 8 es feriado
+    assert calendario.faltan(date(2026, 12, 2), datetime(2026, 12, 22, 9)) == 12
+    # a las 17:30 los bonos ya cerraron; las acciones, no
+    ahora = datetime(2026, 12, 22, 17, 30)
+    assert calendario.ultima_cerrada(ahora, "bono") == date(2026, 12, 22)
+    assert calendario.ultima_cerrada(ahora, "accion") == date(2026, 12, 21)
+    assert calendario.es_provisorio(2027) and not calendario.es_provisorio(2026)

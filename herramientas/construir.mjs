@@ -30,6 +30,7 @@ const COPIAS = {
   "docs/robots.txt": "robots.txt",
   "docs/fuentes/LICENCIA-asap.txt": "LICENCIAS/asap.txt",
   "node_modules/hash-wasm/LICENSE": "LICENCIAS/hash-wasm.txt",
+  "docs/LICENCIA-pyodide.txt": "LICENCIAS/pyodide.txt",
 };
 const CON_RESUMEN = "[name]-[hash]";
 // scipy va publicado, pero solo se baja si una estrategia lo usa.

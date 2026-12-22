@@ -6,6 +6,7 @@ import { ayuda, enlace, h, hoja, poner, s } from "../base/dom.js";
 import { textos } from "../base/entorno.js";
 import { cambio, cuando, fecha, numero, plural, porciento, signo } from "../base/formato.js";
 import { trazo } from "../base/grafico.js";
+import { cifra } from "../base/piezas.js";
 
 const DIAS_AL_DIA = 6; // hasta cuántos días corridos se consideran al día los precios
 
@@ -203,11 +204,7 @@ export function tarjetaDelDolar(dolar, conceptos, cuantas = 5) {
     h(
       "div.cifras.dolares",
       CASAS.filter(([casa]) => dolar.casas[casa]).slice(0, cuantas).map(([casa, , nombre, tema]) =>
-        h(
-          "div",
-          h("div.suave.chico", nombre, ayuda(conceptos[tema])),
-          h("div.valor", numero(dolar.casas[casa].venta, dolar.casas[casa].venta % 1 ? 1 : 0)),
-        )),
+        cifra(nombre, numero(dolar.casas[casa].venta, dolar.casas[casa].venta % 1 ? 1 : 0), { tema: conceptos[tema] })),
     ),
   );
 }
@@ -295,7 +292,7 @@ export async function mostrar(lugar) {
     leerMio("resultados"),
     leerMio("practicas"),
   ]);
-  const dolar = h("section.hoja.fila.arriba-izquierda", { "aria-label": "El dólar", clase: "dolar" }, h("p.cargando", "Buscando el dólar…"));
+  const dolar = h("section.hoja.dolar", { "aria-label": "El dólar" }, h("p.cargando", "Buscando el dólar…"));
   let resumen = null;
   const pintar = (inicio) => {
     poner(

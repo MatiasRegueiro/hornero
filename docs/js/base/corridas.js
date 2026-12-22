@@ -1,26 +1,40 @@
 // Pedirle a GitHub (o, a través de GitHub, a tu PC) que haga algo, y esperar a
 // que termine.
 
-import { esperar } from "../acceso/github.js";
+import { ErrorDeRed } from "../acceso/github.js";
 import { conGitHub, leer } from "./datos.js";
+import { depurar } from "./depurar.js";
 import { Cancelado } from "./motor.js";
 
 const CADA = 5_000;
 const MAXIMO = 60 * 60_000;
+const TROPIEZOS = 12; // un minuto sin conexión no corta la espera: la corrida sigue
+
+const esperar = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
 
 /**
  * Pide una corrida y espera el final. `alCambiar` recibe "pedido",
  * "en_cola" o "corriendo". Lanza un error si falló.
  */
-export async function correr(flujo, entradas, { alCambiar = null, senal = null } = {}) {
+export async function correr(flujo, entradas, { alCambiar = null, senal = null, cada = CADA } = {}) {
   const { github, sesion } = conGitHub();
   alCambiar?.("pedido");
   const id = await github.pedirCorrida(sesion.repoDatos, flujo, entradas);
   const hasta = Date.now() + MAXIMO;
+  let tropiezos = 0;
   while (Date.now() < hasta) {
-    await esperar(CADA);
+    await esperar(cada);
     if (senal?.aborted) throw new Cancelado();
-    const estado = await github.estadoCorrida(sesion.repoDatos, id);
+    let estado;
+    try {
+      estado = await github.estadoCorrida(sesion.repoDatos, id);
+      tropiezos = 0;
+    } catch (error) {
+      tropiezos += 1;
+      if (!(error instanceof ErrorDeRed || error.estado >= 500) || tropiezos > TROPIEZOS) throw error;
+      depurar("Se sigue esperando la corrida", id, error);
+      continue;
+    }
     if (!estado.terminada) {
       alCambiar?.(estado.enCola ? "en_cola" : "corriendo");
       continue;

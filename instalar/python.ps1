@@ -36,9 +36,13 @@ try {
         New-Item -ItemType Directory -Force -Path $UvDir -ErrorAction Stop | Out-Null
         Copy-Item (Join-Path $tmp "uv-$UvVersion.data\scripts\uv.exe") $Uv -ErrorAction Stop
         Remove-Item -Recurse -Force $tmp, $zip
+        # las versiones anteriores de uv ya no se usan
+        Get-ChildItem -Directory $Tools | Where-Object { $_.Name -match '^uv-\d' -and $_.FullName -ne $UvDir } |
+            Remove-Item -Recurse -Force
     }
     & $Uv sync --quiet --project $Codigo --locked --only-group pc --python 3.15
     if ($LASTEXITCODE) { throw "uv no pudo instalar los paquetes ($LASTEXITCODE)" }
+    & $Uv cache prune --quiet  # que no se junten versiones viejas de los paquetes
 } catch {
     # con lo que quedó de la vez anterior se puede leer igual
     Write-Host "No pude actualizar: $($_.Exception.Message)"

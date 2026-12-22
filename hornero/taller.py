@@ -7,7 +7,7 @@ Lo usan tres lugares, con el mismo código:
   * las pruebas.
 
 Trabaja sobre una carpeta con los datos (`datos/`) y otra con lo tuyo
-(`usuario/`: ajustes y perfil). No baja nada y no escribe resultados: de
+(`usuario/ajustes.json`). No baja nada y no escribe resultados: de
 eso se ocupa `tareas.py`.
 """
 
@@ -29,7 +29,7 @@ from .config import Config
 from .data import ART, BarStore, mep_series
 from .fuentes import SERIES, MacroStore, splice_back
 from .instruments import InstrumentRegistry
-from .strategy import all_strategies, make_strategy
+from .strategy import all_strategies, make_strategy, suggested_grid
 
 log = logging.getLogger(__name__)
 
@@ -255,7 +255,7 @@ class Taller:
         if faltan:
             raise ErrorDeUso(
                 f"Faltan datos de la economía: {nombres_de(faltan)}. Se bajan solos todos los "
-                "días; si acabás de empezar, esperá a que termine la primera descarga.",
+                "días; si acabás de empezar, esperá a que termine la primera vez.",
                 faltantes_series=faltan,
             )
         return series, avisos
@@ -326,12 +326,18 @@ class Taller:
         )
         oos = number("fuera", 0.3, 0.1, 0.6, float)
         base = self.estrategia(sid, fixed, universe)
+        # con la misma plata y el mismo destino que la prueba
+        cfg = self.ajustes_con(
+            pedido.get("capital_ars"), pedido.get("capital_usd"), pedido.get("cuenta")
+        )
         data = self.cargar_velas(base)
-        series, _ = self.cargar_series(base, data)
-        reg, cfg = self.registro(), self.ajustes_con(pedido.get("capital_ars"))
+        series, _ = self.cargar_series(base, data, cfg)
+        reg = self.registro()
+        # sin grilla, los vecinos de lo que se está probando
+        pedida = pedido.get("grilla") or suggested_grid(type(base), base.params)
         grid = {
             k: list(dict.fromkeys(v))
-            for k, v in (pedido.get("grilla") or {}).items()
+            for k, v in pedida.items()
             if isinstance(v, list) and len(set(v)) > 1
         }
         n_combos = math.prod(len(v) for v in grid.values()) if grid else 0
@@ -364,7 +370,7 @@ class Taller:
                     ),
                 }
             if not grid:
-                raise ErrorDeUso("Poné dos o más valores en al menos un parámetro")
+                raise ErrorDeUso("Esta estrategia no tiene números para mover")
             if kind == "walkforward":
                 r = walk_forward(
                     factory,
@@ -541,29 +547,17 @@ class Taller:
                 }
             )
         ranking.sort(key=lambda r: (-r["total"], r["nombre"]))
-        from . import perfil as pf
-
-        prof = pf.cargar(self.usuario)
-        if prof:  # con test del inversor: también cuenta qué tan cómoda le resulta a la persona
-            for r in ranking:
-                r["perfil"] = pf.encaje(r["id"], r.get("nivel"), prof)
-                r["combinado"] = round(r["total"] + r["perfil"]["puntaje"], 2)
-            ranking.sort(key=lambda r: (-r["combinado"], r["nombre"]))
         stale = calendario.faltan(
             date.fromisoformat(snap["mercado"]["fecha"]), datetime.now(ART).replace(tzinfo=None)
         )
         result = {
             "fecha": snap["mercado"]["fecha"],
-            "datos_al": snap["mercado"]["fecha"],
-            "analizado": datetime.now(ART).strftime("%Y-%m-%d %H:%M"),
             "ruedas_sin_datos": stale,
             "contextos": contexts,
-            "perfil": {"nombre": prof["nombre"], "perfil": prof["perfil"]} if prof else None,
             "contextos_info": {k: cx.CONTEXTOS[k] for k in contexts},
             "resumen": cx.summary(snap, contexts),
             "medidas": snap,
             "ranking": ranking,
-            "con_evidencia": bool(evid),
         }
         return _clean(result)
 
@@ -573,7 +567,7 @@ class Taller:
         df = self.velas().load_many([sym])[0].get(sym)
         if df is None or len(df) < 150:
             raise ErrorDeUso(
-                f"Para relacionar noticias y precios necesito velas de {sym}. Bajalas en Datos.",
+                f"Para medir las noticias hacen falta los precios de {sym}: agregala en Datos.",
                 faltantes=[sym],
             )
         from . import noticias as nw
@@ -608,31 +602,6 @@ class Taller:
         return out
 
     @staticmethod
-    def opcion(pedido: dict) -> dict:
-        """Precio y griegas de una opción."""
-        try:
-            spot, strike = float(pedido["spot"]), float(pedido["strike"])
-            years, vol, rate = (
-                float(pedido["dias"]) / 365,
-                float(pedido["vol"]),
-                float(pedido.get("tasa", 0)),
-            )
-        except KeyError, TypeError, ValueError:
-            raise ErrorDeUso(
-                "Completá precio, strike, días, volatilidad y tasa con números"
-            ) from None
-        kind = pedido.get("tipo", "call")
-        out = {
-            "precio": opt.bs_price(spot, strike, years, vol, rate, kind),
-            "griegas": opt.bs_greeks(spot, strike, years, vol, rate, kind),
-        }
-        if pedido.get("prima"):
-            out["vol_implicita"] = opt.implied_vol(
-                float(pedido["prima"]), spot, strike, years, rate, kind
-            )
-        return out
-
-    @staticmethod
     def opciones_resultado(pedido: dict) -> dict:
         """Resultado de una combinación de opciones."""
         try:
@@ -645,50 +614,33 @@ class Taller:
                 }
                 for leg in pedido["patas"]
             ]
-            return opt.payoff_table(
-                legs,
-                float(pedido["spot"]),
-                int(pedido["dias"]),
-                float(pedido["vol"]),
-                float(pedido.get("tasa", 0)),
-            )
+            datos = [float(pedido[k]) for k in ("spot", "dias", "vol")]
+            tasa = float(pedido.get("tasa") or 0)
         except KeyError, TypeError, ValueError:
+            raise ErrorDeUso("Completá el precio, los días, la volatilidad y las patas") from None
+        if any(leg["tipo"] not in ("accion", "call", "put") for leg in legs) or not legs:
+            raise ErrorDeUso("Cada pata tiene que ser una acción, una call o una put")
+        if datos[0] <= 0 or any(leg["tipo"] != "accion" and leg["strike"] <= 0 for leg in legs):
             raise ErrorDeUso(
-                "Revisá las patas: tipo, cantidad, strike y los datos del subyacente"
-            ) from None
+                "El precio de la acción y los strikes tienen que ser mayores que cero"
+            )
+        if min(datos[1:]) < 0:
+            raise ErrorDeUso("Los días y la volatilidad no pueden ser negativos")
+        return opt.payoff_table(legs, *datos, tasa)
 
     # -- cuentas chicas
-    def perfil(self, respuestas: dict, contexto: dict | None = None) -> dict:
-        """Resultado del test del inversor y estrategias que encajan."""
+    def perfil(self, respuestas: dict) -> dict:
+        """Resultado del test del inversor y qué estrategias encajan."""
         from . import perfil as pf
 
         try:
             res = pf.evaluar(respuestas or {})
         except ValueError as e:
             raise ErrorDeUso(str(e)) from None
-        return {"resultado": res, "sugerencias": self.encajes(res, contexto)}
-
-    def encajes(self, perfil: dict, contexto: dict | None = None) -> list[dict]:
-        """Estrategias ordenadas para ese perfil y el mercado de hoy."""
-        from . import perfil as pf
-
-        hoy = {r["id"]: r for r in (contexto or {}).get("ranking", [])}
-        out = []
-        for s in self.fichas()["estrategias"]:
-            encaje, c = pf.encaje(s["id"], s.get("nivel"), perfil), hoy.get(s["id"])
-            total = encaje["puntaje"] + (c["total"] if c else 0.0)
-            out.append(
-                {
-                    "id": s["id"],
-                    "nombre": s["nombre"],
-                    "nivel": s.get("nivel"),
-                    "familia": s.get("familia"),
-                    "perfil": encaje,
-                    "contexto": {"total": c["total"], "veredicto": c["veredicto"]} if c else None,
-                    "total": round(total, 2),
-                }
-            )
-        return sorted(out, key=lambda r: (-r["total"], r["nombre"]))
+        encajes = {
+            f["id"]: pf.encaje(f["id"], f["nivel"], res) for f in self.fichas()["estrategias"]
+        }
+        return {"resultado": res, "encajes": encajes}
 
     def serie(self, sid: str) -> dict:
         """Toda la historia de una serie, para el gráfico."""
@@ -704,30 +656,14 @@ class Taller:
             "valores": [float(x) for x in s],
         }
 
-    def precios(self, simbolo: str) -> dict:
-        """Cierres de una especie, con los splits ajustados."""
-        datos, faltan = self.velas().load_many([simbolo.upper()])
-        if faltan:
-            raise ErrorDeUso(f"No hay precios de {simbolo}", faltantes=faltan)
-        df = datos[simbolo.upper()]
-        return {
-            "especie": simbolo.upper(),
-            "moneda": self.registro().get(simbolo).currency,
-            "fechas": [f"{d:%Y-%m-%d}" for d in df.index],
-            "valores": [float(x) for x in df["close"]],
-            "volumen": [float(x) for x in df["volume"]],
-        }
-
 
 # Lo que la página puede pedir. Cada acción recibe un diccionario.
 ACCIONES = {
     "backtest": lambda t, d, avance: t.backtest(d, avance),
     "validar": lambda t, d, avance: t.validar(d, avance),
-    "perfil": lambda t, d, avance: t.perfil(d.get("respuestas"), d.get("contexto")),
-    "opcion": lambda t, d, avance: t.opcion(d),
+    "perfil": lambda t, d, avance: t.perfil(d.get("respuestas")),
     "opciones_resultado": lambda t, d, avance: t.opciones_resultado(d),
     "serie": lambda t, d, avance: t.serie(d.get("id", "")),
-    "precios": lambda t, d, avance: t.precios(d.get("especie", "")),
 }
 
 

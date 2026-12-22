@@ -134,6 +134,21 @@ jobs:
             if ($errores) { $errores; exit 1 }
           }
 
+      - name: El instalador deja su copia en la carpeta de Hornero
+        shell: powershell
+        run: |
+          $env:LOCALAPPDATA = "$env:RUNNER_TEMP\local"
+          $copia = "$env:LOCALAPPDATA\Hornero\programa"
+          # dos veces: desde lo que se bajó y, después, desde la propia copia
+          foreach ($desde in 'instalar', "$copia\instalar") {
+            powershell -NoProfile -ExecutionPolicy Bypass -File "$desde\instalar.ps1" -SoloCopiar
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          foreach ($x in 'hornero\pc.py', 'instalar\Conectar esta PC.bat', 'instalar\python.ps1', 'uv.lock') {
+            if (-not (Test-Path "$copia\$x")) { Write-Host "Falta $x"; exit 1 }
+          }
+          if (Test-Path "$copia-nueva") { Write-Host 'Quedó la carpeta temporal'; exit 1 }
+
       # Como lo hace la PC: con PowerShell 5.1, bajando uv y revisando su huella.
       - name: Preparar Python
         shell: powershell

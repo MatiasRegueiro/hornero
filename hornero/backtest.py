@@ -204,7 +204,7 @@ class Backtest:
         if mep.empty:
             raise ValueError(
                 "No pude calcular el dólar MEP: faltan velas del par de bonos "
-                f"({mcfg['bono_pesos']} y {mcfg['bono_dolares']}). Bajalas en Datos."
+                f"({mcfg['bono_pesos']} y {mcfg['bono_dolares']}). Agregalos en Datos."
             )
         # el par de bonos (AL30/AL30D) recién cotiza desde septiembre de
         # 2020: antes, el MEP diario publicado
@@ -456,7 +456,7 @@ def _clean(x):
 
 
 def result_to_dict(res: Result, max_points: int = 3000) -> dict:
-    """Resultado listo para la aplicación web.
+    """Resultado listo para la página.
 
     Series submuestreadas si son muy largas.
     """

@@ -1,10 +1,9 @@
 """Pasa a tabla la lista oficial de CEDEARs de BYMA (un PDF).
 
-Uso: python herramientas/cedears.py Listado_de_CEDEARs.pdf
+Uso: uv run python -m herramientas.cedears Listado_de_CEDEARs.pdf
 
 BYMA actualiza la lista cada tanto: cuando cambia un ratio, se baja el
-PDF nuevo y se corre esto. Necesita pdfplumber (uv run --group
-herramientas).
+PDF nuevo y se corre esto.
 """
 
 from __future__ import annotations

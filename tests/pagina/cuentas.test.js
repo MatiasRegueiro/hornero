@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cambio, cuando, deDias, justo, pesos, porciento } from "../../docs/js/base/formato.js";
+import { cambio, cuando, deDias, fecha, justo, numero, pesos, porciento } from "../../docs/js/base/formato.js";
 import { leerNumero } from "../../docs/js/base/piezas.js";
 import { achicar, anotar, comparar, esDeFabrica, identificar, resumirPedido } from "../../docs/js/base/pruebas.js";
 import { guardarEn } from "../../docs/js/paginas/ajustes.js";
 import { pasosDe } from "../../docs/js/paginas/inicio.js";
 import { filtrar, lecturaDelGrupo, tono } from "../../docs/js/paginas/noticias.js";
-import { armarPatas, equilibrios } from "../../docs/js/paginas/opciones.js";
+import { armarPatas } from "../../docs/js/paginas/opciones.js";
 import { nombreDeCarpeta } from "../../docs/js/paginas/practicar.js";
 import { porAnio, veredicto } from "../../docs/js/paginas/probar.js";
 import { cambios } from "../../docs/js/paginas/resultados.js";
@@ -24,13 +24,33 @@ const FICHA = {
 test("números y fechas de la Argentina", () => {
   assert.equal(pesos(-1234567.8), "−$\u00a01.234.568");
   assert.equal(cambio(0.125), "+12,5\u00a0%");
-  assert.equal(cambio(-0.0004), "0,0\u00a0%".replace("0,0", "−0,0"));
+  assert.equal(cambio(-0.0004), "0,0\u00a0%"); // ni +0,0 ni −0,0
+  assert.equal(cambio(0.0004), "0,0\u00a0%");
   assert.equal(porciento(0), "0\u00a0%");
   assert.equal(porciento(null), "–");
   assert.equal(justo(0.02634), "0,0263");
   assert.equal(justo(21280.4), "21.280");
   assert.equal(deDias(0), "2000-01-01");
   assert.match(cuando(new Date().toISOString()), /^hoy, /);
+});
+
+test("una fecha sin hora es ese día, en cualquier zona horaria", () => {
+  const ahora = new Date(2026, 11, 22, 10, 0);
+  assert.equal(cuando("2026-12-22", ahora), "hoy");
+  assert.equal(cuando("2026-12-21", ahora), "ayer");
+  assert.equal(cuando("2026-12-02", ahora), "2/12");
+  assert.equal(cuando(new Date(2026, 11, 21, 9, 5).toISOString(), ahora), "ayer, 9:05");
+  assert.equal(cuando(null), "–");
+  assert.equal(fecha("2026-12-01"), "1/12/2026");
+  // A la noche, el día es el de acá y no el de Londres.
+  assert.equal(fecha(new Date(2026, 11, 22, 23, 30).toISOString()), "22/12/2026");
+});
+
+test("un número que se redondea a cero no lleva signo", () => {
+  assert.equal(numero(-0.001), "0,00");
+  assert.equal(numero(-0.01), "−0,01");
+  assert.equal(justo(-0.00001), "0");
+  assert.equal(cambio(-0.012), "−1,2\u00a0%");
 });
 
 test("la plata se entiende como se escribe", () => {
@@ -88,7 +108,7 @@ test("de cada prueba se anota lo justo", () => {
   assert.ok(achicar(usd, 60).length <= 70);
   const { titulo, texto } = veredicto(r);
   assert.match(titulo, /US\$ 100 de 2020 hoy serían US\$ 499/);
-  assert.match(texto, /pasó 2 años por debajo/);
+  assert.match(texto, /estar 2 años por debajo/);
 });
 
 test("el rendimiento de cada año cierra con el total", () => {
@@ -156,10 +176,9 @@ test("noticias: buscar, filtrar y no exagerar con pocos casos", () => {
   assert.match(lecturaDelGrupo({ eventos: 40, car_0_1: 0.01, t_0_1: 2.4 }, "buenas"), /Es más de lo que explica el azar/);
 });
 
-test("opciones: patas y puntos de equilibrio", () => {
+test("opciones: las patas de una plantilla", () => {
   const patas = armarPatas({ patas: [{ tipo: "accion", cantidad: 1, strike: 0 }, { tipo: "call", cantidad: -1, strike: 1.05 }] }, 8000);
   assert.deepEqual(patas[1], { tipo: "call", cantidad: -100, strike: 8400, prima: null });
-  assert.deepEqual(equilibrios([1, 2, 3], [-10, 10, 10]), [1.5]);
 });
 
 test("nombres de las cuentas de práctica y resumen de cambios", () => {

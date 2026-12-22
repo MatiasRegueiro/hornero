@@ -1,16 +1,14 @@
-"""Tests de fuentes públicas, noticias y aprendizaje automático.
+"""Noticias: de quién hablan, en qué rueda caen y qué tono tienen."""
 
-Sin conexión: las respuestas HTTP se simulan.
-"""
+from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 
 import numpy as np
 import pandas as pd
 import pytest
 from conftest import make_bars
 
-from hornero import fuentes, ml
 from hornero import noticias as nw
 
 RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -30,79 +28,6 @@ RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
 </channel></rss>"""
 
 
-# ---- fuentes públicas ------------------------------------------------
-def test_argentinadatos_y_bcra(monkeypatch, tmp_path):
-    calls = []
-
-    def fake(url, params=None, timeout=30, kind="json", retries=3):
-        calls.append((url, params))
-        if "argentinadatos" in url and "inflacion" in url:
-            return [{"fecha": "2026-09-30", "valor": 2.1}, {"fecha": "2026-10-31", "valor": 2.2}]
-        if "argentinadatos" in url:
-            return [
-                {"casa": "bolsa", "compra": 1600, "venta": 1610, "fecha": "2026-11-26"},
-                {"casa": "bolsa", "compra": 1640, "venta": 1650, "fecha": "2026-11-27"},
-            ]
-        if url.endswith("/monetarias"):
-            off = (params or {}).get("offset", 0)
-            res = (
-                [
-                    {
-                        "idVariable": 1,
-                        "descripcion": "Reservas Internacionales del BCRA (en millones de "
-                        "dólares)",
-                        "periodicidad": "D",
-                    }
-                ]
-                if off == 0
-                else [
-                    {
-                        "idVariable": 7,
-                        "descripcion": "Tasa BADLAR bancos privados",
-                        "periodicidad": "D",
-                    }
-                ]
-            )
-            return {"metadata": {"resultset": {"count": 2}}, "results": res if off < 2 else []}
-        if "/monetarias/" in url:
-            return {
-                "results": [
-                    {
-                        "idVariable": 1,
-                        "detalle": [
-                            {"fecha": "2026-11-26", "valor": 40000},
-                            {"fecha": "2026-11-27", "valor": 40100},
-                        ],
-                    }
-                ]
-            }
-        raise AssertionError(url)
-
-    monkeypatch.setattr(fuentes, "http_get", fake)
-    s = fuentes.argentinadatos("cotizaciones/dolares/bolsa", "venta")
-    assert s.iloc[-1] == 1650 and s.index[-1] == pd.Timestamp("2026-11-27")
-    assert fuentes.bcra_serie(1, datetime(2026, 1, 1).date()).iloc[-1] == 40100
-    store = fuentes.MacroStore(tmp_path)
-    store.update("inflacion_mensual")
-    raw, known = store.load("inflacion_mensual", known=False), store.load("inflacion_mensual")
-    assert (
-        known.index - raw.index == pd.Timedelta(days=15)
-    ).all()  # se conoce a mediados del mes siguiente
-    out = store.update_all(["dolar_mep", "reservas_bcra"])
-    assert all(r["ok"] for r in out)
-
-
-def test_atributos_macro_son_causales():
-    idx = pd.bdate_range("2024-01-01", periods=300)
-    rp = pd.Series(np.linspace(2000, 800, 300), index=idx)
-    full = fuentes.macro_features_from({"riesgo_pais": rp}, idx)
-    part = fuentes.macro_features_from({"riesgo_pais": rp.iloc[:200]}, idx[:200])
-    assert np.allclose(
-        full.iloc[199].to_numpy(float), part.iloc[-1].to_numpy(float), equal_nan=True
-    )
-
-
-# ---- noticias --------------------------------------------------------
 def test_rss_clasificacion_y_duplicados(tmp_path, monkeypatch):
     items = nw.parse_feed(RSS, "Google News", "es")
     assert (
@@ -209,42 +134,71 @@ def test_etiquetas_del_modelo_de_lenguaje(monkeypatch):
     assert out[0]["sentimiento"] == pytest.approx(0.6) and out[0]["neutral"] == pytest.approx(0.2)
 
 
-# ---- aprendizaje automático ------------------------------------------
-def _con_senal(n=1600, seed=0):
-    """Precios con algo para aprender.
+def test_noticias_repetidas_cerca_de_la_medianoche_cuentan_una_vez(tmp_path):
+    from hornero.noticias import NewsDB, Tagger
 
-    El retorno de 5 ruedas anticipa el de los días siguientes.
-    """
-    rng = np.random.default_rng(seed)
-    e = rng.normal(0, 0.012, n)
-    r = np.zeros(n)
-    for i in range(1, n):
-        r[i] = 0.5 * r[i - 1] + e[i]
-    close = 100 * np.exp(np.cumsum(r))
-    idx = pd.bdate_range("2019-01-02", periods=n)
-    return pd.DataFrame(
-        {
-            "open": close,
-            "high": close * 1.004,
-            "low": close * 0.996,
-            "close": close,
-            "volume": 1e6,
-        },
-        index=pd.DatetimeIndex(idx, name="date"),
-    )
+    db = NewsDB(tmp_path / "n.sqlite")
+    art = timezone(timedelta(hours=-3))
+    a = {
+        "titulo": "Galicia sube 5% tras el balance",
+        "publicado": datetime(2025, 3, 3, 22, 30, tzinfo=art),
+        "enlace": "https://a.example/1",
+        "fuente": "A",
+    }
+    b = {
+        **a,
+        "publicado": datetime(2025, 3, 7, 0, 10, tzinfo=UTC),
+        "enlace": "https://b.example/2",
+        "fuente": "B",
+    }
+    assert db.add([a], Tagger({}), "rss") == 1
+    # 3 de marzo 22:30 ART = 4 de marzo 01:30 UTC; el 7 a las 00:10 UTC
+    # está dentro de los 3 días
+    assert db.add([b], Tagger({}), "rss") == 0
 
 
-def test_el_modelo_detecta_una_senal_que_no_vio():
-    """Entrena con el 60 % y acierta en el resto, si hay qué ver."""
-    from sklearn.metrics import roc_auc_score
+def test_galicia_el_banco_y_galicia_la_region():
+    tg = nw.Tagger()
+    for si in (
+        "Grupo Financiero Galicia ganó más de lo esperado",
+        "Galicia (GGAL) Q3 2026 Earnings Call Transcript",
+        "Las acciones de Galicia subieron 5 % en Wall Street",
+    ):
+        assert "GGAL" in tg.tag(si), si
+    for no in (
+        "La Xunta aprueba el presupuesto de Galicia",
+        "Alerta por lluvias en Galicia",
+        "Galicia acelera su PIB un 2,4 % apoyada por las exportaciones",
+        "Los bancos gallegos abren oficinas en Galicia",
+    ):
+        assert "GGAL" not in tg.tag(no), no
 
-    df = _con_senal(seed=1)
-    etiquetas = ml.triple_barrier(df, 3, 1.0, 1.0)
-    x = ml.features_for_symbol(df, ["tecnicos"]).assign(y=etiquetas["label"]).dropna()
-    corte = int(len(x) * 0.6)
-    antes, despues = x.iloc[: corte - 5], x.iloc[corte:]
-    m = ml.fit_weighted(
-        ml.make_model("logistica"), antes.drop(columns="y"), antes["y"].astype(int)
-    )
-    prob = m.predict_proba(despues.drop(columns="y"))[:, 1]
-    assert roc_auc_score(despues["y"].astype(int), prob) > 0.55
+
+@pytest.mark.parametrize(
+    ("texto", "especie", "esta"),
+    [
+        ("Milei come con empresarios", "COME", False),
+        ("La meta de inflación del FMI", "META", False),
+        ("Meta sube en Nasdaq por Instagram", "META", True),
+        ("Acciones: COME y LOMA lideran las subas del Merval", "COME", True),
+        ("El Club Baloncesto Bonares arranca la temporada", "AL30", False),
+        ("Los bonares y globales argentinos cayeron 2 %", "AL30", True),
+        ("China emitió bonos soberanos en Hong Kong", "AL30", False),
+        ("LOMA DE ZAMORA: CORTE DE LUZ", "LOMA", False),
+    ],
+)
+def test_palabras_que_significan_otra_cosa(texto, especie, esta):
+    assert (especie in nw.Tagger().tag(texto)) is esta
+
+
+def test_lo_guardado_se_reclasifica_una_sola_vez(tmp_path):
+    class Vieja(nw.Tagger):
+        def tag(self, text):
+            return ["GGAL"]
+
+    db = nw.NewsDB(tmp_path / "n.sqlite")
+    hoy = datetime(2026, 12, 1, tzinfo=nw.UTC)
+    nota = {"titulo": "Lluvias en Galicia", "enlace": "https://e/1", "publicado": hoy}
+    db.add([nota], Vieja(), "rss")
+    assert db.reclasificar(nw.Tagger()) is True and db.query("GGAL").empty
+    assert db.reclasificar(nw.Tagger()) is False

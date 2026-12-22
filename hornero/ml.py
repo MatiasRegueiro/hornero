@@ -154,20 +154,19 @@ def uniqueness_weights(labels: pd.DataFrame) -> pd.Series:
     return w
 
 
-def fit_weighted(model, x, y, weights=None, **extra):
+def fit_weighted(model, x, y, weights=None):
     """Llama a `fit` con pesos por observación.
 
-    Sirve para un estimador, un Pipeline de scikit-learn o la red de
-    Keras.
+    Sirve para un estimador o un Pipeline de scikit-learn.
     """
     if weights is None:
-        return model.fit(x, y, **extra) if extra else model.fit(x, y)
+        return model.fit(x, y)
     w = np.asarray(weights, float)
     from sklearn.pipeline import Pipeline
 
     if isinstance(model, Pipeline):
         return model.fit(x, y, **{f"{model.steps[-1][0]}__sample_weight": w})
-    return model.fit(x, y, sample_weight=w, **extra)
+    return model.fit(x, y, sample_weight=w)
 
 
 def bet_size(prob: float) -> float:

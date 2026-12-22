@@ -45,6 +45,10 @@ def test_no_se_puede_cambiar_otra_cosa_por_esa_via(taller):
     assert cfg["cuenta"]["efectivo_ars"] == "nada"
 
 
+CALL = {"tipo": "call", "cantidad": 1, "strike": 100}
+OPCION = {"spot": 100, "dias": 365, "vol": 0.2, "tasa": 0.05, "patas": [CALL]}
+
+
 @pytest.mark.parametrize(
     ("accion", "datos", "dice"),
     [
@@ -53,7 +57,12 @@ def test_no_se_puede_cambiar_otra_cosa_por_esa_via(taller):
         ("backtest", {"estrategia": "tendencia_ema", "cuenta": {"fondo_ars": "X"}}, "Revisá"),
         ("validar", {"tipo": "magia", "estrategia": "tendencia_ema"}, "desconocido"),
         ("serie", {"id": "../../etc"}, "No conozco esa serie"),
-        ("opcion", {"spot": 1}, "Completá"),
+        ("opciones_resultado", {"spot": 1}, "Completá"),
+        ("opciones_resultado", {**OPCION, "spot": 0}, "mayores que cero"),
+        ("opciones_resultado", {**OPCION, "vol": -1}, "negativos"),
+        ("opciones_resultado", {**OPCION, "patas": []}, "Cada pata"),
+        ("opciones_resultado", {**OPCION, "patas": [{**CALL, "strike": 0}]}, "mayores que cero"),
+        ("opciones_resultado", {**OPCION, "patas": [{**CALL, "tipo": "futuro"}]}, "Cada pata"),
         ("perfil", {"respuestas": {"horizonte": 1}}, "Falta responder"),
     ],
 )
@@ -110,7 +119,7 @@ def test_validar_con_parametros_fijos_y_grilla(taller):
 # ---- el mercado de hoy, el perfil y lo demás -------------------------
 def test_contexto_informa_la_fecha_de_los_datos(taller):
     r = taller.contexto(con_evidencia=False)
-    assert r["datos_al"] == r["fecha"]
+    assert r["fecha"].startswith("2024-1")
     assert r["ruedas_sin_datos"] > 100  # las velas de prueba terminan a fines de 2024
     assert r["medidas"]["mercado"]["fuente"].startswith("promedio de")
     assert len(r["ranking"]) >= 25
@@ -127,19 +136,41 @@ def test_perfil_y_estrategias_que_encajan(taller):
 
     r = pedido(taller, "perfil", respuestas={q["id"]: 2 for q in pf.PREGUNTAS})["datos"]
     assert r["resultado"]["perfil"] == "moderado"
-    totales = [s["total"] for s in r["sugerencias"]]
-    assert len(totales) >= 26
-    assert totales == sorted(totales, reverse=True)
+    assert len(r["encajes"]) == 26
+    assert r["encajes"]["tendencia_ema"]["puntaje"] > r["encajes"]["reversion_semanal"]["puntaje"]
 
 
-def test_precios_y_opciones(taller):
+def test_la_historia_de_una_serie(taller):
     s = pedido(taller, "serie", id="dolar_mep")["datos"]
     assert len(s["fechas"]) == len(s["valores"]) == 500
-    p = pedido(taller, "precios", especie="ggal")["datos"]
-    assert p["especie"] == "GGAL"
-    assert p["moneda"] == "ARS"
-    o = pedido(taller, "opcion", spot=100, strike=100, dias=365, vol=0.2, tasa=0.05)["datos"]
-    assert o["precio"] == pytest.approx(10.45, abs=0.01)  # el ejemplo clásico de Hull
+
+
+def test_opciones(taller):
+    r = pedido(taller, "opciones_resultado", **OPCION)["datos"]
+    assert r["costo_neto"] == pytest.approx(10.45, abs=0.01)  # el ejemplo clásico de Hull
+    assert r["maximo"] is None
+    assert r["minimo"] == pytest.approx(-10.45, abs=0.01)
+
+
+def test_validar_usa_la_misma_plata_que_la_prueba(taller, monkeypatch):
+    from hornero import validation
+
+    vistos = []
+    real = validation.permutation_test
+
+    def espia(factory, params, data, reg, cfg, *args, **kwargs):
+        vistos.append((cfg, sorted(kwargs["series"])))
+        return real(factory, params, data, reg, cfg, *args, **kwargs)
+
+    monkeypatch.setattr(validation, "permutation_test", espia)
+    r = pedido(taller, "validar", tipo="permutacion", estrategia="tendencia_ema",
+               universo=["GGAL"], permutaciones=5, capital_ars=0, capital_usd=2500,
+               cuenta={"efectivo_usd": "nada", "efectivo_ars": "nada"})  # fmt: skip
+    assert r["ok"], r
+    cuenta = vistos[0][0]["cuenta"]
+    assert (cuenta["capital_inicial_ars"], cuenta["capital_inicial_usd"]) == (0, 2500)
+    assert (cuenta["efectivo_ars"], cuenta["efectivo_usd"]) == ("nada", "nada")
+    assert not any(s.startswith("fci") for s in vistos[0][1])
 
 
 def test_en_el_navegador_usa_las_noticias_resumidas(taller):
@@ -172,3 +203,61 @@ def test_un_paquete_que_falta_se_puede_bajar(taller, monkeypatch):
     r = pedido(taller, "backtest")
     assert not r["ok"]
     assert r["falta_paquete"] == "scipy"
+
+
+def test_validar_en_anios_que_no_vio(taller):
+    r = pedido(
+        taller, "validar", tipo="walkforward", estrategia="tendencia_ema", universo=["GGAL"],
+        grilla={"rapida": [10, 20]}, parametros={"rapida": 10, "lenta": 50}, entrenamiento=126,
+        prueba=100,
+    )  # fmt: skip
+    assert r["ok"], r
+    r = r["datos"]
+    assert len(r["ventanas"]) == 4
+    for antes, ahora in zip(r["ventanas"], r["ventanas"][1:], strict=False):
+        assert antes["hasta"] < ahora["desde"]  # tramos seguidos, sin pisarse
+    assert r["curva"]["fechas"][0] == r["ventanas"][0]["desde"]
+    assert {v["rapida"] for v in r["ventanas"]} <= {10, 20}
+
+
+def test_el_barrido_mueve_los_numeros_que_se_estan_probando(taller):
+    """No los de fábrica: se valida la prueba que se hizo."""
+    p = {"rapida": 20, "lenta": 60}
+    r = pedido(taller, "validar", tipo="barrido", estrategia="tendencia_ema", universo=["GGAL"],
+               parametros=p)["datos"]  # fmt: skip
+    assert {f["rapida"] for f in r["tabla"]} == {13, 20, 30}
+    assert {f["lenta"] for f in r["tabla"]} == {40, 60, 90}
+
+
+def test_una_estrategia_de_noticias_avisa_si_no_hay(taller, tmp_path):
+    aparte = Taller(tmp_path, tmp_path)
+    for s in ("GGAL", "AL30", "AL30D"):
+        aparte.velas().save(s, taller.velas().load(s, raw=True))
+    for s in ("dolar_mep", "fondo_premier_ahorro", "tasa_plazo_fijo"):
+        aparte.macro().save(s, taller.macro().crudo(s))
+    s = aparte.estrategia("momentum_noticias", universo=["GGAL"])
+    series, avisos = aparte.cargar_series(s, aparte.velas().load_many(["GGAL"])[0])
+    assert any(k.startswith("noticias:GGAL") for k in series)
+    assert any("No hay noticias guardadas de GGAL" in a for a in avisos)
+
+
+def test_si_falta_una_serie_obligatoria_dice_cual(taller):
+    r = pedido(taller, "backtest", estrategia="riesgo_pais", universo=["GGAL"])
+    assert not r["ok"]
+    assert "Riesgo país" in r["error"] or "SPY" in r["error"]
+
+
+def test_las_acciones_que_usa_la_pagina():
+    """La página pide todas y ninguna más."""
+    import re
+    from pathlib import Path
+
+    paginas = Path(__file__).parents[1] / "docs" / "js"
+    pide = {
+        m
+        for f in paginas.rglob("*.js")
+        for m in re.findall(
+            r"(?<!#)\b(?:pedir|trabajoEnGitHub)\(\s*\"(\w+)\"", f.read_text("utf-8")
+        )
+    }
+    assert pide == set(tl.ACCIONES)

@@ -114,7 +114,7 @@ def test_calcula_una_vez_y_no_repite_si_nada_cambio(carpetas, monkeypatch):
     j = jornada(carpetas)
     hecho = j.calcular()
     assert hecho["estrategias"] == 1
-    assert "cartera_on" in hecho["fallaron"]  # no hay precios de esas ON
+    assert hecho["fallaron"][0]["serie"] == "cartera_on"  # no hay precios de esas ON
     resumen = leer(raiz / "web" / "resumen.json")["estrategias"]
     assert resumen[0]["metricas"]["cagr"] is not None
     assert resumen[1]["faltantes"]
@@ -219,10 +219,10 @@ def practica(carpetas):
     while not calendario.es_rueda(dia):
         dia += timedelta(days=1)
 
-    def foto(abierto=True, hora="16:30", dia=dia):
+    def foto(hora="16:30", dia=dia):
         punta = {"ultimo": 1000.0, "compras": [[999.0, 1e6]], "ventas": [[1001.0, 1e6]]}
-        escribir(pc / "puntas.json", {"leido": f"{dia}T{hora}:00-03:00", "abierto": abierto,
-                                      "especies": {"GGAL": punta}})  # fmt: skip
+        foto = {"leido": f"{dia}T{hora}:00-03:00", "especies": {"GGAL": punta}}
+        escribir(pc / "puntas.json", foto)
 
     return foto
 
@@ -230,7 +230,7 @@ def practica(carpetas):
 def test_la_practica_compra_con_las_puntas_guardadas(carpetas, practica):
     practica()
     j = jornada(carpetas)
-    assert "Patrimonio" in j.correr_practicas()["mia"]
+    assert j.correr_practicas() == {"cuentas": 1, "fallaron": []}
     j.armar_practicas()
     p = leer(carpetas[0] / "web" / "practicas.json")[0]
     assert p["operaciones"][0]["price"] == 1001.0  # compra contra la punta vendedora
@@ -239,12 +239,12 @@ def test_la_practica_compra_con_las_puntas_guardadas(carpetas, practica):
 
 def test_la_misma_lectura_no_se_usa_dos_veces(carpetas, practica):
     practica()
-    assert jornada(carpetas).correr_practicas()
-    assert jornada(carpetas).correr_practicas() == {}
+    assert jornada(carpetas).correr_practicas()["cuentas"] == 1
+    assert jornada(carpetas).correr_practicas()["cuentas"] == 0
 
 
 def test_con_la_rueda_cerrada_las_ordenes_esperan(carpetas, practica):
-    practica(abierto=False, hora="22:00")
+    practica(hora="22:00")
     j = jornada(carpetas)
     j.correr_practicas()
     j.armar_practicas()
@@ -260,8 +260,42 @@ def test_una_practica_rota_no_frena_a_las_otras(carpetas, practica):
     rota = {"id": "rota", "nombre": "Rota", "estrategia": "no_existe", "activa": True}
     escribir(usuario / "practicas.json", [rota, *todas])
     out = jornada(carpetas).correr_practicas()
-    assert out["rota"].startswith("No se pudo correr")
-    assert "Patrimonio" in out["mia"]
+    assert out["cuentas"] == 1
+    assert [f["serie"] for f in out["fallaron"]] == ["rota"]
+    assert "no_existe" in out["fallaron"][0]["error"]
+
+
+def test_una_cuenta_nueva_con_el_nombre_de_otra_arranca_de_cero(carpetas, practica):
+    practica()
+    raiz, usuario, _ = carpetas
+    lista = usuario / "practicas.json"
+    [mia] = leer(lista)
+    escribir(lista, [{**mia, "creada": "2026-12-01T12:00:00Z"}])
+    jornada(carpetas).correr_practicas()
+    carpeta = raiz / "practicas" / "mia"
+    assert leer(carpeta / "estado.json")["creada"] == "2026-12-01T12:00:00Z"
+    # pausarla no la borra
+    escribir(lista, [{**mia, "creada": "2026-12-01T12:00:00Z", "activa": False}])
+    jornada(carpetas).correr_practicas()
+    assert carpeta.exists()
+    # la borraste y creaste otra con el mismo nombre
+    escribir(lista, [{**mia, "creada": "2026-12-20T12:00:00Z", "activa": False}])
+    jornada(carpetas).correr_practicas()
+    assert not carpeta.exists()
+
+
+def test_una_lista_de_cuentas_rota_no_borra_nada(carpetas, practica):
+    practica()
+    jornada(carpetas).correr_practicas()
+    (carpetas[1] / "practicas.json").write_text("[{", encoding="utf-8")
+    with pytest.raises(ValueError):
+        jornada(carpetas).correr_practicas()
+    assert (carpetas[0] / "practicas" / "mia" / "estado.json").exists()
+
+
+def test_el_nombre_de_una_cuenta_no_sale_de_su_carpeta(carpetas):
+    escribir(carpetas[1] / "practicas.json", [{"id": "../../fuera"}, {"id": "bien_2"}, {}])
+    assert [p["id"] for p in jornada(carpetas).practicas()] == ["bien_2"]
 
 
 # ---- trabajos largos pedidos desde la página -------------------------

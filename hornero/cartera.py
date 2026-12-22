@@ -284,6 +284,8 @@ def _claves(c: dict) -> list[dict]:
 
     Describe; no recomienda comprar ni vender.
     """
+    if not c["total_ars"]:
+        return []
     out = []
     g = c["ganancia"]
     if g["ars_pct"] is not None and g["usd_pct"] is not None:
@@ -314,8 +316,8 @@ def _claves(c: dict) -> list[dict]:
     out.append(
         {
             "tema": "moneda",
-            "texto": f"El {_parte(dolar)} se mueve con el dólar (CEDEARs y fondos en dólares) y "
-            f"el {_parte(1 - dolar)} está en pesos.",
+            "texto": f"El {_parte(dolar)} se mueve con el dólar (CEDEARs y lo que está en "
+            f"dólares) y el {_parte(1 - dolar)} está en pesos.",
         }
     )
     rojo = [e for e in c["efectivo"] if e["hoy"] < 0]
@@ -340,11 +342,12 @@ def _claves(c: dict) -> list[dict]:
 
 
 def _signo(x: float) -> str:
-    return f"{'+' if x >= 0 else '−'}{_coma(abs(x), 1)} %"
+    x = round(x, 1)
+    return f"{'+' if x > 0 else '−' if x < 0 else ''}{_coma(abs(x), 1)} %"
 
 
 def rango_historia(hoy: date) -> tuple[str, str]:
-    """Un año de evolución, hasta ayer."""
+    """Desde y hasta cuándo pedir la evolución: el último año."""
     try:
         antes = hoy.replace(year=hoy.year - 1)
     except ValueError:  # 29 de febrero

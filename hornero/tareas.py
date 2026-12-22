@@ -20,6 +20,8 @@ import argparse
 import hashlib
 import json
 import logging
+import re
+import shutil
 import sys
 import time
 import zipfile
@@ -43,6 +45,7 @@ log = logging.getLogger("hornero.tareas")
 
 UN_ANIO = 260  # ruedas que lleva cada serie a la página
 TITULARES = 1500
+CUENTA = re.compile(r"[a-z0-9_]{1,60}")  # el nombre de una cuenta también es una carpeta
 ESPECIES_NOTICIAS = 25
 
 
@@ -133,7 +136,6 @@ class Jornada:
     def bajar_calendario(self) -> dict:
         """El calendario oficial de BYMA."""
         import html
-        import re
 
         crudo = http_get(calendario.PAGINA, kind="text")
         texto = html.unescape(re.sub(r"<[^>]+>", " ", crudo))
@@ -164,7 +166,8 @@ class Jornada:
         mal = [r for r in res if not r["ok"]]
         if len(mal) == len(res):
             raise FuenteError("No respondió ningún diario")
-        return {"nuevas": sum(r.get("nuevas", 0) for r in res), "fallaron": mal[:10]}
+        fallaron = [{"serie": r["fuente"], "error": r["error"]} for r in mal[:10]]
+        return {"nuevas": sum(r.get("nuevas", 0) for r in res), "fallaron": fallaron}
 
     def puntuar_noticias(self) -> dict:
         """Tono de los titulares nuevos, con los modelos de lenguaje."""
@@ -192,7 +195,8 @@ class Jornada:
     # -- qué especies interesan
     def practicas(self) -> list[dict]:
         """Las cuentas de práctica que definiste en la página."""
-        return _leer(self.usuario / "practicas.json", []) or []
+        lista = _leer(self.usuario / "practicas.json", []) or []
+        return [p for p in lista if CUENTA.fullmatch(str(p.get("id")))]
 
     def tenencias(self) -> list[str]:
         """Lo que tenés en IOL y cotiza en BYMA (no los fondos)."""
@@ -224,12 +228,30 @@ class Jornada:
         return [s for s in dict.fromkeys(base) if s in nw.ALIAS][:ESPECIES_NOTICIAS]
 
     # -- 3. práctica
+    def _borrar_practicas_viejas(self) -> None:
+        """Saca lo de las cuentas que borraste.
+
+        Si después hiciste otra con el mismo nombre, tiene que arrancar
+        de cero: la carpeta recuerda cuándo se creó su cuenta.
+        """
+        lista = self.usuario / "practicas.json"
+        if not lista.exists():
+            return
+        json.loads(lista.read_text(encoding="utf-8"))  # si está roto, falla sin borrar nada
+        creadas = {p["id"]: p.get("creada") for p in self.practicas()}
+        for carpeta in (self.raiz / "practicas").glob("*/"):
+            estado = _leer(carpeta / "estado.json", {})
+            if carpeta.name not in creadas or estado.get("creada") != creadas[carpeta.name]:
+                log.info("Se borra la práctica %s", carpeta.name)
+                shutil.rmtree(carpeta)
+
     def correr_practicas(self) -> dict:
         """Una rueda de cada cuenta, con las puntas que leyó tu PC."""
         from .paper import FotoDelLibro, PaperTrader
 
+        self._borrar_practicas_viejas()
         puntas = _leer(self.pc / "puntas.json")
-        out = {}
+        corridas, mal = 0, []
         for p in self.practicas():
             if not p.get("activa", True):
                 continue
@@ -237,7 +259,7 @@ class Jornada:
             hecho = _leer(carpeta / "estado.json", {}).get("puntas")
             if not puntas or hecho == puntas["leido"]:
                 continue
-            foto = FotoDelLibro(puntas)
+            foto = FotoDelLibro(puntas, self.taller.registro())
             try:
                 s = self.taller.estrategia(p["estrategia"], p.get("parametros"), p.get("universo"))
                 cfg = self.taller.ajustes_con(
@@ -249,13 +271,14 @@ class Jornada:
                     s, cfg, self.taller.velas(), self.taller.registro(), carpeta, series=series
                 )
                 res = cuenta.run(today=foto.dia, source=foto)
-                estado = cuenta.acct.load() | {"puntas": puntas["leido"]}
-                cuenta.acct.save(estado)
-                out[p["id"]] = res["messages"][-1]
+                marcas = {"puntas": puntas["leido"], "creada": p.get("creada")}
+                cuenta.acct.save(cuenta.acct.load() | marcas)
+                log.info("Práctica %s: %s", p["id"], res["messages"][-1])
+                corridas += 1
             except (ErrorDeUso, RuntimeError, ValueError, KeyError) as e:
                 log.exception("Práctica %s", p["id"])
-                out[p["id"]] = f"No se pudo correr: {e}"
-        return out
+                mal.append({"serie": p["id"], "error": str(e)[:200]})
+        return {"cuentas": corridas, "fallaron": mal}
 
     # -- 4. lo que abre la página
     def firma(self) -> str:
@@ -278,12 +301,12 @@ class Jornada:
         firma = self.firma()
         if self.estado.get("firma") == firma and (self.web / "contexto.json").exists():
             return {"sin_cambios": True}
-        resumen, fallaron = [], {}
+        resumen, fallaron = [], []
         for f in self.taller.fichas()["estrategias"]:
             try:
                 resumen.append(self._calcular_una(f))
             except ErrorDeUso as e:
-                fallaron[f["id"]] = str(e)
+                fallaron.append({"serie": f["id"], "error": str(e)})
                 resumen.append({"id": f["id"], "error": str(e), **e.extra})
         self.guardar("resumen.json", {"datos_al": self.datos_al(), "estrategias": resumen})
         contexto = self.taller.contexto()
@@ -519,8 +542,6 @@ class Jornada:
             "mayorista": ultimo("bcra_mayorista"),
             "inflacion": ultimo("inflacion_bcra"),
             "inflacion_anual": ultimo("inflacion_interanual"),
-            "inflacion_esperada": ultimo("inflacion_esperada"),
-            "riesgo_pais": ultimo("riesgo_pais"),
             "quietos": [
                 {
                     "nombre": f"Fondo {f.nombre}",

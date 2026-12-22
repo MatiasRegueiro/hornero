@@ -156,6 +156,9 @@ class TaskError(Exception):
 def _raised_by_task(e: BaseException) -> bool:
     """Dice si la excepción salió de la función del proceso hijo.
 
-    Esas traen el «traceback remoto» como causa.
+    Esas traen el «traceback remoto» como causa. No poder mandar la
+    tarea al otro proceso no cuenta: en serie sí va a andar.
     """
-    return type(e.__cause__).__name__ == "_RemoteTraceback"
+    return type(e.__cause__).__name__ == "_RemoteTraceback" and not isinstance(
+        e, pickle.PickleError
+    )

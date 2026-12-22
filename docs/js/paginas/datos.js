@@ -195,7 +195,9 @@ function listaDeCedears(cedears) {
 }
 
 function fuentes({ inicio, estado, series, noticias, dolar }) {
-  const hasta = (fuente) => series.filter((s) => s.fuente === fuente && s.hasta).map((s) => s.hasta).sort().at(-1);
+  // La UVA y las bandas se publican con días de adelanto: acá cuenta lo que ya pasó.
+  const hoy = new Date().toLocaleDateString("sv-SE");
+  const hasta = (fuente) => series.filter((s) => s.fuente === fuente && s.hasta <= hoy).map((s) => s.hasta).sort().at(-1);
   const falla = (paso) => estado.pasos[paso]?.ok === false;
   const filas = [
     ["Dólar", "Al momento, cuando abrís la página", "DolarAPI", dolar?.alMomento ? cuando(dolar.cuando) : "no responde", !dolar?.alMomento],

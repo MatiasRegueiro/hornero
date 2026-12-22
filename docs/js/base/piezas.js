@@ -33,7 +33,7 @@ export function pastillas(opciones, elegida, alElegir, { titulo = "" } = {}) {
 export const cifra = (nombre, valor, { tema = null, detalle = "", clase = "" } = {}) =>
   h(
     "div",
-    h("div.suave.chico", nombre, ayuda(tema)),
+    h("div.nombre.suave.chico", h("span", nombre), ayuda(tema)),
     h("div.valor", { clase }, valor),
     detalle && h("div.suave.chico", detalle),
   );

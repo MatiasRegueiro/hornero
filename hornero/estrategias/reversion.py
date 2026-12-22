@@ -287,6 +287,9 @@ def half_life(series) -> float:
     Δy = λ·y(t-1) + μ → vida media = −ln 2 / λ (Chan, AT, cap. 2).
     """
     y = series.to_numpy(float)
+    if np.ptp(y) <= 1e-9 * abs(y.mean()):
+        return math.inf  # no se mueve: no hay nada que revierta
+    y = y - y.mean()  # no cambia λ y la cuenta es más exacta
     lam = np.polyfit(y[:-1], np.diff(y), 1)[0]
     return -math.log(2) / lam if lam < 0 else math.inf
 

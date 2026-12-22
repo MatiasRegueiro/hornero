@@ -27,7 +27,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import cupones, efectivo
+from . import calendario, cupones, efectivo
 from .archivos import candado, escribir
 from .config import Config
 from .costs import CostModel
@@ -55,20 +55,21 @@ log = logging.getLogger(__name__)
 class FotoDelLibro:
     """Puntas que leyó tu PC en IOL y dejó guardadas.
 
-    Si se leyeron con la rueda cerrada, no hay puntas: las órdenes
-    esperan a la próxima rueda.
+    Si a esa hora la especie no se negociaba, sus puntas no valen: las
+    órdenes esperan a la próxima rueda.
     """
 
-    def __init__(self, foto: dict):
+    def __init__(self, foto: dict, registry: InstrumentRegistry):
         """Usa el contenido de `puntas.json`."""
         self.especies = foto.get("especies") or {}
-        self.abierto = bool(foto.get("abierto"))
-        self.dia = datetime.fromisoformat(foto["leido"]).astimezone(ART).date()
+        self.reg = registry
+        self.leido = datetime.fromisoformat(foto["leido"]).astimezone(ART).replace(tzinfo=None)
+        self.dia = self.leido.date()
 
     def book(self, symbol: str):
         """Puntas de compra y de venta al momento de la lectura."""
         e = self.especies.get(symbol.upper())
-        if not e or not self.abierto:
+        if not e or not calendario.esta_abierto(self.leido, self.reg.get(symbol).kind):
             return [], []
         return [tuple(x) for x in e["compras"]], [tuple(x) for x in e["ventas"]]
 
@@ -116,7 +117,7 @@ class SimulatedSource:
         return [(o * (1 - s), q)], [(o * (1 + s), q)]
 
     def last(self, symbol: str) -> float | None:
-        """Cierre de la vela del día."""
+        """Apertura de la vela del día."""
         bar = self._bar(symbol)
         return None if bar is None else float(bar["open"])
 
@@ -221,8 +222,8 @@ class PaperTrader:
     def run(self, today: date | None = None, source=None) -> dict:
         """Ejecuta las órdenes pendientes y genera las nuevas.
 
-        Una sola corrida a la vez por cuenta: la tarea programada y el
-        botón «Correr ahora» podían pisarse y duplicar compras.
+        Una sola corrida a la vez por cuenta: dos juntas duplicarían las
+        compras.
         """
         nombre = f"La cuenta «{self.acct.folder.name}»"
         with candado(self.acct.folder / "corriendo.lock", nombre):
@@ -303,7 +304,7 @@ class PaperTrader:
         if st.get("params") != dict(self.s.params):
             self._say(
                 f"AVISO: cambiaron los parámetros ({st.get('params')} -> {dict(self.s.params)}). "
-                "La cartera sigue; si querés empezar de cero borrá la carpeta."
+                "La cartera sigue; para empezar de cero, abrí otra cuenta."
             )
             st["params"] = dict(self.s.params)
         return st

@@ -24,20 +24,20 @@ function sinConectar(t, actualizar) {
   ];
 }
 
-const plata = (c, moneda, x, decimales = 0) => (moneda === "usd" ? dolares(x, decimales) : pesos(x, decimales));
+const plata = (moneda, x, decimales = 0) => (moneda === "usd" ? dolares(x, decimales) : pesos(x, decimales));
 
 function tenencia(p, moneda) {
   const ganancia = p[`ganancia_${moneda}`];
   const costo = p[`costo_${moneda}`];
   const pct = costo ? ganancia / costo : null;
-  const dato = (nombre, valor, clase = "") => valor && h("li.fila.entre", h("span.suave", nombre), h("b", { clase }, valor));
+  const dato = (nombre, valor, clase = "") => (valor ? h("li.fila.entre", h("span.suave", nombre), h("b", { clase }, valor)) : null);
   return h(
     "li",
     plegable(
       h(
         "span.fila.entre.crece",
         h("span.crece", h("b", p.nombre), h("span.suave.chico.bloque", p.nombre === p.simbolo ? p.rubro : `${p.simbolo}, ${p.rubro}`)),
-        h("span.derecha", h("span.cifra.bloque", plata(null, moneda, p[`valor_${moneda}`])), h("span.chico.bloque", { clase: signo(pct) }, pct === null ? "" : `${cambio(pct)} (${plata(null, moneda, ganancia)})`)),
+        h("span.derecha", h("span.cifra.bloque", plata(moneda, p[`valor_${moneda}`])), h("span.chico.bloque", { clase: signo(pct) }, pct === null ? "" : `${cambio(pct)} (${plata(moneda, ganancia)})`)),
       ),
       () => [
         p.aclaracion && h("p", p.aclaracion),
@@ -45,7 +45,7 @@ function tenencia(p, moneda) {
           "ul.lista.angosta",
           dato("Cantidad", numero(p.cantidad, Number.isInteger(p.cantidad) ? 0 : 2)),
           dato("Precio", p[`precio_${moneda}`] && (moneda === "usd" ? `US$ ${justo(p.precio_usd)}` : `$ ${justo(p.precio_ars)}`)),
-          dato("Pagaste", costo && plata(null, moneda, costo)),
+          dato("Pagaste", costo && plata(moneda, costo)),
           dato("Hoy", p.cambio_dia !== null && cambio(p.cambio_dia / 100, 2), signo(p.cambio_dia)),
           dato("De tu cuenta", porciento(p.parte)),
           dato("Desde", p.desde && fecha(p.desde)),
@@ -122,7 +122,7 @@ export async function mostrar(lugar, { senal }) {
         { "aria-label": "Resumen" },
         h(
           "div.fila.entre",
-          h("div", h("div.suave.chico", "Tenés en total"), h("div.enorme", plata(c, moneda, c[`total_${moneda}`])), h("div.suave", plata(c, otra, c[`total_${otra}`]))),
+          h("div", h("div.suave.chico", "Tenés en total"), h("div.enorme", plata(moneda, c[`total_${moneda}`])), h("div.suave", plata(otra, c[`total_${otra}`]))),
           pastillas([["usd", "En dólares"], ["ars", "En pesos"]], moneda, (m) => {
             moneda = m;
             guardarPreferencia("moneda", m);
@@ -131,8 +131,8 @@ export async function mostrar(lugar, { senal }) {
         ),
         h(
           "div.cifras.con-linea",
-          cifra("Ganancia sobre lo que pagaste", cambio(pct), { clase: signo(pct), detalle: plata(c, moneda, g[moneda]) }),
-          cifra("Sin invertir", porciento(c.efectivo_parte, 0), {}),
+          cifra("Ganancia sobre lo que pagaste", cambio(pct), { clase: signo(pct), detalle: plata(moneda, g[moneda]) }),
+          cifra("Sin invertir", porciento(c.efectivo_parte, 0)),
           cifra("Dólar MEP usado", numero(c.mep), { tema: t.conceptos.mep }),
         ),
       ),

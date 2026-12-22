@@ -107,7 +107,7 @@ function cuenta(p, corrida, alCambiar) {
       cifra("Vale hoy", dolares(ultima.patrimonio_usd), { detalle: pesos(ultima.patrimonio_ars) }),
       cifra("En dólares", cambio(total), { clase: signo(total), detalle: "desde que empezó" }),
       cifra("En pesos", cambio(totalArs), { clase: signo(totalArs), detalle: "desde que empezó" }),
-      cifra("Última vez", cuando(corrida.ultima_corrida), {}),
+      cifra("Última vez", cuando(corrida.ultima_corrida)),
     ),
     filas.length > 2 && graficoDeLineas({
       fechas: filas.map((f) => f.fecha),

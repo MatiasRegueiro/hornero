@@ -1,6 +1,6 @@
 """Opciones europeas con Black-Scholes.
 
-Precio, griegas, volatilidad implícita y resultados.
+Precio, griegas y resultado de una combinación.
 
 Fuentes: Hull, *Options, Futures, and Other Derivatives* (cap. 15 y 19);
 Natenberg, *Option Volatility & Pricing* (caps. 5-7); McMillan, *Options
@@ -17,110 +17,48 @@ from statistics import NormalDist
 _N = NormalDist()
 
 
+def _d1_d2(
+    spot: float, strike: float, years: float, vol: float, rate: float
+) -> tuple[float, float]:
+    sq = vol * math.sqrt(years)
+    d1 = (math.log(spot / strike) + (rate + vol * vol / 2) * years) / sq
+    return d1, d1 - sq
+
+
 def bs_price(
-    spot: float,
-    strike: float,
-    years: float,
-    vol: float,
-    rate: float,
-    kind: str = "call",
-    div_yield: float = 0.0,
+    spot: float, strike: float, years: float, vol: float, rate: float, kind: str = "call"
 ) -> float:
     """Precio de Black-Scholes de una opción europea."""
     if years <= 0 or vol <= 0:
-        intrinsic = spot - strike if kind == "call" else strike - spot
-        return max(intrinsic, 0.0)
-    sq = vol * math.sqrt(years)
-    d1 = (math.log(spot / strike) + (rate - div_yield + vol * vol / 2) * years) / sq
-    d2 = d1 - sq
-    df_r, df_q = math.exp(-rate * years), math.exp(-div_yield * years)
+        return max(spot - strike if kind == "call" else strike - spot, 0.0)
+    d1, d2 = _d1_d2(spot, strike, years, vol, rate)
+    hoy = strike * math.exp(-rate * years)  # lo que vale hoy pagar el strike al final
     if kind == "call":
-        return spot * df_q * _N.cdf(d1) - strike * df_r * _N.cdf(d2)
-    return strike * df_r * _N.cdf(-d2) - spot * df_q * _N.cdf(-d1)
+        return spot * _N.cdf(d1) - hoy * _N.cdf(d2)
+    return hoy * _N.cdf(-d2) - spot * _N.cdf(-d1)
 
 
 def bs_greeks(
-    spot: float,
-    strike: float,
-    years: float,
-    vol: float,
-    rate: float,
-    kind: str = "call",
-    div_yield: float = 0.0,
+    spot: float, strike: float, years: float, vol: float, rate: float, kind: str = "call"
 ) -> dict:
     """Griegas de una opción.
 
-    Delta, gamma, theta (por día), vega (por 1 punto de volatilidad) y
-    rho (por 1 punto de tasa).
+    Delta, gamma, theta (por día) y vega (por 1 punto de volatilidad).
     """
+    signo = 1 if kind == "call" else -1
     if years <= 0 or vol <= 0:
-        itm = (spot > strike) if kind == "call" else (spot < strike)
-        return {
-            "delta": (1.0 if kind == "call" else -1.0) if itm else 0.0,
-            "gamma": 0.0,
-            "theta": 0.0,
-            "vega": 0.0,
-            "rho": 0.0,
-        }
-    sq = vol * math.sqrt(years)
-    d1 = (math.log(spot / strike) + (rate - div_yield + vol * vol / 2) * years) / sq
-    d2 = d1 - sq
-    pdf = math.exp(-d1 * d1 / 2) / math.sqrt(2 * math.pi)
-    df_r, df_q = math.exp(-rate * years), math.exp(-div_yield * years)
-    gamma = df_q * pdf / (spot * sq)
-    vega = spot * df_q * pdf * math.sqrt(years) / 100
-    if kind == "call":
-        delta = df_q * _N.cdf(d1)
-        theta = (
-            -spot * df_q * pdf * vol / (2 * math.sqrt(years))
-            - rate * strike * df_r * _N.cdf(d2)
-            + div_yield * spot * df_q * _N.cdf(d1)
-        ) / 365
-        rho = strike * years * df_r * _N.cdf(d2) / 100
-    else:
-        delta = -df_q * _N.cdf(-d1)
-        theta = (
-            -spot * df_q * pdf * vol / (2 * math.sqrt(years))
-            + rate * strike * df_r * _N.cdf(-d2)
-            - div_yield * spot * df_q * _N.cdf(-d1)
-        ) / 365
-        rho = -strike * years * df_r * _N.cdf(-d2) / 100
-    return {"delta": delta, "gamma": gamma, "theta": theta, "vega": vega, "rho": rho}
-
-
-def implied_vol(
-    price: float,
-    spot: float,
-    strike: float,
-    years: float,
-    rate: float,
-    kind: str = "call",
-    div_yield: float = 0.0,
-) -> float:
-    """Volatilidad implícita por bisección.
-
-    NaN si la prima está fuera de lo posible.
-
-    El piso es el precio con volatilidad casi nula: para una call,
-    S·e^(−qT) − K·e^(−rT) (Hull, cap. 11). Con tasas altas como las
-    argentinas, ese piso es bastante mayor que el valor intrínseco.
-    """
-    lo, hi = 1e-4, 5.0
-    if years <= 0 or price <= 0:
-        return float("nan")
-    if (
-        not bs_price(spot, strike, years, lo, rate, kind, div_yield)
-        < price
-        < bs_price(spot, strike, years, hi, rate, kind, div_yield)
-    ):
-        return float("nan")
-    for _ in range(100):
-        mid = (lo + hi) / 2
-        if bs_price(spot, strike, years, mid, rate, kind, div_yield) > price:
-            hi = mid
-        else:
-            lo = mid
-    return (lo + hi) / 2
+        ejerce = (spot - strike) * signo > 0
+        return {"delta": float(signo * ejerce), "gamma": 0.0, "theta": 0.0, "vega": 0.0}
+    d1, d2 = _d1_d2(spot, strike, years, vol, rate)
+    raiz, densidad = math.sqrt(years), _N.pdf(d1)
+    tiempo = -spot * densidad * vol / (2 * raiz)
+    interes = signo * rate * strike * math.exp(-rate * years) * _N.cdf(signo * d2)
+    return {
+        "delta": signo * _N.cdf(signo * d1),
+        "gamma": densidad / (spot * vol * raiz),
+        "theta": (tiempo - interes) / 365,
+        "vega": spot * densidad * raiz / 100,
+    }
 
 
 # Estrategias de McMillan: lista de patas (tipo, posición +1 comprada /
@@ -161,9 +99,51 @@ STRATEGIES = {
 }
 
 
-def payoff_table(
-    legs: list[dict], spot: float, days: int, vol: float, rate: float, points: int = 81
-) -> dict:
+def _al_vencimiento(legs: list[dict], s: float) -> float:
+    """Lo que vale la combinación si la acción termina en `s`."""
+    total = 0.0
+    for leg in legs:
+        vale = {
+            "accion": s,
+            "call": max(s - leg["strike"], 0.0),
+            "put": max(leg["strike"] - s, 0.0),
+        }[leg["tipo"]]
+        total += leg["cantidad"] * vale
+    return total
+
+
+def _extremos(legs: list[dict], cost: float) -> dict:
+    """Lo más que se gana y se pierde, y dónde queda en cero.
+
+    El resultado al vencimiento es una línea quebrada: solo cambia de
+    pendiente en los strikes. Alcanza con mirar el cero, los strikes y
+    hacia dónde va después del último. None: sin límite.
+    """
+    quiebres = sorted({0.0} | {leg["strike"] for leg in legs if leg["tipo"] != "accion"})
+    valores = [_al_vencimiento(legs, s) - cost for s in quiebres]
+    pendiente = sum(leg["cantidad"] for leg in legs if leg["tipo"] != "put")
+    ceros = []
+    for (a, va), (b, vb) in zip(
+        zip(quiebres, valores, strict=True),
+        zip(quiebres[1:], valores[1:], strict=True),
+        strict=False,
+    ):
+        if va * vb < 0:
+            ceros.append(a + (b - a) * va / (va - vb))
+        elif va == 0 and a > 0:
+            ceros.append(a)
+    if pendiente and valores[-1] * pendiente <= 0:
+        ceros.append(quiebres[-1] - valores[-1] / pendiente)
+    peor = min(valores)
+    return {
+        "maximo": None if pendiente > 0 else max(valores),
+        "minimo": None if pendiente < 0 else peor,
+        "minimo_en_cero": pendiente >= 0 and valores[0] == peor and valores.count(peor) == 1,
+        "equilibrios": ceros,
+    }
+
+
+def payoff_table(legs: list[dict], spot: float, days: float, vol: float, rate: float) -> dict:
     """Resultado de una combinación de opciones.
 
     Al vencimiento y hoy (Black-Scholes), para un rango de precios del
@@ -173,34 +153,16 @@ def payoff_table(
     "strike": K, "prima": opcional}.
     """
     years = days / 365
-    legs = [dict(leg) for leg in legs]  # copia: no se modifican las patas que recibe
-    prices = [spot * (0.6 + 0.8 * i / (points - 1)) for i in range(points)]
-    cost = 0.0
-    for leg in legs:
+    prices = [spot * (0.6 + 0.01 * i) for i in range(81)]
+
+    def vale(leg: dict, s: float) -> float:
         if leg["tipo"] == "accion":
-            leg["_p0"] = spot
-        else:
-            p0 = leg.get("prima") or bs_price(spot, leg["strike"], years, vol, rate, leg["tipo"])
-            leg["_p0"] = p0
-        cost += leg["cantidad"] * leg["_p0"]
-    at_exp, today = [], []
-    for s in prices:
-        v_exp = v_now = 0.0
-        for leg in legs:
-            q = leg["cantidad"]
-            if leg["tipo"] == "accion":
-                v_exp += q * s
-                v_now += q * s
-            else:
-                intrinsic = (
-                    max(s - leg["strike"], 0)
-                    if leg["tipo"] == "call"
-                    else max(leg["strike"] - s, 0)
-                )
-                v_exp += q * intrinsic
-                v_now += q * bs_price(s, leg["strike"], years, vol, rate, leg["tipo"])
-        at_exp.append(v_exp - cost)
-        today.append(v_now - cost)
+            return s
+        return bs_price(s, leg["strike"], years, vol, rate, leg["tipo"])
+
+    cost = sum(leg["cantidad"] * (leg.get("prima") or vale(leg, spot)) for leg in legs)
+    at_exp = [_al_vencimiento(legs, s) - cost for s in prices]
+    today = [sum(leg["cantidad"] * vale(leg, s) for leg in legs) - cost for s in prices]
     greeks = {"delta": 0.0, "gamma": 0.0, "theta": 0.0, "vega": 0.0}
     for leg in legs:
         if leg["tipo"] == "accion":
@@ -215,5 +177,5 @@ def payoff_table(
         "hoy": today,
         "costo_neto": cost,
         "griegas": greeks,
-        "primas": [leg["_p0"] for leg in legs],
+        **_extremos(legs, cost),
     }

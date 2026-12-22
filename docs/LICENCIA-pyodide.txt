@@ -1,0 +1,13 @@
+Hornero publica, sin cambios, estos programas de otros:
+
+Pyodide          Mozilla Public License 2.0    https://github.com/pyodide/pyodide
+CPython          Python Software Foundation    https://github.com/python/cpython
+numpy            BSD de 3 cláusulas            https://github.com/numpy/numpy
+pandas           BSD de 3 cláusulas            https://github.com/pandas-dev/pandas
+scipy            BSD de 3 cláusulas            https://github.com/scipy/scipy
+python-dateutil  Apache 2.0 o BSD              https://github.com/dateutil/dateutil
+pytz             MIT                           https://github.com/stub42/pytz
+six              MIT                           https://github.com/benjaminp/six
+
+El código fuente está en esas direcciones. La Mozilla Public License 2.0 se
+lee en https://mozilla.org/MPL/2.0/ y las demás van dentro de cada paquete.

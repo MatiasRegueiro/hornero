@@ -548,24 +548,6 @@ class NewsDB:
         with self._conn() as c:
             c.execute("PRAGMA journal_mode=WAL")  # leer mientras se escribe, sin bloqueos
             c.executescript(SCHEMA)
-            # bases de versiones anteriores: arma el índice especie →
-            # noticia una sola vez
-            if (
-                not c.execute("SELECT 1 FROM noticia_especie LIMIT 1").fetchone()
-                and c.execute("SELECT 1 FROM noticias WHERE especies <> '' LIMIT 1").fetchone()
-            ):
-                rows = c.execute(
-                    "SELECT id, publicado, especies FROM noticias WHERE especies <> ''"
-                ).fetchall()
-                c.executemany(
-                    "INSERT OR IGNORE INTO noticia_especie VALUES (?,?,?)",
-                    [
-                        (e, r["publicado"], r["id"])
-                        for r in rows
-                        for e in r["especies"].split(",")
-                        if e
-                    ],
-                )
 
     @contextmanager
     def _conn(self):
@@ -675,30 +657,15 @@ class NewsDB:
                 rows,
             )
 
-    def query(
-        self,
-        especie: str | None = None,
-        desde: str | None = None,
-        texto: str | None = None,
-        limit: int = 300,
-    ) -> pd.DataFrame:
-        """Titulares filtrados por especie, fecha y texto."""
-        sql, args = "SELECT n.* FROM noticias n WHERE 1=1", []
-        if especie:  # por el índice especie → noticia (antes: LIKE sobre toda la tabla)
+    def query(self, especie: str | None = None, limit: int = 300) -> pd.DataFrame:
+        """Los titulares más nuevos, todos o los de una especie."""
+        sql, args = "SELECT n.* FROM noticias n", []
+        if especie:
             sql = (
                 "SELECT n.* FROM noticia_especie e JOIN noticias n ON n.id = e.id"
                 " WHERE e.especie = ?"
             )
             args.append(especie.upper())
-            if desde:
-                sql += " AND e.publicado >= ?"
-                args.append(desde)
-        elif desde:
-            sql += " AND n.publicado >= ?"
-            args.append(desde)
-        if texto:
-            sql += " AND n.titulo LIKE ?"
-            args.append(f"%{texto}%")
         sql += " ORDER BY n.publicado DESC LIMIT ?"
         args.append(int(limit))
         with self._conn() as c:
@@ -809,9 +776,8 @@ class Sentiment:
     a +1).
     """
 
-    def __init__(self, cache_dir: str | Path | None = None):
+    def __init__(self):
         """Prepara los modelos de lenguaje (se cargan al usarlos)."""
-        self.cache_dir = str(cache_dir) if cache_dir else None
         self._pipes: dict = {}
 
     def _pipe(self, lang: str):
@@ -822,24 +788,12 @@ class Sentiment:
                 raise FuenteError("Faltan las librerías de IA (transformers y torch)") from None
             try:
                 self._pipes[lang] = pipeline(
-                    "text-classification",
-                    model=MODELOS[lang],
-                    top_k=None,
-                    device=-1,
-                    model_kwargs={"cache_dir": self.cache_dir} if self.cache_dir else {},
+                    "text-classification", model=MODELOS[lang], top_k=None, device=-1
                 )
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:  # noqa: BLE001 - transformers lanza de todo
                 log.warning("No se pudo cargar %s: %s", MODELOS[lang], e)
-                offline = (
-                    isinstance(e, OSError)
-                    or "connect" in str(e).lower()
-                    or "resolve" in str(e).lower()
-                )
-                why = "no hay conexión con huggingface.co" if offline else f"{type(e).__name__}"
                 raise FuenteError(
-                    f"No pude cargar el modelo de lenguaje {MODELOS[lang]} ({why}). La primera "
-                    f"vez "
-                    "hace falta internet para bajarlo (≈ 450 MB); después funciona sin conexión."
+                    f"No pude cargar el modelo de lenguaje {MODELOS[lang]} ({type(e).__name__})"
                 ) from None
         return self._pipes[lang]
 
@@ -904,18 +858,13 @@ def trading_day(ts: pd.Series, index: pd.DatetimeIndex) -> pd.Series:
     return out
 
 
-def daily_news(
-    db: NewsDB, especie: str, index: pd.DatetimeIndex, incluir_mercado: bool = False
-) -> pd.DataFrame:
+def daily_news(db: NewsDB, especie: str, index: pd.DatetimeIndex) -> pd.DataFrame:
     """Noticias por rueda de una especie.
 
     Cantidad de titulares y sentimiento medio (IA).
     """
     out = pd.DataFrame(index=index)
     df = db.query(especie, limit=200000)
-    if incluir_mercado:
-        m = db.query("MERCADO", limit=200000)
-        df = pd.concat([df, m]).drop_duplicates("id") if len(m) else df
     if len(df):
         df["rueda"] = trading_day(df["publicado"], index)
         g = df.dropna(subset=["rueda"]).groupby("rueda")

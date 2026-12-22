@@ -15,7 +15,8 @@ La página es [hornero.dev.ar](https://hornero.dev.ar). Es privada: pide una con
 2. **Entrar.** La primera vez la página pide un permiso de GitHub (un *token*) y que elijas una contraseña.
    Ahí mismo está el enlace, con todo completo.
 3. **Conectar la PC.** Bajá este repositorio, abrí `instalar/Conectar esta PC.bat` y seguí lo que dice. Sirve
-   para traer los precios de IOL y tu cartera.
+   para traer los precios de IOL y tu cartera. Cuando diga «Listo», lo que bajaste se puede borrar: todo queda
+   en `%LOCALAPPDATA%\Hornero`.
 
 ## Cómo funciona
 
@@ -34,11 +35,15 @@ La página es [hornero.dev.ar](https://hornero.dev.ar). Es privada: pide una con
 ## Si algo no anda
 
 En la página: Ajustes → Estado de Hornero. Dice qué paso falló y tiene un botón para copiar el diagnóstico.
+Ahí mismo, «Para depurar» muestra lo último que pasó y prende los avisos en la consola del navegador.
 
 - **Venció el token** (dura un año): la página lo avisa y pide otro.
 - **Olvidaste la contraseña**: «Olvidé la contraseña o venció el token», y se hace un token nuevo.
 - **La PC no lee**: tiene que estar prendida y con la sesión de Windows abierta. Si cambiaste la contraseña de
-  IOL, abrí de nuevo `Conectar esta PC.bat`.
+  IOL, abrí `%LOCALAPPDATA%\Hornero\programa\instalar\Conectar esta PC.bat`.
+- **Desconectar una PC**: en `hornero-datos`, Settings → Actions → Runners, borrala de la lista. En la PC,
+  borrá la carpeta `%LOCALAPPDATA%\Hornero`, el acceso directo «Hornero (lee IOL)» de la carpeta Inicio
+  (`shell:startup`) y, en el Administrador de credenciales, `iolsim-iol`.
 
 ## Para tocar el código
 

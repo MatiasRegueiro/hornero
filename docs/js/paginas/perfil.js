@@ -55,7 +55,7 @@ export async function mostrar(lugar) {
     const faltan = h("p.suave", { role: "status" });
     const contar = () => {
       const n = t.preguntas.filter((p) => !(p.id in respuestas)).length;
-      faltan.textContent = n ? `Faltan ${plural(n, "respuesta")}.` : "";
+      faltan.textContent = n ? `${n === 1 ? "Falta" : "Faltan"} ${plural(n, "respuesta")}.` : "";
     };
     contar();
     const pie = h("div.columna", h("div.fila", h("button.boton.principal.grande", { type: "submit" }, "Ver mi perfil"), faltan));
@@ -67,8 +67,8 @@ export async function mostrar(lugar) {
           const barra = barraDeAvance("Calculando…");
           poner(pie, barra);
           try {
-            const { resultado: nuevo, sugerencias } = await pedir("perfil", { respuestas });
-            nuevo.encajes = Object.fromEntries(sugerencias.map((e) => [e.id, e.perfil]));
+            const { resultado: puntaje, encajes } = await pedir("perfil", { respuestas });
+            const nuevo = { ...puntaje, encajes };
             await guardarMio("perfil", () => nuevo, "Tu perfil");
             poner(lugar, resultado(nuevo, tema, () => preguntar(nuevo.respuestas), t.estrategias), enLosLibros(tema));
             scrollTo(0, 0);

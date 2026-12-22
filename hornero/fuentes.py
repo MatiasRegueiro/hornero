@@ -10,9 +10,9 @@
   * BCRA, API de Estadísticas Monetarias v4.0 (oficial): las 35
     principales variables (reservas, bandas cambiarias, tasas,
     inflación, índices de ajuste, dinero y crédito).
-  * DolarAPI (dolarapi.com, código abierto): el dólar de este momento.
-    No tiene historia, así que esa sale de ArgentinaDatos.
   * IOL (lo lee tu PC): el índice Merval desde 2010.
+
+El dólar de este momento no pasa por acá: lo pide la página a DolarAPI.
 
 Todas son de solo lectura y gratuitas. Ninguna desactiva la verificación
 TLS: si un sitio no valida, se usan los certificados de Windows
@@ -472,9 +472,6 @@ def argentinadatos_fondo(ruta: str) -> pd.Series:
         index=pd.to_datetime(df["fecha"]),
     )
     return _sin_dias_sueltos(_clean_series(s[s > 0]))
-
-
-# ---- DolarAPI --------------------------------------------------------
 
 
 # ---- BCRA ------------------------------------------------------------

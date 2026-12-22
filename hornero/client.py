@@ -69,12 +69,6 @@ SECURE_BACKENDS = {
     "keyring.backends.kwallet",
     "keyring.backends.libsecret",
 }
-STORE_NAMES = {
-    "keyring.backends.Windows": "el Administrador de credenciales de Windows (cifrado con tu "
-    "usuario "
-    "de Windows)",
-    "keyring.backends.macOS": "el Llavero de macOS",
-}
 
 
 def _vault():
@@ -164,9 +158,8 @@ class IOLClient:
     ):
         """Prepara la sesión HTTP; inicia sesión al primer pedido."""
         # con usuario y clave explícitos (al probarlos) se usan esos; si
-        # no, se leen del almacén
-        # recién al iniciar sesión, así la contraseña no queda guardada
-        # en memoria todo el tiempo
+        # no, se leen del almacén recién al iniciar sesión, así la
+        # contraseña no queda en memoria todo el tiempo
         self._given = (user, password) if user is not None and password is not None else None
         if self._given is None:
             get_credentials()  # avisa enseguida si no hay credenciales
@@ -178,11 +171,15 @@ class IOLClient:
         self._access: str | None = None
         self._refresh: str | None = None
         self._expires_at = 0.0
-        self._lock = threading.Lock()  # varias descargas en paralelo comparten el token
+        self._lock = threading.Lock()  # varias lecturas en paralelo comparten el token
+        self._rechazo: IOLError | None = None  # IOL no aceptó el usuario o la contraseña
 
     # ---- autenticación -----------------------------------------------
     def _token_request(self, body: dict) -> str:
-        r = self.session.post(f"{self.base}/auth/token", json=body, timeout=self.timeout)
+        # sin seguir redirecciones: la contraseña va acá o a ningún lado
+        r = self.session.post(
+            f"{self.base}/auth/token", json=body, timeout=self.timeout, allow_redirects=False
+        )
         data = self._unwrap(r)
         self._access = data["access_token"]
         self._refresh = data.get("refresh_token") or self._refresh
@@ -190,11 +187,22 @@ class IOLClient:
         return data["access_token"]
 
     def login(self) -> str:
-        """Inicia sesión y devuelve el token."""
+        """Inicia sesión y devuelve el token.
+
+        Si IOL rechaza la contraseña, no se vuelve a probar: insistir
+        una vez por cada especie podría bloquearte la cuenta.
+        """
+        if self._rechazo:
+            raise self._rechazo
         user, password = self._given or get_credentials()
-        return self._token_request(
-            {"grant_type": "password", "username": user, "password": password}
-        )
+        try:
+            return self._token_request(
+                {"grant_type": "password", "username": user, "password": password}
+            )
+        except IOLError as e:
+            if e.status and 400 <= e.status < 500 and e.status != 429:
+                self._rechazo = e
+            raise
 
     def _ensure_token(self) -> str:
         with self._lock:
@@ -255,9 +263,7 @@ class IOLClient:
             )
             if r.status_code == 401 and attempt == 0:
                 with self._lock:
-                    if (
-                        self._access == token
-                    ):  # token vencido: renovar una vez (si otro hilo no lo hizo)
+                    if self._access == token:  # vencido, y otro hilo todavía no lo renovó
                         self._access = None
                 continue
             if r.status_code == 429 or r.status_code >= 500:

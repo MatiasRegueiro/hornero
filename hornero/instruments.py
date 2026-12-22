@@ -26,7 +26,7 @@ class Instrument:
     """Datos de un instrumento: tipo, moneda y divisor."""
 
     symbol: str
-    kind: str = "accion"  # accion | cedear | bono | on | letra
+    kind: str = "accion"  # accion | accion_eeuu | cedear | bono | on | letra
     currency: str = "ARS"  # ARS | USD (dólar MEP)
     divisor: float = 1.0  # bonos/ONs/letras cotizan cada 100 VN -> 100
     step: float = 1.0  # múltiplo mínimo de cantidad
@@ -41,10 +41,8 @@ class Instrument:
         return qty * price / self.divisor
 
 
-# Tabla mínima de respaldo para poder trabajar sin conexión. Lo que
-# devuelve IOL al
-# descargar velas (página Datos) y lo que pongas en ajustes.json tiene
-# prioridad sobre esto.
+# Tabla mínima, por si IOL todavía no dijo qué es cada especie. Lo que
+# lee tu PC y lo que diga ajustes.json tienen prioridad.
 _BOND_PAIRS = [
     "AL29",
     "AL30",
@@ -210,9 +208,8 @@ class InstrumentRegistry:
                 source="tabla",
             )
         msg = (
-            f"No tengo datos del instrumento {s}: lo trato como acción en pesos. Descargalo desde "
-            f"Datos (IOL informa el tipo y la moneda) o definilo en ajustes.json, sección "
-            f"«instrumentos»."
+            f"Todavía no sé qué es {s}: se cuenta como una acción en pesos hasta que tu PC lo "
+            "pregunte en IOL."
         )
         if msg not in self.warnings:
             self.warnings.append(msg)

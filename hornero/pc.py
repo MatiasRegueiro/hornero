@@ -30,10 +30,10 @@ import re
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from . import calendario, cartera
+from . import cartera
 from .archivos import escribir
 from .client import IOLClient, IOLError, parse_depth, parse_quote
 
@@ -44,6 +44,7 @@ ESPECIE = re.compile(r"[A-Z0-9.]{1,15}")
 MERCADO = "BCBA"
 HILOS = 4  # pedidos a la vez: IOL limita si son muchos
 DIAS_POR_PEDIDO = 365
+ARGENTINA = timezone(timedelta(hours=-3))  # aunque la PC tenga puesta otra zona horaria
 
 
 def _especies(lista) -> list[str]:
@@ -136,18 +137,24 @@ def correr(tareas, pedido: dict, salida: Path, especie: str = "", cliente=None, 
 
     Una que falla no frena a las demás. Devuelve cuántas fallaron.
     """
-    ahora = ahora or datetime.now().astimezone()
+    ahora = ahora or datetime.now(ARGENTINA)
     salida.mkdir(parents=True, exist_ok=True)
     previo = salida / "estado.json"
     try:
         estado = json.loads(previo.read_text(encoding="utf-8"))
     except OSError, ValueError:
         estado = {}
-    cliente = cliente or IOLClient()
+    problema = None
+    try:
+        cliente = cliente or IOLClient()
+    except IOLError as e:  # no hay usuario guardado: queda anotado en cada tarea
+        problema = e
     fallas = 0
     for tarea in tareas:
         anotado = {"cuando": ahora.isoformat(timespec="seconds"), "ok": True}
         try:
+            if problema:
+                raise problema
             if tarea == "cuenta":
                 datos = leer_cuenta(cliente, ahora.date())
             elif tarea == "velas":
@@ -155,11 +162,7 @@ def correr(tareas, pedido: dict, salida: Path, especie: str = "", cliente=None, 
                 datos, anotado["fallaron"] = {"leido": anotado["cuando"], "especies": bien}, mal
             elif tarea == "puntas":
                 bien, mal = leer_puntas(cliente, pedido)
-                abierto = (
-                    calendario.es_rueda(ahora.date()) and "10:30" <= f"{ahora:%H:%M}" < "17:00"
-                )
-                datos = {"leido": anotado["cuando"], "abierto": abierto, "especies": bien}
-                anotado["fallaron"] = mal
+                datos, anotado["fallaron"] = {"leido": anotado["cuando"], "especies": bien}, mal
             else:
                 datos = {"leido": anotado["cuando"], **leer_opciones(cliente, especie)}
             _guardar(salida / f"{tarea}.json", datos)

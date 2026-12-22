@@ -5,6 +5,11 @@
 # ventana. Tu usuario de IOL queda en el Administrador de credenciales de
 # Windows y no sale de acá: a GitHub van los precios y tus tenencias, nunca
 # la contraseña.
+#
+# Todo queda en %LOCALAPPDATA%\Hornero:
+#   programa\  una copia de este repositorio, para volver a abrir este instalador
+#   runner\    el programa de GitHub, con Python y lo que necesita
+param([switch]$SoloCopiar)  # para las pruebas: copia el programa y termina
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'  # Invoke-WebRequest baja mucho más rápido
 
@@ -15,12 +20,29 @@ $Version  = '2.338.2'
 $Sha256   = 'a1f17aa987fc8158bc7521d284912267a0d01b7c2c4684b33c86783b5e8221cc'
 $Base     = Join-Path $env:LOCALAPPDATA 'Hornero'
 $Runner   = Join-Path $Base 'runner'
+$Programa = Join-Path $Base 'programa'
 $Atajo    = 'Hornero (lee IOL).lnk'
 
 function Paso($texto) { Write-Host ''; Write-Host "  $texto" -ForegroundColor Cyan }
 
+# Copia a la carpeta fija lo que hace falta de este repositorio, así lo que se
+# bajó y se descomprimió se puede borrar.
+function CopiarPrograma($origen) {
+    if ((Resolve-Path $origen).Path -eq $Programa) { return }  # se abrió desde la copia
+    $nueva = "$Programa-nueva"
+    if (Test-Path $nueva) { Remove-Item -Recurse -Force $nueva }
+    New-Item -ItemType Directory -Force -Path $nueva | Out-Null
+    foreach ($x in 'hornero', 'instalar', 'pyproject.toml', 'uv.lock', 'README.md') {
+        Copy-Item -Recurse -Force (Join-Path $origen $x) $nueva
+    }
+    if (Test-Path $Programa) { Remove-Item -Recurse -Force $Programa }
+    Move-Item $nueva $Programa
+}
+
 try {
     New-Item -ItemType Directory -Force -Path $Runner | Out-Null
+    CopiarPrograma (Split-Path $PSScriptRoot -Parent)
+    if ($SoloCopiar) { exit 0 }
 
     Paso '1 de 2: el programa que recibe los pedidos (runner de GitHub)'
     if (Test-Path (Join-Path $Runner '.runner')) {
@@ -51,8 +73,9 @@ try {
             if ($LASTEXITCODE -ne 0) { throw 'GitHub no aceptó el código (¿venció?). Volvé a abrir este archivo.' }
         } finally { Pop-Location }
     }
-    # arranca solo al prender la compu, sin ventana
-    # si el runner se cierra (por ejemplo, después de suspender la PC), vuelve a arrancar solo
+
+    # arranca al prender la compu, sin ventana; si se cierra (por ejemplo,
+    # después de suspender la PC), vuelve a arrancar
     $vigilar = Join-Path $Runner 'vigilar.cmd'
     Set-Content -Path $vigilar -Encoding ASCII -Value @(
         '@echo off',
@@ -78,24 +101,26 @@ try {
         Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('"' + $vbs + '"')
     }
 
-
     Paso '2 de 2: tu usuario de IOL'
     Write-Host '       Se guarda cifrado en el Administrador de credenciales de Windows.'
-    $codigo = Split-Path $PSScriptRoot -Parent
     $env:RUNNER_TOOL_CACHE = Join-Path $Runner '_work\_tool'
     New-Item -ItemType Directory -Force -Path $env:RUNNER_TOOL_CACHE | Out-Null
-    & (Join-Path $PSScriptRoot 'python.ps1') -Codigo $codigo
+    & (Join-Path $Programa 'instalar\python.ps1') -Codigo $Programa
     if ($LASTEXITCODE) { throw 'No pude preparar Python.' }
-    $env:PYTHONPATH = $codigo
+    $env:PYTHONPATH = $Programa
     & (Join-Path $env:RUNNER_TOOL_CACHE 'hornero\Scripts\python.exe') -m hornero.pc usuario
     if ($LASTEXITCODE) { throw 'Quedó sin guardar el usuario de IOL. Volvé a abrir este archivo.' }
 
     Write-Host ''
     Write-Host '  Listo. Esta PC ya lee IOL para hornero.dev.ar.' -ForegroundColor Green
+    Write-Host '  Ya podés borrar la carpeta y el ZIP que bajaste: todo quedó en'
+    Write-Host "  $Base"
+    Write-Host '  Si un día cambiás la contraseña de IOL, abrí de nuevo'
+    Write-Host "  $Programa\instalar\Conectar esta PC.bat"
     exit 0
 } catch {
     Write-Host ''
     Write-Host "  Algo falló: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host '  Copiá lo que aparece arriba y mandáselo a Claude.'
+    Write-Host '  Copiá lo que dice arriba y pasáselo a Claude.'
     exit 1
 }
