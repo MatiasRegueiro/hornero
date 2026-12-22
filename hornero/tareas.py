@@ -508,6 +508,7 @@ class Jornada:
             "mayorista": ultimo("bcra_mayorista"),
             "inflacion": ultimo("inflacion_bcra"),
             "inflacion_anual": ultimo("inflacion_interanual"),
+            "inflacion_esperada": ultimo("inflacion_esperada"),
             "riesgo_pais": ultimo("riesgo_pais"),
             "quietos": [
                 {

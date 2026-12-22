@@ -1,6 +1,6 @@
 """Mapa de la biblioteca.
 
-Qué se tomó de cada uno de los 92 libros y qué no (y por qué).
+Qué se tomó de cada uno de los 98 libros y qué no (y por qué).
 
 Estados: «implementada» (estrategia o herramienta del programa),
 «parcial», «enfoque» (principio aplicado al diseño, no una función
@@ -1015,6 +1015,108 @@ BOOKS = [
         "Percival y Walden",
         [("Wavelets", NOAP, "se usan los filtros de Ehlers")],
     ),
+    # Bloque 12 · Argentina
+    (
+        "12",
+        "La economía de tu vida",
+        "Tomás Bulat",
+        [
+            (
+                "Decidir la pérdida máxima antes de empezar (pág. 73)",
+                IMPL,
+                "caída máxima en cada prueba y test del inversor",
+            ),
+            (
+                "Una tasa sirve si le gana a la inflación (pág. 74)",
+                IMPL,
+                "Inicio: «Si dejás pesos quietos» compara cada tasa con la inflación esperada",
+            ),
+            (
+                "El dólar guardado también pierde: la inflación de EE. UU. (pág. 66)",
+                IMPL,
+                "los dólares sin invertir van a un fondo en dólares",
+            ),
+        ],
+    ),
+    (
+        "12",
+        "Economía descubierta",
+        "Tomás Bulat",
+        [
+            ("Primero para qué y para cuándo es la plata (pág. 41)", IMPL, "[Tu perfil]"),
+            (
+                "Repartir en tres o cuatro inversiones (pág. 42)",
+                IMPL,
+                "[Mi cartera] avisa cuando hay mucho en un solo lugar",
+            ),
+            ("Preguntas para hacer antes de invertir (pág. 43)", IMPL, "[Aprender]"),
+            (
+                "Tipos de fondos según el riesgo (pág. 45)",
+                IMPL,
+                "fondos de dinero y de renta fija para la plata sin invertir. El libro habla de "
+                "48 a 72 horas para rescatar; hoy es en el día, 24 o 48 horas",
+            ),
+        ],
+    ),
+    (
+        "12",
+        "Introducción al mercado de capitales en la Argentina",
+        "Agustín D'Attellis",
+        [
+            (
+                "Diversificar sirve mientras la correlación sea menor a 1 (pág. 50)",
+                IMPL,
+                "[hrp], [minima_varianza] y el aviso de correlación en [Sugerencias]",
+            ),
+            ("Rendimiento de bonos y duration (cap. 6)", IMPL, "[cartera_on]"),
+            ("Futuros y swaps (cap. 8)", NOAP, "el programa no simula futuros"),
+        ],
+    ),
+    (
+        "12",
+        "Mercado de capitales. Manual para no especialistas",
+        "IAMC y UBA",
+        [
+            (
+                "Un split no cambia lo que tenés (págs. 20 y 21)",
+                IMPL,
+                "los splits y cambios de ratio se ajustan solos",
+            ),
+            ("CEDEARs con y sin patrocinio (pág. 22)", IMPL, "lista oficial con cada ratio"),
+            (
+                "Plazos de liquidación (pág. 31)",
+                PARC,
+                "el manual es de cuando se pagaba a tres días; hoy es al día siguiente (T+1)",
+            ),
+        ],
+    ),
+    (
+        "12",
+        "Guía de protección al inversor",
+        "Comisión Nacional de Valores",
+        [
+            ("Tres medidas del riesgo de una persona (pág. 9)", IMPL, "[Tu perfil]"),
+            ("Sesgos que llevan a decidir mal (pág. 21)", IMPL, "[Aprender]"),
+            ("Cómo reconocer una estafa (págs. 23 a 27)", IMPL, "[Aprender]"),
+        ],
+    ),
+    (
+        "12",
+        "El ciclo de la ilusión y el desencanto",
+        "Pablo Gerchunoff y Lucas Llach",
+        [
+            (
+                "Las crisis argentinas que las pruebas no llegan a ver",
+                IMPL,
+                "[Aprender]: qué pasó en 1975, 1981, 1989 y 2001",
+            ),
+            (
+                "En la Argentina la tasa sube cuando la economía cae (pág. 401)",
+                IMPL,
+                "[riesgo_pais] y el aviso de estrés en [Sugerencias]",
+            ),
+        ],
+    ),
 ]
 
 BLOCKS = {
@@ -1030,6 +1132,7 @@ BLOCKS = {
     "9": "Ejecución y microestructura",
     "10": "Opciones y derivados",
     "11": "Consulta avanzada",
+    "12": "Argentina",
 }
 
 
