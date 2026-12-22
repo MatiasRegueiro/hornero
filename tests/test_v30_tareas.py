@@ -119,7 +119,7 @@ def test_calcula_una_vez_y_no_repite_si_nada_cambio(carpetas, monkeypatch):
     assert resumen[0]["metricas"]["cagr"] is not None
     assert resumen[1]["faltantes"]
     completo = leer(raiz / "web" / "calculado" / "tendencia_ema.json")
-    assert set(completo["destinos"]) == {"elegido", "plazo_fijo", "nada"}
+    assert set(completo["destinos"]) == {"elegido", "nada"}  # no opera una vez por mes
     assert j.calcular() == {"sin_cambios": True}
 
 

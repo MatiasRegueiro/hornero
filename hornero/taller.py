@@ -145,7 +145,7 @@ class Taller:
             except ValueError:
                 necesita = []
             d["usa"] = sorted({n.split(":")[0] for n in necesita})
-            d["lenta"] = clase.id in LENTAS
+            d["lenta"], d["mensual"] = clase.id in LENTAS, bool(inst.mensual)
             out.append(d)
         errores = {
             k[6:]: str(v)

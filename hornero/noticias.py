@@ -401,7 +401,7 @@ def parse_feed(content: bytes | str, default_source: str, lang: str) -> list[dic
         if isinstance(src, dict) and src.get("title"):
             source = src["title"]
         # Google News agrega « - Fuente» al final del titular
-        if " - " in title and source != default_source and title.endswith(source):
+        if title.endswith(f" - {source}"):
             title = title[: -len(source) - 3].strip()
         when = None
         for key in ("published_parsed", "updated_parsed"):

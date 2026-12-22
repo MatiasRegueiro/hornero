@@ -260,7 +260,7 @@ def incorporar(dias: list[dict]) -> int:
         FERIADOS.difference_update({f for f in FERIADOS if f.year == anio})
         PROVISORIOS.discard(anio)
     for d, dato in leidos.items():
-        MOTIVOS[d] = dato["motivo"] or MOTIVOS.get(d, "Feriado")
+        MOTIVOS.setdefault(d, dato["motivo"] or "Feriado")
         (SIN_LIQUIDAR if dato["tipo"] == 3 else FERIADOS).add(d)
         if dato["tipo"] == 3:
             FERIADOS.discard(d)

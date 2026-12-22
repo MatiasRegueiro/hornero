@@ -31,6 +31,14 @@ def test_se_puede_cambiar_donde_queda_la_plata(taller):
     assert not quieta["riesgo"].get("monte_carlo")
 
 
+def test_sin_poder_trabar_la_plata_el_plazo_fijo_va_al_fondo(taller):
+    base = {"estrategia": "tendencia_ema", "universo": ["GGAL"], "rapido": True}
+    con_fondo = pedido(taller, "backtest", **base)["datos"]
+    con_plazo = pedido(taller, "backtest", **base, cuenta={"efectivo_ars": "plazo_fijo"})["datos"]
+    assert con_plazo["series"]["usd"] == con_fondo["series"]["usd"]
+    assert any("traba la plata 30 días" in a for a in con_plazo["avisos"])
+
+
 def test_no_se_puede_cambiar_otra_cosa_por_esa_via(taller):
     cfg = taller.ajustes_con(cuenta={"capital_inicial_ars": 5, "efectivo_ars": "nada"})
     assert cfg["cuenta"]["capital_inicial_ars"] == 1_000_000

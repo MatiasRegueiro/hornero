@@ -44,7 +44,9 @@ def series_necesarias(cfg) -> list[str]:
     cuenta = cfg["cuenta"]
     out = [SERIE_PLAZO_FIJO]
     for moneda in ("ars", "usd"):
-        if cuenta[f"efectivo_{moneda}"] == "fondo":
+        # con «plazo_fijo» también: es adonde va si la estrategia opera
+        # seguido y no puede trabar la plata
+        if cuenta[f"efectivo_{moneda}"] in ("fondo", "plazo_fijo"):
             out.append(FONDOS[cuenta[f"fondo_{moneda}"]].serie)
     return out
 

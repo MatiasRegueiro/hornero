@@ -292,7 +292,8 @@ class Jornada:
         res = self.taller.backtest({"estrategia": sid})
         fin = {"elegido": res["series"]["usd"][-1] / res["series"]["usd"][0]}
         if not ficha["lenta"]:
-            for destino in ("plazo_fijo", "nada"):
+            # el plazo fijo, solo si la estrategia deja la plata un mes
+            for destino in ("plazo_fijo", "nada") if ficha["mensual"] else ("nada",):
                 otro = self.taller.backtest(
                     {"estrategia": sid, "cuenta": {"efectivo_ars": destino}, "rapido": True}
                 )
