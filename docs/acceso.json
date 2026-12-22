@@ -1,0 +1,14 @@
+{
+ "version": 1,
+ "repo_datos": "MatiasRegueiro/hornero-datos",
+ "repo_sitio": "MatiasRegueiro/hornero",
+ "sal": "9io//nl5jjrzrNMArl43mQ==",
+ "argon2": {
+  "memoria": 65536,
+  "vueltas": 3
+ },
+ "token": {
+  "iv": "8kRBXPDxMdKoXHJx",
+  "datos": "Ox48ILHWYXtS3pXqdmGBZM7GxP2ikPMsfLo21eHWCGy04m6qeizxX41zuGhlW66HrtfL7XHd5hahl92f5MVfnzBNbXVnfDSgyQetNy8qqGMB5XABwqQ8O7tdPA6kX24WJROfsInLzd7Q8tdDPw=="
+ }
+}
