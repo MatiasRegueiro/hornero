@@ -175,7 +175,7 @@ export function buscar(texto, t) {
 let buscador = null;
 async function abrirBuscador() {
   const t = await textos();
-  if (buscador || !principal) return;
+  if (buscador?.open || !principal) return;
   let salen = [];
   let elegido = 0;
   const lista = h("ul", { role: "listbox", id: "salen" });
@@ -209,10 +209,7 @@ async function abrirBuscador() {
       abrir(salen[elegido]);
     }
   });
-  cuadro.addEventListener("close", () => {
-    cuadro.remove();
-    buscador = null;
-  });
+  cuadro.addEventListener("close", () => cuadro.remove());
   buscador = cuadro;
   document.body.append(cuadro);
   cuadro.showModal();
