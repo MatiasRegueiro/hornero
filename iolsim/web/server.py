@@ -1832,7 +1832,7 @@ class App:
             raise UserError("Hora inválida: usá el formato HH:MM")
         bat = self.root / "paper_diario.bat"
         # chcp 65001: así cmd lee bien una carpeta con tildes o eñes
-        # (C:\Users\Matías\…)
+        # (C:\Users\José\…)
         bat.write_text(
             f'@echo off\r\nchcp 65001 >nul\r\ncd /d "{self.root}"\r\nset PYTHONUTF8=1\r\n'
             f'"{_console_python()}" -m iolsim paper >> "{self.root / "logs" / "paper.log"}" '

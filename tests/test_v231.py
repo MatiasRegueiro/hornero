@@ -352,11 +352,11 @@ def test_ajustes_no_devuelve_la_contrasena(monkeypatch, tmp_path):
 
     v = _Vault()
     monkeypatch.setattr(client, "_vault", lambda: v)
-    client.save_credentials("matias.prueba", "muy-secreta")
+    client.save_credentials("usuario.prueba", "muy-secreta")
     st = App(tmp_path).estado()
     txt = json.dumps(st, ensure_ascii=False, default=str)
     assert (
-        "muy-secreta" not in txt and "matias.prueba" not in txt and st["credenciales"]["guardadas"]
+        "muy-secreta" not in txt and "usuario.prueba" not in txt and st["credenciales"]["guardadas"]
     )
 
 
