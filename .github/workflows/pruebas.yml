@@ -150,3 +150,17 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           & $python -m hornero.pc --help
           exit $LASTEXITCODE
+
+  # Una vez por mes (o a mano): que las páginas de afuera sigan contestando.
+  afuera:
+    name: Lo que se pide desde el navegador
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: DolarAPI deja que la página lea el dólar
+        run: |
+          curl -fsS --max-time 20 -H "Origin: https://hornero.dev.ar" -D encabezados.txt \
+            https://dolarapi.com/v1/dolares | jq -e 'map(select(.casa == "bolsa" and .venta > 0)) | length == 1'
+          grep -Ei '^access-control-allow-origin: (\*|https://hornero\.dev\.ar)' encabezados.txt
