@@ -348,8 +348,8 @@ ESTRATEGIAS: dict[str, dict] = {
             "nuevas.",
             "cada_meses": "Cada cuántos meses rebalancea. Más espaciado: menos costos, más lento.",
         },
-        "probar": "En Validar, barré «top» (2, 3, 5) y «ventana» (126, 252) y mirá si el mejor "
-        "se mantiene fuera de muestra.",
+        "probar": "Comprá 2 o 5 especies en lugar de 3 y mirá si el resultado se parece: si "
+        "cambia mucho, fue suerte.",
     },
     "reversion_semanal": {
         "frase": "Comprar lo que más cayó en la semana, esperando un rebote.",
@@ -373,8 +373,8 @@ ESTRATEGIAS: dict[str, dict] = {
             "media_largo": "Filtro de tendencia de largo plazo: solo compra caídas dentro de una "
             "suba.",
         },
-        "probar": "Corré el backtest y mirá «costos»: es un buen ejemplo de una idea que "
-        "funciona sin costos y no con ellos.",
+        "probar": "Mirá cuánto se fue en comisiones: es un buen ejemplo de una idea que funciona "
+        "sin costos y no con ellos.",
     },
     # ----------------------------------------------------------------
     # Macro y noticias
@@ -467,8 +467,7 @@ ESTRATEGIAS: dict[str, dict] = {
             "con_tendencia": "Solo compra si el precio ya venía subiendo.",
             "peso": "Qué parte del capital va a cada compra.",
         },
-        "probar": "En Noticias → «Cómo se movieron los precios», mirá primero si las noticias "
-        "anticipan algo para esa especie.",
+        "probar": "Antes, mirá en Noticias si los titulares movieron el precio de esas especies.",
     },
     "cambio_de_mes": {
         "frase": "Estar comprado solo los últimos días de un mes y los primeros del siguiente.",
@@ -494,8 +493,8 @@ ESTRATEGIAS: dict[str, dict] = {
             "despues": "Ruedas del mes nuevo en las que vende. Más: estira la ventana dentro del "
             "mes nuevo.",
         },
-        "probar": "Hacé un test de permutación en Validar: si le va igual con días mezclados, el "
-        "patrón no es real.",
+        "probar": "En Validar, mirá si pudo ser suerte: si le va igual con los días mezclados, el"
+        " patrón no existe.",
     },
     "clasificador_ml": {
         "frase": "Un modelo de machine learning decide si vale la pena comprar.",
@@ -545,8 +544,8 @@ ESTRATEGIAS: dict[str, dict] = {
                 "modelo más confiable."
             ),
         },
-        "probar": "Tarda unos minutos: reentrena el modelo cada tres meses de historia. Mirá si "
-        "le gana a Comprar y mantener.",
+        "probar": "Tarda unos minutos en GitHub, porque vuelve a entrenar cada tres meses de "
+        "historia. Mirá si le gana a comprar y no tocar.",
     },
     "lanzamiento_cubierto": {
         "frase": "Tener la acción y «alquilar» la posibilidad de que te la compren más cara.",
@@ -614,7 +613,7 @@ ESTRATEGIAS: dict[str, dict] = {
             "filtro_tendencia": "Solo compra si el precio está sobre su media de 200 (caídas "
             "dentro de una suba).",
         },
-        "probar": "Barré «entrada» (1,5; 2; 2,5) con y sin filtro de tendencia.",
+        "probar": "Probá la entrada en 1,5 y en 2,5 desvíos, con y sin el filtro de tendencia.",
     },
     "rsi_corto": {
         "frase": "Comprar un bajón de dos o tres días dentro de una tendencia alcista.",
@@ -643,8 +642,8 @@ ESTRATEGIAS: dict[str, dict] = {
             "max_dias": "Máximo de ruedas de tenencia. Más: le da más tiempo al rebote, con más "
             "riesgo si no llega.",
         },
-        "probar": "Barré «sobreventa» (5, 10, 20) y mirá cuántas operaciones hace y cuánto paga "
-        "de costos.",
+        "probar": "Probá comprar con el RSI debajo de 5 y de 20, y mirá cuántas operaciones hace "
+        "y cuánto paga.",
     },
     "retroceso_tendencia": {
         "frase": "Con la tendencia a favor, comprar cuando el precio cae fuerte desde su máximo "
@@ -757,7 +756,7 @@ ESTRATEGIAS: dict[str, dict] = {
             "en_dolares": "Medir la tendencia en dólares MEP (recomendado: en pesos casi todo "
             "«sube» por inflación).",
         },
-        "probar": "En Validar, barré rápida (20, 50) y lenta (100, 200) con walk-forward.",
+        "probar": "Probá medias más lentas (100 y 200): opera menos y paga menos comisiones.",
     },
     "ruptura_donchian": {
         "frase": "Comprar cuando el precio hace un máximo nuevo de varios meses.",
@@ -783,8 +782,8 @@ ESTRATEGIAS: dict[str, dict] = {
             "salida": "Ruedas del mínimo para salir. Más: deja correr la tendencia, devuelve más.",
             "stop_atr": "Distancia del stop en ATR (0 = sin stop). Más chico: sale antes.",
         },
-        "probar": "Mirá el porcentaje de operaciones ganadoras en «Riesgo»: suele ser bajo y "
-        "está bien que lo sea.",
+        "probar": "Mirá el porcentaje de operaciones ganadoras en «Más números»: suele ser bajo y"
+        " está bien que lo sea.",
     },
     "momentum_serie_temporal": {
         "frase": "Una vez por mes, tener solo lo que vale más que hace 6 y 12 meses.",
@@ -842,8 +841,8 @@ ESTRATEGIAS: dict[str, dict] = {
             "y operan poco.",
             "vol_objetivo": "Volatilidad anual buscada. Más alta: posiciones más grandes.",
         },
-        "probar": "Probá solo velocidades lentas (32-64) contra solo rápidas (4-8) y compará "
-        "costos.",
+        "probar": "Probá solo velocidades lentas (32 a 64) contra solo rápidas (4 a 8) y compará "
+        "las comisiones.",
     },
     "tendencia_ehlers": {
         "frase": "Seguir la tendencia con una línea que tiene muy poco retraso.",

@@ -45,7 +45,6 @@ from .textos import sin_tildes
 log = logging.getLogger(__name__)
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Hornero/3.0 (simulador)"
 ARGDATOS = "https://api.argentinadatos.com/v1"
-DOLARAPI = "https://dolarapi.com/v1"
 BCRA = "https://api.bcra.gob.ar/estadisticas/v4.0"
 
 

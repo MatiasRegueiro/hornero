@@ -1,0 +1,22 @@
+{
+  "name": "hornero",
+  "version": "3.0.0",
+  "private": true,
+  "description": "La página de Hornero: estrategias para la bolsa argentina, probadas en tu navegador.",
+  "type": "module",
+  "scripts": {
+    "construir": "node herramientas/construir.mjs",
+    "test": "node --test \"tests/pagina/*.test.js\"",
+    "lint": "eslint docs herramientas tests/pagina"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@fontsource-variable/asap": "^5.3.1",
+    "axe-core": "^4.14.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "hash-wasm": "^4.13.0",
+    "pyodide": "^314.0.8"
+  }
+}

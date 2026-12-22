@@ -1,0 +1,150 @@
+# Revisa el motor, la página y lo que corre en la PC con cada cambio de código
+# (no al cambiar la contraseña).
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - docs/acceso.json
+      - README.md
+  pull_request:
+  schedule: # una vez por mes, por si aparece una vulnerabilidad en un paquete
+    - cron: "41 9 5 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_LOCKED: "1" # Usa exactamente las versiones de uv.lock.
+
+jobs:
+  motor:
+    name: Motor (Python)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Instalar los paquetes
+        run: uv sync -q
+
+      - name: Estilo (PEP 8 y PEP 257) y errores probables
+        run: uv run ruff check --output-format=github . && uv run ruff format --check .
+
+      - name: Tipos de lo que maneja la cuenta de IOL
+        run: uv run ty check --output-format github hornero/pc.py hornero/nube.py hornero/client.py hornero/cartera.py
+
+      - name: Pruebas
+        run: uv run pytest -q -n auto
+
+      - name: Seguridad del código
+        run: uv run bandit -q -c pyproject.toml -r hornero herramientas
+
+      - name: Seguridad de los flujos de Actions
+        run: uv run zizmor --no-online-audits .github
+
+      - name: Vulnerabilidades conocidas en los paquetes
+        run: |
+          uv export -q --no-hashes --no-emit-project --group ia > paquetes.txt
+          uv run pip-audit --disable-pip --no-deps -r paquetes.txt
+
+  pagina:
+    name: Página (Chrome, compu y celular)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Instalar las herramientas
+        run: npm ci --ignore-scripts && uv sync -q
+
+      - name: Estilo y seguridad (ESLint)
+        run: npm run lint
+
+      - name: Pruebas unitarias
+        run: npm test
+
+      - name: Vulnerabilidades conocidas en las herramientas
+        run: npm audit
+
+      - name: Construir la página
+        run: uv run --no-sync npm run construir
+
+      - name: Recorrer la página como una persona
+        env:
+          CHROME: /usr/bin/google-chrome
+          CAPTURAS: ${{ runner.temp }}/capturas
+        run: uv run --no-sync python -m tests.e2e.prueba_completa
+
+      - name: Guardar las capturas si algo falló
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: capturas
+          path: ${{ runner.temp }}/capturas
+          if-no-files-found: ignore
+          retention-days: 7
+
+  pc:
+    name: Lo que corre en la PC (Windows)
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Los programas de PowerShell se pueden leer
+        shell: powershell
+        run: |
+          foreach ($f in Get-ChildItem instalar\*.ps1) {
+            $errores = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errores)
+            if ($errores) { $errores; exit 1 }
+          }
+
+      # Como lo hace la PC: con PowerShell 5.1, bajando uv y revisando su huella.
+      - name: Preparar Python
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File instalar\python.ps1 -Codigo .
+
+      - name: Guardar un usuario de prueba y leerlo del Administrador de credenciales
+        shell: powershell
+        env:
+          PYTHONPATH: .
+          PYTHONIOENCODING: utf-8
+        run: |
+          $python = "$env:RUNNER_TOOL_CACHE\hornero\Scripts\python.exe"
+          & $python -c "from hornero import client; client.save_credentials('prueba', 'clave de prueba'); assert client.get_credentials() == ('prueba', 'clave de prueba'); print('El Administrador de credenciales anda')"
+          if ($LASTEXITCODE) { exit 1 }
+          & $python -m hornero.pc --help
+          exit $LASTEXITCODE

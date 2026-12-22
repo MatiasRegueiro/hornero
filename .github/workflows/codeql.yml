@@ -1,0 +1,58 @@
+# Busca errores de seguridad en el código (CodeQL, de GitHub): con cada cambio
+# y una vez por mes, por si se descubren problemas nuevos.
+name: Seguridad
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - docs/acceso.json
+      - README.md
+  pull_request:
+  schedule:
+    - cron: "17 9 3 * *"
+
+permissions: {}
+
+concurrency:
+  group: seguridad-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codeql:
+    name: CodeQL (${{ matrix.lenguaje }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # Para mostrar lo que encuentre en la pestaña Security.
+    strategy:
+      fail-fast: false
+      matrix:
+        lenguaje: [javascript-typescript, python, actions]
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Preparar CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.lenguaje }}
+          build-mode: none
+
+      - name: Analizar
+        id: analizar
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+
+      # También quedan en la pestaña Security. Si encuentra algo, el flujo falla.
+      - name: Mostrar lo que encontró
+        env:
+          RESULTADOS: ${{ steps.analizar.outputs.sarif-output }}
+        run: |
+          jq --raw-output '.runs[].results[]
+            | "\(.ruleId) en \(.locations[0].physicalLocation
+              | "\(.artifactLocation.uri):\(.region.startLine)"): \(.message.text)"' \
+            "${RESULTADOS}"/*.sarif | tee encontrado.txt
+          test ! -s encontrado.txt && echo "Nada."

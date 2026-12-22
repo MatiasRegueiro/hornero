@@ -1,0 +1,74 @@
+# Arma la página y la publica en hornero.dev.ar (GitHub Pages). También al
+# cambiar docs/acceso.json (una contraseña nueva).
+#
+# En Settings → Pages → Source tiene que decir «GitHub Actions».
+name: Publicar
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/**
+      - herramientas/**
+      - hornero/**
+      - package-lock.json
+      - .github/workflows/publicar.yml
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: publicar
+
+jobs:
+  construir:
+    name: Construir
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false # Lo que se publica se arma siempre de cero.
+
+      - name: Instalar las herramientas
+        run: npm ci --ignore-scripts && uv sync -q --locked --no-default-groups
+
+      - name: Pruebas unitarias
+        run: npm test
+
+      - name: Construir la página
+        run: uv run --no-sync npm run construir
+
+      - name: Preparar la publicación
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: sitio
+
+  publicar:
+    name: Publicar
+    needs: construir
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write # Demuestra a GitHub Pages que lo publica este repositorio.
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - name: Publicar en GitHub Pages
+        id: publicar
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -181,17 +181,20 @@ class IOLClient:
         self._lock = threading.Lock()  # varias descargas en paralelo comparten el token
 
     # ---- autenticación -----------------------------------------------
-    def _token_request(self, body: dict) -> None:
+    def _token_request(self, body: dict) -> str:
         r = self.session.post(f"{self.base}/auth/token", json=body, timeout=self.timeout)
         data = self._unwrap(r)
         self._access = data["access_token"]
         self._refresh = data.get("refresh_token") or self._refresh
         self._expires_at = time.time() + float(data.get("expires_in", 900))
+        return data["access_token"]
 
-    def login(self) -> None:
-        """Inicia sesión y guarda el token."""
+    def login(self) -> str:
+        """Inicia sesión y devuelve el token."""
         user, password = self._given or get_credentials()
-        self._token_request({"grant_type": "password", "username": user, "password": password})
+        return self._token_request(
+            {"grant_type": "password", "username": user, "password": password}
+        )
 
     def _ensure_token(self) -> str:
         with self._lock:
@@ -199,14 +202,12 @@ class IOLClient:
                 return self._access
             if self._refresh:
                 try:
-                    self._token_request(
+                    return self._token_request(
                         {"grant_type": "refresh_token", "refresh_token": self._refresh}
                     )
-                    return self._access
                 except IOLError:
                     log.info("No se pudo renovar el token; vuelvo a iniciar sesión")
-            self.login()
-            return self._access
+            return self.login()
 
     # ---- HTTP --------------------------------------------------------
     def _unwrap(self, r: requests.Response):

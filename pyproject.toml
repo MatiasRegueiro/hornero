@@ -83,7 +83,7 @@ convention = "pep257"
 
 [tool.ruff.lint.per-file-ignores]
 # las pruebas se explican con el nombre de cada función
-"tests/*" = ["D100", "D101", "D102", "D103", "D107", "S101", "S105", "S106", "S310", "N802", "N806"]
+"tests/*" = ["D100", "D101", "D102", "D103", "D107", "S101", "S105", "S106", "S310", "S607", "N802", "N806"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

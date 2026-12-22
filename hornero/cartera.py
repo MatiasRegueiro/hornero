@@ -202,7 +202,7 @@ def armar(
         for x in dolares.get("positions") or []
         if (p := _leer(x))
     }
-    posiciones = []
+    posiciones: list[dict] = []
     for p in en_pesos:
         d = en_dolares.get(p["simbolo"]) or {}
         nombre, rubro, aclaracion = _detalle(p)
@@ -229,7 +229,7 @@ def armar(
     total_ars = invertido["ars"] + caja_ars
     for p in posiciones:
         p["parte"] = (p["valor_ars"] or 0.0) / total_ars if total_ars else 0.0
-    posiciones.sort(key=lambda p: -p["parte"])
+    posiciones.sort(key=lambda p: float(p["parte"]), reverse=True)
     ganancia = {}
     for m in ("ars", "usd"):
         g, c = _suma(posiciones, f"ganancia_{m}"), _suma(posiciones, f"costo_{m}")

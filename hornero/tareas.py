@@ -421,7 +421,7 @@ class Jornada:
         df = db.query(limit=TITULARES)
         filas = [
             {
-                "t": r.titulo,
+                "t": r.titulo.removesuffix(f" - {r.fuente}"),
                 "f": r.fuente,
                 "e": r.enlace,
                 "c": r.publicado.tz_convert(ART).strftime("%Y-%m-%d %H:%M"),
