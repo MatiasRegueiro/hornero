@@ -221,6 +221,10 @@ def buscador(r: Recorrido) -> None:
     p.get_by_role("combobox", name="Buscar").fill("paridad")
     p.keyboard.press("Enter")
     expect(p).to_have_url(re.compile("probar/paridad_riesgo"))
+    p.keyboard.press("Control+k")
+    p.get_by_role("combobox", name="Buscar").fill("caida maxima")
+    p.keyboard.press("Enter")
+    expect(p.locator(".glosario dt").first).to_contain_text("aída")
 
 
 def accesible(r: Recorrido, donde: str) -> None:

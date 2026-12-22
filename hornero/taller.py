@@ -742,6 +742,8 @@ def pedir(taller: Taller, accion: str, datos: str, avance=_nada) -> str:
         out = {"ok": True, "datos": hacer(taller, json.loads(datos), avance)}
     except ErrorDeUso as e:
         out = {"ok": False, "error": str(e), **e.extra}
+    except ModuleNotFoundError as e:  # en el navegador, scipy se baja recién si hace falta
+        out = {"ok": False, "error": f"Falta el paquete {e.name}", "falta_paquete": e.name}
     except Exception as e:  # noqa: BLE001 - la página muestra el error y sigue
         log.exception("Falló %s", accion)
         out = {

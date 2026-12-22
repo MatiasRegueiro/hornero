@@ -156,7 +156,7 @@ export function buscar(texto, t) {
   const todo = [
     ...Object.entries(PAGINAS).map(([id, p]) => ({ nombre: p.nombre, donde: "Sección", ruta: id })),
     ...t.estrategias.map((e) => ({ nombre: e.nombre, donde: "Estrategia", ruta: `probar/${e.id}`, mas: e.frase })),
-    ...Object.values(t.conceptos).map((c) => ({ nombre: c.titulo, donde: "Glosario", ruta: "aprender/glosario", mas: c.que_es })),
+    ...Object.values({ ...t.metricas, ...t.bcra, ...t.conceptos }).map((c) => ({ nombre: c.titulo, donde: "Glosario", ruta: `aprender/glosario/${encodeURIComponent(c.titulo)}`, mas: c.que_es })),
   ];
   if (!palabras.length) return todo.slice(0, PRINCIPALES.length + CONSULTA.length);
   return todo

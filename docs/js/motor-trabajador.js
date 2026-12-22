@@ -86,8 +86,7 @@ async function atender({ numero, accion, datos }) {
     self.postMessage({ tipo: "avance", numero, parte, texto });
   };
   let respuesta = pedir(accion, datos, avance);
-  const falta = respuesta.match(/ModuleNotFoundError: No module named '(scipy|sklearn)/)?.[1];
-  if (falta === "scipy") {
+  if (respuesta.length < 500 && JSON.parse(respuesta).falta_paquete?.startsWith("scipy")) {
     avance(0, "Bajando una herramienta más (14 MB, una sola vez)");
     await py.loadPackage(["scipy"], { messageCallback: () => {} });
     respuesta = pedir(accion, datos, avance);

@@ -155,7 +155,11 @@ export function panelDeValidar({ pedido, ficha, conceptos, previa, alTerminar, s
       }),
     ),
     preguntas.length > 1 && Object.keys(lecturas).length < preguntas.length &&
-      h("div.botones", boton("Comprobar todo", () => correr(preguntas.map((p) => p.tipo).filter((x) => !lecturas[x])), { clase: "comprobar" })),
+      h(
+        "div.fila",
+        boton("Comprobar todo", () => correr(preguntas.map((p) => p.tipo).filter((x) => !lecturas[x])), { clase: "comprobar" }),
+        h("span.suave.chico", "Tarda unos minutos. No cierres esta pantalla."),
+      ),
     sinGrilla && h("p.suave.chico", "Esta estrategia no tiene números para mover, así que las otras dos preguntas no aplican."),
   );
   pintarFinal();

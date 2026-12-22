@@ -14,14 +14,14 @@ const coincide = (busca, ...donde) => {
 };
 
 /** Una lista con su buscador. `dibujar(busca)` devuelve los elementos. */
-function conBuscador(etiqueta, dibujar) {
+function conBuscador(etiqueta, dibujar, inicial = "") {
   const lista = h("div");
   const pintar = (busca) => {
     const salen = dibujar(busca);
     poner(lista, salen.length ? salen : h("p.suave", "No encontré nada con esas palabras."));
   };
-  pintar("");
-  return h("section.hoja.columna", { "aria-label": etiqueta }, h("div.angosta", campo(etiqueta, h("input", { type: "search", al_input: pausado((e) => pintar(e.target.value)) }))), lista);
+  pintar(inicial);
+  return h("section.hoja.columna", { "aria-label": etiqueta }, h("div.angosta", campo(etiqueta, h("input", { type: "search", value: inicial, al_input: pausado((e) => pintar(e.target.value)) }))), lista);
 }
 
 function antes(g) {
@@ -76,7 +76,7 @@ function estrategias(t, abierta) {
   });
 }
 
-function glosario(t) {
+function glosario(t, busca_) {
   const todo = [...Object.values(t.conceptos), ...Object.values(t.metricas), ...Object.values(t.bcra)]
     .filter((x, i, a) => a.findIndex((y) => y.titulo === x.titulo) === i)
     .sort((a, b) => a.titulo.localeCompare(b.titulo, "es"));
@@ -85,7 +85,7 @@ function glosario(t) {
     // Primero las que la tienen en el nombre.
     salen.sort((a, b) => Number(coincide(busca, b.titulo)) - Number(coincide(busca, a.titulo)));
     return salen.length ? [h("dl.glosario", salen.map((x) => h("div", h("dt", x.titulo), h("dd", h("p", x.que_es), x.como_afecta && h("p.suave", x.como_afecta), x.ejemplo && h("p.suave", x.ejemplo)))))] : [];
-  });
+  }, busca_);
 }
 
 /** «[tendencia_ema] y [Validar]» con sus enlaces. */
@@ -118,7 +118,7 @@ function libros(a, t) {
 export async function mostrar(lugar, { partes }) {
   const [t, a] = await Promise.all([textos(), guia()]);
   const ver = SECCIONES.some(([x]) => x === partes[0]) ? partes[0] : "guia";
-  const contenido = { guia: () => antes(a.guia), estrategias: () => estrategias(t, partes[1]), glosario: () => glosario(t), libros: () => libros(a, t) }[ver]();
+  const contenido = { guia: () => antes(a.guia), estrategias: () => estrategias(t, partes[1]), glosario: () => glosario(t, partes[1]), libros: () => libros(a, t) }[ver]();
   poner(
     lugar,
     cabeza("Aprender", ver === "libros"

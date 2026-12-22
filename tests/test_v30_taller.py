@@ -160,3 +160,15 @@ def test_ajustes_rotos_no_impiden_abrir(tmp_path):
     t = Taller(tmp_path)
     assert "valores por defecto" in t.aviso_ajustes
     assert t.cfg["costos"]["nivel"] == "gold"
+
+
+def test_un_paquete_que_falta_se_puede_bajar(taller, monkeypatch):
+    """En el navegador, scipy (14 MB) se baja recién si hace falta."""
+
+    def sin_scipy(*_):
+        raise ModuleNotFoundError("No module named 'scipy'", name="scipy")
+
+    monkeypatch.setitem(tl.ACCIONES, "backtest", sin_scipy)
+    r = pedido(taller, "backtest")
+    assert not r["ok"]
+    assert r["falta_paquete"] == "scipy"
