@@ -144,17 +144,11 @@ def correr(tareas, pedido: dict, salida: Path, especie: str = "", cliente=None, 
         estado = json.loads(previo.read_text(encoding="utf-8"))
     except OSError, ValueError:
         estado = {}
-    problema = None
-    try:
-        cliente = cliente or IOLClient()
-    except IOLError as e:  # no hay usuario guardado: queda anotado en cada tarea
-        problema = e
     fallas = 0
     for tarea in tareas:
         anotado = {"cuando": ahora.isoformat(timespec="seconds"), "ok": True}
         try:
-            if problema:
-                raise problema
+            cliente = cliente or IOLClient()  # sin usuario guardado, queda anotado
             if tarea == "cuenta":
                 datos = leer_cuenta(cliente, ahora.date())
             elif tarea == "velas":

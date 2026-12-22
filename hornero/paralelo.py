@@ -13,7 +13,8 @@ from __future__ import annotations
 
 import logging
 import os
-import pickle  # nosec B403 - solo para reconocer pickle.PickleError
+# solo para reconocer el error PickleError: no se lee nada con pickle
+import pickle  # nosec B403
 from collections.abc import Callable, Iterable
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 
