@@ -149,31 +149,3 @@ def test_cuentas_a_mano_de_comprar_y_mantener():
     assert m["sharpe"] == pytest.approx(r.mean() / r.std() * math.sqrt(252))
     assert m["max_drawdown"] == pytest.approx((e / e.cummax() - 1).min())
     assert m["volatilidad_anual"] == pytest.approx(r.std() * math.sqrt(252))
-
-
-def test_el_efectivo_en_pesos_rinde_la_badlar_del_dia_anterior():
-    aaa = make_bars(start="2023-01-02", n=60, s0=1000, seed=21)
-    usd = make_bars(start="2023-01-02", n=60, s0=40, seed=22, sigma=0.0)
-    ars = usd.copy()
-    ars[["open", "high", "low", "close"]] *= 1000
-    data = {"AAA": aaa, "AL30": ars, "AL30D": usd}
-
-    class Nada(Strategy):
-        id, name, universe = "nada", "Nada", ["AAA"]
-
-        def on_close(self, ctx):
-            pass
-
-    rate = pd.Series(36.5, index=aaa.index)  # 36,5 % anual → 0,1 % por día corrido
-    res = Backtest(
-        Nada(),
-        data,
-        InstrumentRegistry(None, {}),
-        Config.from_dict(),
-        monte_carlo_sims=0,
-        series={"__badlar__": rate},
-    ).run()
-    e = res.equity["equity_ars"]
-    gaps = e.index.to_series().diff().dt.days.dropna()
-    growth = (e / e.shift(1)).dropna()
-    np.testing.assert_allclose(growth.to_numpy(), (1 + 0.365 * gaps / 365).to_numpy(), rtol=1e-9)

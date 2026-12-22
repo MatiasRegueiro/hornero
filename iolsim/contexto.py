@@ -35,7 +35,10 @@ import math
 import numpy as np
 import pandas as pd
 
+from . import calendario
+
 TRADING_DAYS = 252
+MIN_RUEDAS_NOTICIAS = 60
 ER_TREND = 0.20  # efficiency ratio de 60 ruedas: un paseo al azar ronda 0,13 (1/√60)
 
 # ---- los contextos ---------------------------------------------------
@@ -405,9 +408,18 @@ def cross_section(stocks_usd: dict[str, pd.Series]) -> dict:
 
 
 def _chg(s: pd.Series | None, n: int) -> float:
-    if s is None or len(s.dropna()) <= n:
+    """Variación en `n` ruedas.
+
+    Las series del dólar y del riesgo país traen también fines de semana
+    y feriados, que no cuentan.
+    """
+    if s is None or s.dropna().empty:
         return float("nan")
     s = s.dropna()
+    dias = calendario.ruedas(s.index[0], s.index[-1])
+    s = s.reindex(s.index.union(dias)).ffill().reindex(dias).dropna()
+    if len(s) <= n:
+        return float("nan")
     return float(s.iloc[-1] / s.iloc[-1 - n] - 1)
 
 
@@ -456,12 +468,18 @@ def macro_snapshot(get) -> dict:
 def news_snapshot(daily: pd.DataFrame | None) -> dict:
     """De `noticias.daily_news(db, "MERCADO", ...)`.
 
-    Cantidad y tono de los últimos 10 días contra el año.
+    Cantidad y tono de los últimos 10 días contra el año. Se compara
+    solo con las ruedas desde que hay titulares guardados: contar como
+    cero los meses anteriores hacía que siempre pareciera haber muchas
+    noticias. Con menos de `MIN_RUEDAS_NOTICIAS`, no se compara.
     """
     if daily is None or daily.empty or daily["n_noticias"].sum() < 30:
         return {}
     d = daily.iloc[-TRADING_DAYS:]
+    d = d.loc[d.index[(d["n_noticias"] > 0).to_numpy().argmax()] :]
     n10 = float(d["n_noticias"].iloc[-10:].sum())
+    if len(d) < MIN_RUEDAS_NOTICIAS:
+        return {"titulares_10d": int(n10), "ruedas": len(d)}
     base = float(d["n_noticias"].mean()) * 10
     s = d["sentimiento"]
     s10 = float(s.iloc[-10:].mean()) if s.iloc[-10:].notna().any() else float("nan")
@@ -473,6 +491,7 @@ def news_snapshot(daily: pd.DataFrame | None) -> dict:
     )
     return {
         "titulares_10d": int(n10),
+        "ruedas": len(d),
         "relacion_volumen": n10 / base if base > 0 else float("nan"),
         "tono_10d": s10,
         "tono_z": z,

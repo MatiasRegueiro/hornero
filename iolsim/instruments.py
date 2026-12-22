@@ -11,6 +11,7 @@ import threading
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from .archivos import escribir
 from .cupones import ONS
 
 log = logging.getLogger(__name__)
@@ -152,13 +153,19 @@ class InstrumentRegistry:
         self.overrides = {k.upper(): v for k, v in (overrides or {}).items()}
         self.market = market
         self._cache: dict[str, dict] = {}
+        self._resueltos: dict[str, Instrument] = {}  # `get` se llama millones de veces
         self.warnings: list[str] = []
         if self.cache_path and self.cache_path.exists():
             self._cache = json.loads(self.cache_path.read_text(encoding="utf-8"))
 
     def get(self, symbol: str) -> Instrument:
         """Instrumento de una especie (o uno supuesto)."""
-        s = symbol.upper()
+        inst = self._resueltos.get(symbol)
+        if inst is None:
+            inst = self._resueltos[symbol] = self._resolver(symbol.upper())
+        return inst
+
+    def _resolver(self, s: str) -> Instrument:
         if s in self.overrides:
             o = self.overrides[s]
             kind = o.get("tipo", o.get("kind", "accion"))
@@ -223,6 +230,7 @@ class InstrumentRegistry:
                 "step": float(step),
                 "raw_type": info.get("asset_type") or info.get("type"),
             }
+            self._resueltos.clear()
             self._save_unlocked()
         return self.get(s)
 
@@ -234,9 +242,7 @@ class InstrumentRegistry:
     def _save_unlocked(self) -> None:
         if self.cache_path:
             self.cache_path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.cache_path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(self._cache, indent=1, ensure_ascii=False), encoding="utf-8")
-            tmp.replace(self.cache_path)
+            escribir(self.cache_path, json.dumps(self._cache, indent=1, ensure_ascii=False))
 
     def as_dict(self, symbols) -> dict:
         """Instrumentos de varias especies como diccionarios."""

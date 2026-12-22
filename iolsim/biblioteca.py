@@ -465,7 +465,7 @@ BOOKS = [
         "5",
         "Cycle Analytics for Traders",
         "John Ehlers",
-        [("Decycler y SuperSmoother", IMPL, "[tendencia_ehlers] e indicadores")],
+        [("Decycler", IMPL, "[tendencia_ehlers]"), ("SuperSmoother", IMPL, "indicadores")],
     ),
     (
         "5",

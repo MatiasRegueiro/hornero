@@ -85,7 +85,7 @@ class TendenciaEMA(Strategy):
         p = self.params
         usd = p["en_dolares"]
         for s in self.universe:
-            if len(ctx.history(s, p["lenta"])) < p["lenta"]:
+            if ctx.ruedas(s) < p["lenta"]:
                 continue
             fast = ctx.computed_last(
                 s,
@@ -172,10 +172,10 @@ class RupturaDonchian(Strategy):
         st = ctx.state.setdefault("maximos", {})
         need = max(p["entrada"], p["salida"], 101)
         for s in self.universe:
-            if len(ctx.history(s, need)) < need:
+            if ctx.ruedas(s) < need:
                 continue
-            c = ctx.history_usd(s, need) if p["en_dolares"] else ctx.history(s, need)["close"]
-            if len(c) < need:  # en dólares: todavía sin MEP para todo el tramo
+            usd = p["en_dolares"]
+            if usd and ctx.ruedas_usd(s) < need:  # todavía sin MEP para todo el tramo
                 continue
             fn = (lambda x: ind.ema(_close(x), 50)), (lambda x: ind.ema(_close(x), 100))
             e50 = ctx.computed_last(s, "ema50", fn[0], p["en_dolares"])
@@ -183,7 +183,7 @@ class RupturaDonchian(Strategy):
             if e50 is None or e100 is None:
                 continue
             trend = e50 > e100
-            last = float(c.iloc[-1])
+            last = float(ctx.computed_last(s, "cierre", _close, usd))
             if ctx.position(s) > 0:
                 st[s] = max(st.get(s, last), last)
                 a = ctx.atr(s, 20) or 0
@@ -191,7 +191,11 @@ class RupturaDonchian(Strategy):
                     a / ctx.close(s) if ctx.close(s) else 0
                 )  # el ATR como fracción del precio
                 stop = p["stop_atr"] > 0 and last < st[s] - p["stop_atr"] * rel_atr * last
-                low_exit = last <= c.iloc[-p["salida"] :].min()
+                n = p["salida"]
+                piso = ctx.computed_last(
+                    s, f"min{n}", lambda x, n=n: _close(x).rolling(n).min(), usd
+                )
+                low_exit = last <= piso
                 if stop or low_exit or not trend:
                     tag = (
                         "stop"
@@ -200,7 +204,9 @@ class RupturaDonchian(Strategy):
                     )
                     ctx.close_position(s, tag=tag)
                     st.pop(s, None)
-            elif trend and last >= c.iloc[-p["entrada"] :].max():
+            elif trend and last >= ctx.computed_last(
+                s, f"max{p['entrada']}", lambda x: _close(x).rolling(p["entrada"]).max(), usd
+            ):
                 inst = ctx.registry.get(s)
                 cap = p["peso_maximo"] * ctx.equity(inst.currency) * inst.divisor / ctx.close(s)
                 if ctx.order_target_qty(
@@ -245,6 +251,7 @@ class MomentumSerieTemporal(Strategy):
     ]
     universe = CEDEARS[:6] + ACCIONES[:4]
     benchmark = "SPY"
+    mensual = True
     params = {"corto": 125, "largo": 250, "riesgo": 0.003, "peso_maximo": 0.25, "exposicion": 0.95}
     param_info = {
         "corto": ("Ruedas del período corto", 21, 252),
@@ -387,7 +394,8 @@ class EWMACCarver(Strategy):
         "multiplicadores de "
         "diversificación, límite ±20)",
         "Carver, Leveraged Trading («Starter System»)",
-        "Carver, Advanced Futures Trading Strategies, parte uno",
+        "Carver, Advanced Futures Trading Strategies, parte uno (inercia medida contra la "
+        "posición promedio; en Systematic Trading se mide contra la posición objetivo)",
     ]
     universe = CEDEARS[:5] + ACCIONES[:3]
     benchmark = "SPY"
@@ -440,7 +448,7 @@ class EWMACCarver(Strategy):
         eq = ctx.equity("ARS")
         weights, notes, avg_w = {}, {}, {}
         for s in self.universe:
-            if len(ctx.history(s, max(speeds) * 4 + 30)) < max(speeds) * 4 + 30:
+            if ctx.ruedas(s) < max(speeds) * 4 + 30:
                 continue
             last = ctx.computed_last(s, "close_usd", lambda c: c, True)
             ret_vol = ctx.computed_last(
@@ -506,7 +514,6 @@ class TendenciaEhlers(Strategy):
     ]
     sources = [
         "Ehlers, Cycle Analytics for Traders, cap. 4 («Decyclers»)",
-        "Ehlers, Cycle Analytics for Traders, cap. 3 (filtro SuperSmoother)",
     ]
     universe = ACCIONES[:6]
     benchmark = "GGAL"
@@ -522,7 +529,7 @@ class TendenciaEhlers(Strategy):
         w = p["exposicion"] / len(self.universe)
         per = p["periodo"]
         for s in self.universe:
-            if len(ctx.history(s, per * 2)) < per * 2:
+            if ctx.ruedas(s) < per * 2:
                 continue
             last = ctx.computed_last(s, "close_usd", lambda c: c, True)
             line = ctx.computed_last(s, f"decycler{per}", lambda c: ind.decycler(c, per), True)

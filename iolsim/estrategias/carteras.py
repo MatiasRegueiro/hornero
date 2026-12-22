@@ -7,7 +7,7 @@ import pandas as pd
 from .. import allocation as al
 from .. import indicators as ind
 from ..strategy import Strategy
-from ..textos import pct
+from ..textos import num, pct
 from . import ACCIONES, CEDEARS, ONS
 
 
@@ -39,6 +39,8 @@ class ComprarMantener(Strategy):
     ]
     universe = ["SPY"]
     benchmark = "SPY"
+    exige_liquidez = False
+    mensual = True
     params = {"exposicion": 0.98}
     param_info = {"exposicion": ("Exposición inicial", 0.1, 1.0)}
 
@@ -79,6 +81,7 @@ class CarteraFija(Strategy):
     ]
     universe = ["SPY", "GD30"]
     benchmark = "SPY"
+    exige_liquidez = False
     params = {"pesos": "0.5,0.5", "banda": 0.05}
     param_info = {
         "pesos": ("Pesos separados por coma (suman ≤ 1)", None, None),
@@ -126,8 +129,8 @@ class CarteraON(Strategy):
     )
     rules = [
         "Compra en partes iguales las ON del universo que ya cotizan (las nuevas se suman cuando "
-        "aparecen).",
-        "Cada `cada_meses` meses, o si un peso se desvía más de `banda`, vuelve a los pesos "
+        "aparecen). Las que piden un lote mínimo más grande que su parte quedan afuera.",
+        "Cada `cada_meses` meses, si algún peso se desvió más de `banda`, vuelve a los pesos "
         "iguales.",
         "Los cupones y amortizaciones se cobran en dólares y quedan en el efectivo en dólares.",
     ]
@@ -139,6 +142,8 @@ class CarteraON(Strategy):
     ]
     universe = list(ONS)
     benchmark = "YMCXO"
+    exige_liquidez = False
+    mensual = True
     params = {"exposicion": 0.97, "banda": 0.05, "cada_meses": 6}
     param_info = {
         "exposicion": ("Exposición total", 0.1, 1.0),
@@ -153,17 +158,46 @@ class CarteraON(Strategy):
         if not live:
             return
         month = ctx.date.year * 12 + ctx.date.month
-        target = {s: p["exposicion"] / len(live) for s in live}
         due = month - ctx.state.get("ultimo", -(10**6)) >= p["cada_meses"]
-        new = set(live) != set(ctx.state.get("especies", []))
-        drift = any(abs(ctx.weight(s) - w) > p["banda"] for s, w in target.items())
-        if due or new or drift or not ctx.portfolio.positions:
+        new = set(live) != set(ctx.state.get("cotizan", []))
+        if not (due or new):
+            return
+        ctx.state.update(ultimo=month, cotizan=live)
+        elegidas = self._alcanzan(ctx, live)
+        target = {s: p["exposicion"] / len(elegidas) for s in elegidas}
+        fuera = any(abs(ctx.weight(s) - w) > p["banda"] for s, w in target.items())
+        if fuera or set(elegidas) != {s for s in live if ctx.position(s) > 0}:
             ctx.rebalance(target, tag="rebalanceo de ON")
-            ctx.state.update(ultimo=month, especies=live)
+
+    def _alcanzan(self, ctx, live: list[str]) -> list[str]:
+        """Las ON en las que entra al menos un lote mínimo.
+
+        Si la parte igual de una ON no alcanza para su lote mínimo, se
+        la saca y su plata se reparte entre las demás.
+        """
+        lote = {}
+        for s in live:
+            inst = ctx.registry.get(s)
+            costo = inst.amount(inst.step, ctx.close(s)) * (1 + ctx.costs.rate(inst))
+            lote[s] = costo if inst.currency == "ARS" else costo * ctx.mep
+        plata = ctx.equity("ARS") * self.params["exposicion"]
+        elegidas = list(live)
+        while len(elegidas) > 1 and max(lote[s] for s in elegidas) > plata / len(elegidas):
+            elegidas.remove(max(elegidas, key=lote.get))
+        if len(elegidas) < len(live):
+            hace_falta = max(lote.values()) * len(live) / self.params["exposicion"]
+            ctx.log(f"Alcanza para {len(elegidas)} de {len(live)} ON: {', '.join(elegidas)}")
+            ctx.avisos[:] = [
+                f"Tu capital alcanza para {len(elegidas)} de las {len(live)} ON: las otras se "
+                f"compran de a lotes más grandes. Para tenerlas todas hacen falta unos $ "
+                f"{num(round(hace_falta, -5), 0)}."
+            ]
+        return elegidas
 
 
 class _Optimizada(Strategy):
     family = "Carteras"
+    mensual = True
     universe = CEDEARS[:5] + ACCIONES[:3] + ["GD30"]
     benchmark = "SPY"
     params = {"ventana": 126, "cada_meses": 1, "exposicion": 0.95, "inercia": 0.15}
@@ -181,7 +215,7 @@ class _Optimizada(Strategy):
         p = self.params
         if not _monthly(ctx, p["cada_meses"]):
             return
-        rets = ctx.returns(self.universe, p["ventana"])
+        rets = ctx.returns(ctx.operables(self.universe), p["ventana"])
         rets = rets.dropna(axis=1, thresh=int(p["ventana"] * 0.8)).dropna()
         if rets.shape[1] < 2 or len(rets) < 30:
             ctx.state.pop("mes", None)
@@ -300,6 +334,7 @@ class BajaVolatilidad(Strategy):
     ]
     universe = ACCIONES + CEDEARS
     benchmark = "SPY"
+    mensual = True
     params = {"ventana": 126, "cantidad": 5, "exposicion": 0.95, "inercia": 0.2}
     param_info = {
         "ventana": ("Ruedas de volatilidad", 20, 504),
@@ -313,7 +348,7 @@ class BajaVolatilidad(Strategy):
         p = self.params
         if not _monthly(ctx):
             return
-        rets = ctx.returns(self.universe, p["ventana"]).dropna(
+        rets = ctx.returns(ctx.operables(self.universe), p["ventana"]).dropna(
             axis=1, thresh=int(p["ventana"] * 0.8)
         )
         if rets.shape[1] < p["cantidad"]:
@@ -336,13 +371,15 @@ class BarbellTaleb(Strategy):
     name = "Barbell de Taleb"
     family = "Carteras"
     summary = (
-        "Pone casi todo en un extremo muy seguro y una parte chica en apuestas muy riesgosas con "
-        "mucho potencial, sin nada en el medio. El lado riesgoso compra lo de mayor momentum."
+        "Pone casi todo en dólares, en un fondo de dinero, y una parte chica en apuestas muy "
+        "riesgosas con mucho potencial, sin nada en el medio. El lado riesgoso compra lo de mayor "
+        "momentum."
     )
     rules = [
-        "Fracción del capital en el activo seguro: `seguro` (sin activo seguro = efectivo, que "
-        "rinde lo que indiques en Ajustes).",
+        "Fracción del capital en el lado seguro: `seguro`. Sin elegir un activo, son dólares MEP "
+        "en el fondo en dólares de Ajustes.",
         "El resto en las `cantidad` especies de mayor momentum de 6 meses, revisado cada mes.",
+        "Solo cambia dólares si el lado seguro se corrió más de 5 % del patrimonio.",
         "La pérdida máxima queda acotada al lado riesgoso.",
     ]
     sources = [
@@ -351,10 +388,11 @@ class BarbellTaleb(Strategy):
     ]
     universe = CEDEARS[:6] + ACCIONES[:4]
     benchmark = "SPY"
+    mensual = True
     params = {"seguro": 0.85, "activo_seguro": "", "cantidad": 2, "ventana": 126}
     param_info = {
         "seguro": ("Fracción en el lado seguro", 0.5, 0.99),
-        "activo_seguro": ("Activo seguro (vacío = efectivo)", None, None),
+        "activo_seguro": ("Activo seguro (vacío = dólares)", None, None),
         "cantidad": ("Especies del lado riesgoso", 1, 5),
         "ventana": ("Ruedas de momentum", 21, 252),
     }
@@ -369,13 +407,14 @@ class BarbellTaleb(Strategy):
         p = self.params
         if not _monthly(ctx):
             return
+        if not p["activo_seguro"]:  # la parte segura no espera a que haya historia de momentum
+            self._resguardar(ctx)
         mom = {}
-        for s in self.universe:
+        for s in ctx.operables(self.universe):
             px = ctx.history_usd(s, p["ventana"] + 1)
             if len(px) > p["ventana"]:
                 mom[s] = px.iloc[-1] / px.iloc[0] - 1
         if len(mom) < p["cantidad"]:
-            ctx.state.pop("mes", None)
             return
         top = [s for s, m in sorted(mom.items(), key=lambda x: -x[1])[: p["cantidad"]] if m > 0]
         risky_w = (1 - p["seguro"]) / p["cantidad"]
@@ -383,6 +422,12 @@ class BarbellTaleb(Strategy):
         if p["activo_seguro"]:
             weights[p["activo_seguro"].upper()] = p["seguro"] * 0.98
         ctx.rebalance(weights, buffer=0.25, tag="barbell")
+
+    def _resguardar(self, ctx):
+        total = ctx.equity("USD")
+        falta = self.params["seguro"] * total - ctx.cash("USD")
+        if abs(falta) > 0.05 * total:
+            ctx.cambiar_dolares(falta, tag="lado seguro")
 
 
 class Intermercado(Strategy):
@@ -436,7 +481,7 @@ class Intermercado(Strategy):
         w = p["exposicion"] / len(self.universe)
         ref_sym, k = p["referencia"].upper(), p["suavizado"]
         for s in self.universe:
-            if len(ctx.history(s, p["media_fr"] + k)) < p["media_fr"] + k:
+            if ctx.ruedas(s) < p["media_fr"] + k:
                 continue
 
             def rel(c, ref_sym=ref_sym, k=k):

@@ -3,6 +3,7 @@
 Para alguien que recién empieza.
 
 Claves: «concepto:<id>», «metrica:<id>», «ajuste:<ruta>»,
+«bcra:<variable>»,
 «param:<estrategia>.<parametro>». Cada entrada tiene «titulo», «que_es»
 y, cuando corresponde, «como_afecta» y «ejemplo».
 """
@@ -110,21 +111,11 @@ CONCEPTOS = {
         "ajustables.",
         "Sirve para comparar una inversión contra la inflación.",
     ),
-    "reservas": _e(
-        "Reservas del BCRA",
-        "Los dólares que tiene el Banco Central.",
-        "Que caigan rápido suele anticipar presión sobre el dólar; que suban, lo contrario.",
-    ),
-    "badlar": _e(
-        "Tasa BADLAR",
-        "La tasa que pagan los bancos privados por depósitos grandes a 30 días.",
-        "Si las tasas en pesos suben mucho, las acciones compiten con un plazo fijo que rinde "
-        "más.",
-    ),
-    "base_monetaria": _e(
-        "Base monetaria",
-        "Los pesos que emitió el Banco Central (billetes más encajes).",
-        "Una emisión muy rápida suele ir de la mano de más inflación y dólar más alto.",
+    "fondo_dinero": _e(
+        "Fondo de dinero",
+        "Un fondo común que pone la plata en cauciones, cuentas remuneradas y plazos fijos "
+        "cortos. Rinde todos los días y se rescata en el día.",
+        "Es donde conviene dejar los pesos que una estrategia todavía no usa.",
     ),
     "sp500": _e(
         "S&P 500",
@@ -602,6 +593,175 @@ METRICAS = {
     ),
 }
 
+# Las 35 principales variables del BCRA («bcra:<id>» en `fuentes`)
+VARIABLES_BCRA = {
+    "reservas_bcra": _e(
+        "Reservas internacionales",
+        "Los dólares, el oro y los yuanes que tiene el Banco Central. Se publican con dos días "
+        "hábiles de demora.",
+        "Que caigan rápido suele anticipar presión sobre el dólar.",
+    ),
+    "bcra_minorista": _e(
+        "Dólar minorista",
+        "El promedio al que venden dólares los bancos y las casas de cambio.",
+    ),
+    "bcra_mayorista": _e(
+        "Dólar mayorista",
+        "El que usan bancos, exportadores e importadores. Es el que se compara con las bandas.",
+    ),
+    "banda_piso": _e(
+        "Banda cambiaria: piso",
+        "El valor más bajo del régimen de bandas: si el mayorista llega ahí, el Banco Central "
+        "puede comprar dólares.",
+    ),
+    "banda_techo": _e(
+        "Banda cambiaria: techo",
+        "El valor más alto del régimen de bandas: si el mayorista llega ahí, el Banco Central "
+        "puede vender dólares.",
+        "Cuanto más cerca está el dólar del techo, más se habla de un cambio de régimen.",
+    ),
+    "tasa_plazo_fijo": _e(
+        "Depósitos a 30 días",
+        "La tasa promedio que pagan los bancos por un plazo fijo a 30 días.",
+        "Es la que se usa si dejás en plazo fijo los pesos sin invertir.",
+    ),
+    "tasa_badlar": _e(
+        "BADLAR",
+        "La tasa de los plazos fijos de más de un millón de pesos, a 30 o 35 días, en bancos "
+        "privados.",
+        "Muchos bonos y préstamos ajustan por ella.",
+    ),
+    "tasa_badlar_tea": _e(
+        "BADLAR, tasa efectiva",
+        "La misma BADLAR, contando que el interés se vuelve a poner cada mes durante un año.",
+    ),
+    "tasa_tamar": _e(
+        "TAMAR",
+        "La tasa de los plazos fijos de mil millones de pesos o más, a 30 o 35 días, en bancos "
+        "privados.",
+        "Viene reemplazando a la BADLAR como referencia de bonos y letras.",
+    ),
+    "tasa_tamar_tea": _e(
+        "TAMAR, tasa efectiva",
+        "La misma TAMAR, contando que el interés se vuelve a poner cada mes durante un año.",
+    ),
+    "tasa_tm20": _e(
+        "TM20",
+        "La tasa de los plazos fijos de veinte millones de pesos o más, a 30 o 35 días, en bancos "
+        "privados.",
+    ),
+    "tasa_baibar": _e(
+        "BAIBAR",
+        "La tasa a la que los bancos privados se prestan pesos entre ellos, de un día para el "
+        "otro.",
+        "Si salta de golpe, faltan pesos en el sistema.",
+    ),
+    "tasa_adelantos": _e(
+        "Adelantos en cuenta corriente",
+        "Lo que pagan las empresas por girar en descubierto.",
+    ),
+    "tasa_personales": _e(
+        "Préstamos personales",
+        "Lo que cobran los bancos por un préstamo personal.",
+    ),
+    "indice_moratorio": _e(
+        "Intereses moratorios (TIM)",
+        "Índice para calcular los intereses de una deuda en mora según el Código Civil y "
+        "Comercial. Se divide el valor de hoy por el del día en que empezó la mora.",
+    ),
+    "indice_tasa_pasiva": _e(
+        "Tasa pasiva, ley 27.802",
+        "Índice que acumula la tasa pasiva, para los cálculos que fija esa ley.",
+    ),
+    "indice_justicia": _e(
+        "Tasa para uso de la Justicia",
+        "Índice que usan los juzgados para actualizar montos (comunicado P 14.290).",
+    ),
+    "inflacion_bcra": _e(
+        "Inflación mensual",
+        "Cuánto subieron los precios en el mes. La mide el INDEC y se publica a mediados del mes "
+        "siguiente.",
+    ),
+    "inflacion_interanual": _e(
+        "Inflación interanual",
+        "Cuánto subieron los precios en los últimos doce meses.",
+        "Es la vara para saber si una inversión en pesos ganó o perdió poder de compra.",
+    ),
+    "inflacion_esperada": _e(
+        "Inflación esperada a 12 meses",
+        "La mediana de lo que esperan consultoras y bancos en la encuesta del Banco "
+        "Central (REM).",
+    ),
+    "cer": _e(
+        "CER",
+        "Coeficiente diario que sigue a la inflación. Ajusta bonos, letras y la UVA.",
+    ),
+    "uva_bcra": _e(
+        "UVA",
+        "Unidad en pesos que sube con el CER. La usan los créditos hipotecarios y los plazos "
+        "fijos ajustables.",
+    ),
+    "uvi": _e(
+        "UVI",
+        "Unidad en pesos que sigue el costo de la construcción.",
+    ),
+    "icl": _e(
+        "ICL",
+        "Índice para actualizar alquileres: mitad inflación y mitad salarios.",
+    ),
+    "base_monetaria": _e(
+        "Base monetaria",
+        "Los pesos que emitió el Banco Central: billetes más depósitos de los bancos en "
+        "el Central.",
+        "Una emisión muy rápida suele venir con más inflación y un dólar más alto.",
+    ),
+    "circulacion": _e(
+        "Circulación monetaria",
+        "Los billetes y monedas que están fuera del Banco Central, en la calle o en los bancos.",
+    ),
+    "billetes_publico": _e(
+        "Billetes en la calle",
+        "Los billetes y monedas que tienen las personas y las empresas.",
+        "Sube en diciembre, por el aguinaldo y las fiestas.",
+    ),
+    "efectivo_bancos": _e(
+        "Efectivo en los bancos",
+        "Los billetes que guardan los bancos en sucursales y cajeros.",
+    ),
+    "encajes": _e(
+        "Depósitos de los bancos en el BCRA",
+        "La parte de los depósitos que los bancos no pueden prestar y dejan en el Banco Central.",
+    ),
+    "depositos": _e(
+        "Depósitos totales",
+        "Toda la plata en pesos que hay en los bancos: cuentas corrientes, cajas de ahorro y "
+        "plazos fijos.",
+    ),
+    "depositos_cc": _e(
+        "Cuentas corrientes",
+        "Los pesos depositados en cuentas corrientes.",
+    ),
+    "depositos_ca": _e(
+        "Cajas de ahorro",
+        "Los pesos depositados en cajas de ahorro.",
+    ),
+    "depositos_pf": _e(
+        "Plazos fijos",
+        "Los pesos depositados a plazo.",
+        "Que caigan de golpe suele anticipar que esos pesos van al dólar.",
+    ),
+    "m2_privado": _e(
+        "M2 privado, variación anual",
+        "Cuánto creció en un año la plata que el sector privado puede usar en el acto: billetes y "
+        "cuentas a la vista.",
+    ),
+    "prestamos": _e(
+        "Préstamos al sector privado",
+        "Lo que los bancos les tienen prestado en pesos a personas y empresas.",
+        "Si crece más que la inflación, el crédito acompaña a la actividad.",
+    ),
+}
+
 AJUSTES = {
     "cuenta.capital_inicial_ars": _e(
         "Capital inicial en pesos",
@@ -613,20 +773,35 @@ AJUSTES = {
         "Dólares MEP que tiene la cuenta al empezar.",
         "Solo se usan si la estrategia compra activos en dólares.",
     ),
-    "cuenta.efectivo_ars_badlar": _e(
-        "El efectivo en pesos rinde la BADLAR",
-        "La plata que no está invertida "
-        "rinde, cada día, la tasa BADLAR de ese día (la de los plazos fijos grandes, que "
-        "publica el BCRA y se baja en Datos).",
-        "Aproxima una caución o un fondo money market. Sin esto los pesos quietos no "
-        "rinden nada y, como el dólar sube, cualquier estrategia que pase tiempo en "
-        "efectivo parece mucho peor de lo que sería en la realidad.",
+    "cuenta.efectivo_ars": _e(
+        "Dónde quedan los pesos sin invertir",
+        "Un fondo de dinero (se rescata en el día), un plazo fijo a 30 días, una tasa fija que "
+        "elijas o la cuenta, sin rendir.",
+        "Cambia mucho el resultado: hay estrategias que pasan la mayor parte del tiempo con la "
+        "plata afuera. El plazo fijo solo sirve para las que operan una vez por mes o menos.",
+    ),
+    "cuenta.fondo_ars": _e(
+        "Fondo para los pesos",
+        "El fondo de dinero de IOL que se usa para los pesos sin invertir, con el valor real de "
+        "cada día.",
+        "Los fondos de dinero rinden parecido entre sí. Se eligió el que tiene más historia.",
+    ),
+    "cuenta.efectivo_usd": _e(
+        "Dónde quedan los dólares sin invertir",
+        "Un fondo de dinero en dólares, una tasa fija o la cuenta, sin rendir.",
+        "Pesa poco: el fondo en dólares rinde cerca de 2 % por año.",
+    ),
+    "cuenta.fondo_usd": _e(
+        "Fondo para los dólares",
+        "El fondo de dinero en dólares de IOL que se usa para los dólares sin invertir.",
+        "Tiene datos desde septiembre de 2024. Antes de esa fecha, los dólares no rinden nada.",
     ),
     "cuenta.rendimiento_efectivo_ars_tna": _e(
         "Rendimiento del efectivo en pesos",
-        "Lo que rinde la plata que no está invertida, como tasa nominal anual (0,30 = 30 %).",
-        "Ponerlo en cero castiga a las estrategias que pasan tiempo afuera; en "
-        "la realidad podés dejar ese efectivo en un fondo money market.",
+        "Si elegiste «tasa fija»: lo que rinde la plata que no está invertida, como tasa nominal "
+        "anual (0,30 = 30 %).",
+        "Una sola tasa para diez años es una simplificación grande: con inflación, la tasa cambió "
+        "de 20 % a más de 100 %.",
     ),
     "cuenta.rendimiento_efectivo_usd_tna": _e(
         "Rendimiento del efectivo en dólares",
@@ -1555,6 +1730,7 @@ def todo(strategies: dict) -> dict:
         "conceptos": CONCEPTOS,
         "metricas": METRICAS,
         "ajustes": AJUSTES,
+        "bcra": VARIABLES_BCRA,
         "parametros": params,
         "estrategias": todas(strategies),
         "paginas": PAGINAS,

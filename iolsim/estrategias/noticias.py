@@ -99,7 +99,7 @@ class MomentumNoticias(Strategy):
         p = self.params
         held = ctx.state.setdefault("dias", {})
         for s in self.universe:
-            if len(ctx.history(s, 60)) < 60:
+            if ctx.ruedas(s) < 60:
                 continue
             sig, thr = self._signal(ctx, s)
             if ctx.position(s) > 0:
@@ -166,7 +166,7 @@ class FiltroRiesgoPais(Strategy):
         ctx.state["ruedas"] = n + 1
         if n % p["cada"]:
             return
-        rp = ctx.serie("macro:riesgo_pais").dropna()
+        rp = ctx.serie_por_rueda("macro:riesgo_pais")
         if len(rp) < p["media"]:
             return
         ratio = rp.iloc[-1] / rp.tail(p["media"]).mean() - 1
@@ -239,8 +239,8 @@ class TendenciaConFiltroMacro(Strategy):
         if n % 5:
             return
         rp, mep = (
-            ctx.serie("macro:riesgo_pais", 30).dropna(),
-            ctx.serie("macro:dolar_mep", 30).dropna(),
+            ctx.serie_por_rueda("macro:riesgo_pais", 30),
+            ctx.serie_por_rueda("macro:dolar_mep", 30),
         )
         bad = False
         if len(rp) >= 21 and rp.iloc[-1] / rp.iloc[-21] - 1 > p["riesgo_max"]:
@@ -249,7 +249,7 @@ class TendenciaConFiltroMacro(Strategy):
             bad = True
         trend = []
         for s in self.universe:
-            if len(ctx.history(s, 160)) < 160:
+            if ctx.ruedas(s) < 160:
                 continue
             f = ctx.computed_last(s, "ema_50", lambda c: ind.ema(c, 50), usd=True)
             sl = ctx.computed_last(s, "ema_150", lambda c: ind.ema(c, 150), usd=True)

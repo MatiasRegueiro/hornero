@@ -38,6 +38,7 @@ import numpy as np
 import pandas as pd
 
 from . import ml
+from .data import velas_en_dolares
 from .fuentes import MERCADO_COLS, macro_features_from
 from .seguridad import check_fingerprints, safe_child, write_fingerprints
 
@@ -77,10 +78,10 @@ def folder() -> Path:
 # ---- atributos -------------------------------------------------------
 def macro_series_needed(groups) -> list[str]:
     """Series macro que piden los grupos de datos."""
-    from .fuentes import SERIES
+    from .fuentes import SERIES_DE_MODELOS
 
     need = []
-    for sid in SERIES:
+    for sid in SERIES_DE_MODELOS:
         is_market = sid.startswith(MERCADO_COLS)
         if ("mercado" in groups and is_market) or ("macro" in groups and not is_market):
             need.append(sid)
@@ -165,14 +166,20 @@ def build_dataset(
     macro: dict[str, pd.Series] | None = None,
     news: dict[str, pd.DataFrame] | None = None,
     min_history: int = 260,
+    mep: pd.Series | None = None,
+    en_dolares=(),
 ) -> pd.DataFrame:
     """Tabla con una fila por especie y rueda.
 
     Columnas: atributos, etiqueta, fin de la etiqueta y retorno futuro.
+    Los precios en pesos se pasan a dólares con `mep`; `en_dolares` son
+    las especies que ya cotizan en dólares.
     """
     frames = []
     for s in symbols:
         df = data.get(s.upper())
+        if df is not None and mep is not None and s.upper() not in en_dolares:
+            df = velas_en_dolares(df, mep)
         if df is None or len(df) < min_history:
             continue
         f = features_for_symbol(df, groups, macro, (news or {}).get(s.upper()))
@@ -624,6 +631,7 @@ def train(
         "tipo": kind,
         "tipo_nombre": TIPOS[kind],
         "grupos": list(groups),
+        "moneda": "USD",  # se entrena con precios en dólares MEP
         "horizonte": horizon,
         "barrera": barrier,
         "especies": symbols,

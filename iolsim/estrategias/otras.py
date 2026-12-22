@@ -6,8 +6,8 @@ from typing import override
 import numpy as np
 import pandas as pd
 
+from .. import calendario, ml
 from .. import indicators as ind
-from .. import ml
 from ..instruments import Instrument
 from ..options import bs_price
 from ..strategy import Strategy
@@ -37,7 +37,7 @@ class CambioDeMes(Strategy):
         "compra en la apertura de la última rueda del mes, y con `despues` = 3 se vende en la "
         "apertura de "
         "la cuarta rueda del mes nuevo.",
-        "Las ruedas que faltan se cuentan con días hábiles (no conoce los feriados de antemano).",
+        "Las ruedas que faltan se cuentan con el calendario de feriados de BYMA.",
         "Peso igual entre las especies del universo.",
     ]
     sources = [
@@ -57,8 +57,8 @@ class CambioDeMes(Strategy):
     def on_close(self, ctx):
         p = self.params
         d = ctx.date
-        days = pd.bdate_range(d, d + pd.offsets.MonthEnd(0))
-        left = len(days) - 1  # ruedas hábiles que quedan en el mes (aprox.)
+        # el calendario de feriados se conoce de antemano
+        left = len(calendario.ruedas(d, d + pd.offsets.MonthEnd(0))) - 1
         st = ctx.state
         if st.get("mes_actual") != (d.year, d.month):
             st["mes_actual"], st["rueda_del_mes"] = (d.year, d.month), 0
@@ -90,6 +90,8 @@ class ClasificadorML(Strategy):
         "indicadores, mercados globales, datos de Argentina y noticias."
     )
     rules = [
+        "Aprende y decide con precios en dólares MEP: en pesos, la inflación hace que casi todo "
+        "parezca una buena compra.",
         "Etiquetas por triple barrera: ±`barrera` × volatilidad, vencimiento a `horizonte` "
         "ruedas.",
         "Sin modelo guardado: reentrena cada `reentrenar` ruedas con datos purgados (sin "
@@ -152,6 +154,12 @@ class ClasificadorML(Strategy):
             except (FileNotFoundError, ValueError, RuntimeError) as e:
                 raise ValueError(str(e)) from None
             m = self._saved.meta
+            if m.get("moneda") != "USD":
+                raise ValueError(
+                    f"El modelo «{m['nombre']}» se entrenó con precios en pesos, donde la "
+                    "inflación infla los casos buenos. Entrenalo de nuevo: ahora aprende en "
+                    "dólares."
+                )
             self.params.update(
                 {
                     "horizonte": m["horizonte"],
@@ -208,6 +216,7 @@ class ClasificadorML(Strategy):
     def initialize(self, ctx):
         self._model = None
         self._last_train = None
+        self._tandas: dict[str, pd.Series] = {}
         if self._saved is not None:
             ctx.log(
                 f"Uso el modelo guardado «{self._saved.meta['nombre']}» "
@@ -216,7 +225,8 @@ class ClasificadorML(Strategy):
                 f"esa fecha no opero."
             )
 
-    def _trend(self, df):
+    @staticmethod
+    def _trend(df):
         return ind.ema(df["close"], 50) > ind.ema(df["close"], 100)
 
     def _features(self, ctx, s):
@@ -230,7 +240,7 @@ class ClasificadorML(Strategy):
             news = pd.DataFrame({k: v for k, v in cols.items() if v is not None})
         key = "ml_atributos_" + "_".join(groups)
         return ctx.computed(
-            s, key, lambda df: modelos.features_for_symbol(df, groups, macro, news)
+            s, key, lambda df: modelos.features_for_symbol(df, groups, macro, news), usd="velas"
         )
 
     def _train(self, ctx):
@@ -238,11 +248,14 @@ class ClasificadorML(Strategy):
         h, b, embargo = p["horizonte"], p["barrera"], 5
         xs, ys, ws = [], [], []
         for s in self.universe:
-            if len(ctx.history(s, 260)) < 260:
+            if ctx.ruedas(s) < 260:
                 continue
             f = self._features(ctx, s)
             tb = ctx.computed(
-                s, f"triple_barrera_{h}_{b}", lambda df: ml.triple_barrier(df, h, b, b)
+                s,
+                f"triple_barrera_{h}_{b}",
+                lambda df: ml.triple_barrier(df, h, b, b),
+                usd="velas",
             )
             if len(tb) <= embargo + 1:
                 continue
@@ -252,7 +265,7 @@ class ClasificadorML(Strategy):
             ok = tb["label"].notna() & (tb["end"] < cutoff)
             if p["modo"] == "meta":
                 ok &= (
-                    ctx.computed(s, "tendencia_50_100", self._trend)
+                    ctx.computed(s, "tendencia_50_100", self._trend, usd="velas")
                     .reindex(tb.index)
                     .fillna(False)
                     .astype(bool)
@@ -275,6 +288,7 @@ class ClasificadorML(Strategy):
                 ml.make_model(p["modelo"]), x.to_numpy(), y.to_numpy(), w.to_numpy()
             )
             self._last_train = ctx.date
+            self._tandas = {}  # las predicciones del modelo anterior ya no sirven
             ctx.log(
                 f"Modelo reentrenado con {len(x)} observaciones ({pct(y.mean(), 0)} positivas)"
             )
@@ -282,7 +296,7 @@ class ClasificadorML(Strategy):
     def _probabilities(self, ctx) -> dict[str, float]:
         out = {}
         for s in self.universe:
-            if len(ctx.history(s, 260)) < 260:
+            if ctx.ruedas(s) < 260:
                 continue
             f = self._features(ctx, s)
             if self._saved is not None:
@@ -290,10 +304,32 @@ class ClasificadorML(Strategy):
                 if prob is not None:
                     out[s] = prob
                 continue
-            row = f.iloc[-1].reindex(self._cols)
-            if not row.isna().any():
-                out[s] = float(self._model.predict_proba(row.to_numpy()[None, :])[0, 1])
+            if s not in self._tandas:
+                self._tandas[s] = self._predecir(ctx, s)
+            prob = self._tandas[s].get(f.index[-1])
+            if prob is not None:
+                out[s] = float(prob)
         return out
+
+    def _predecir(self, ctx, s) -> pd.Series:
+        """Probabilidad de cada rueda hasta el próximo entrenamiento.
+
+        Cada fila usa solo datos de su propia rueda y de las anteriores,
+        así que pedirlas todas juntas da lo mismo que de a una, y es
+        cientos de veces más rápido.
+        """
+        self._features(ctx, s)
+        todas = ctx.toda(s, "ml_atributos_" + "_".join(self.groups), usd="velas")
+        hasta = ctx.date + pd.Timedelta(days=2 * self.params["reentrenar"] + 30)
+        # la última rueda de la especie puede ser anterior a hoy
+        f = (
+            todas.loc[ctx.date - pd.Timedelta(days=15) : hasta]
+            .reindex(columns=self._cols)
+            .dropna()
+        )
+        if f.empty:
+            return pd.Series(dtype=float)
+        return pd.Series(self._model.predict_proba(f.to_numpy())[:, 1], index=f.index)
 
     @override
     def on_close(self, ctx):
@@ -313,7 +349,7 @@ class ClasificadorML(Strategy):
         w_max = p["exposicion"] / len(self.universe)
         for s, prob in self._probabilities(ctx).items():
             primary = (
-                bool(ctx.computed_last(s, "tendencia_50_100", self._trend))
+                bool(ctx.computed_last(s, "tendencia_50_100", self._trend, usd="velas"))
                 if p["modo"] == "meta"
                 else True
             )

@@ -6,9 +6,10 @@ backtest y el paper no muestren eso como una pérdida, lo cobrado se
 acredita en el efectivo en dólares (estas ON pagan en dólares).
 
 Cronogramas tomados del análisis de renta fija de IOL (noviembre de
-2026). Los importes son por cada 100 de valor nominal original, que es
-como cotizan en BYMA. Para una ON que no esté acá, el programa avisa que
-el resultado no incluye sus cupones.
+2026), con la tasa exacta de cada emisión: IOL la informa redondeada a
+un decimal. Los importes son por cada 100 de valor nominal original, que
+es como cotizan en BYMA. Para una ON que no esté acá, el programa avisa
+que el resultado no incluye sus cupones.
 """
 
 from __future__ import annotations
@@ -21,19 +22,19 @@ from datetime import date
 CRONOGRAMAS: dict[str, dict] = {
     "YMCXO": {
         "nombre": "YPF 8,75 % 2031",
-        "tasa": 0.088,
+        "tasa": 0.0875,
         "emision": "2024-09-11",
         "amortiza": {"2029-09-11": 20, "2030-09-11": 20, "2031-09-11": 60},
     },
     "YM34O": {
         "nombre": "YPF 8,25 % 2034",
-        "tasa": 0.083,
+        "tasa": 0.0825,
         "emision": "2025-01-17",
         "amortiza": {"2032-01-17": 30, "2033-01-17": 30, "2034-01-17": 40},
     },
     "MGCOO": {
-        "nombre": "Pampa Energía 7,9 % 2034",
-        "tasa": 0.079,
+        "nombre": "Pampa Energía 7,875 % 2034",
+        "tasa": 0.07875,
         "emision": "2024-12-16",
         "amortiza": {"2034-12-16": 100},
     },

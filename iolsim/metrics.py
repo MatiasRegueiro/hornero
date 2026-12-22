@@ -8,6 +8,8 @@ from statistics import NormalDist
 import numpy as np
 import pandas as pd
 
+from .portfolio import DOLAR
+
 TRADING_DAYS = 252
 EULER_GAMMA = 0.5772156649015329
 _N = NormalDist()
@@ -120,7 +122,7 @@ def trade_stats(fills: pd.DataFrame, equity: pd.DataFrame) -> dict:
     if fills is None or fills.empty:
         return {"ejecuciones": 0}
     f = fills.copy()
-    sells = f[f["side"] == "sell"]
+    sells = f[(f["side"] == "sell") & (f["symbol"] != DOLAR)]
     mep_by_day = equity["mep"]
     f["day"] = pd.to_datetime(f["date"])
     days = pd.DatetimeIndex(f["day"].unique())

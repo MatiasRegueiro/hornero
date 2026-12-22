@@ -11,6 +11,9 @@ Cada corrida (ideal: una vez por día con el mercado abierto):
      libro nivel por nivel);
   4. valúa la cartera con los últimos precios y guarda todo en
      paper/<estrategia>/.
+Antes de todo eso, si una especie en cartera tuvo un split o un cambio
+de ratio, ajusta la cantidad: 14 CEDEARs que se dividen 10 a 1 pasan a
+ser 140. Y no deja que dos corridas usen la misma cuenta a la vez.
 Nunca se envía una orden real: el cliente de IOL no tiene esa función.
 """
 
@@ -25,11 +28,21 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import cupones, efectivo
+from .archivos import candado, escribir
 from .config import Config
 from .costs import CostModel
-from .data import ART, BarStore, mep_series
+from .data import ART, BarStore, apply_splits, mep_series, split_events
 from .instruments import InstrumentRegistry
-from .portfolio import EPS, Fill, Order, Portfolio, execute
+from .portfolio import (
+    DOLAR,
+    EPS,
+    Order,
+    Portfolio,
+    ejecutar_dolar,
+    execute,
+    orden_de_ejecucion,
+)
 from .strategy import Context, Strategy
 from .textos import num
 
@@ -121,9 +134,7 @@ class PaperAccount:
 
     def save(self, st: dict) -> None:
         """Guarda el estado de la cuenta."""
-        tmp = self.state_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(st, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
-        tmp.replace(self.state_path)
+        escribir(self.state_path, json.dumps(st, indent=1, ensure_ascii=False, default=str))
 
     def append_csv(self, name: str, rows: list[dict]) -> None:
         """Agrega filas a un CSV de la cuenta."""
@@ -222,8 +233,21 @@ class PaperTrader:
                 self._say(msg)
 
     def run(self, today: date | None = None, source=None, update: bool = True) -> dict:
-        """Ejecuta las órdenes pendientes y genera las nuevas."""
-        today = today or datetime.now(ART).date()
+        """Ejecuta las órdenes pendientes y genera las nuevas.
+
+        Una sola corrida a la vez por cuenta: la tarea programada y el
+        botón «Correr ahora» podían pisarse y duplicar compras.
+        """
+        nombre = f"La cuenta «{self.acct.folder.name}»"
+        with candado(self.acct.folder / "corriendo.lock", nombre):
+            return self._correr(today or datetime.now(ART).date(), source, update)
+
+    def _correr(self, today: date, source, update: bool) -> dict:
+        if not self.s.paper_ok:
+            raise RuntimeError(
+                f"La estrategia «{self.s.name}» usa precios estimados y no se puede correr en "
+                "paper"
+            )
         if update:
             self.update_data(today)
         data, missing = self.store.load_many(self.symbols)
@@ -233,11 +257,63 @@ class PaperTrader:
             )
         cutoff = pd.Timestamp(today)
         past = {k: v[v.index < cutoff] for k, v in data.items()}  # solo ruedas ya cerradas
-        if not self.s.paper_ok:
-            raise RuntimeError(
-                f"La estrategia «{self.s.name}» usa precios estimados y no se puede correr en "
-                f"paper"
-            )
+        if source is None:
+            if self.simulated:
+                source = SimulatedSource(data, cutoff, self.cfg, self.reg)
+            else:
+                source = LiveSource(self.client, self.store.market, self.cfg["ejecucion"]["plazo"])
+        st = self._estado()
+        pf = Portfolio.from_dict(st["portfolio"])
+        pending = [Order.from_dict(o) for o in st["pending"]]
+        if not self.simulated:  # las velas del simulado ya vienen todas ajustadas
+            self._ajustar_splits(st, pf, pending, data, past, source, today)
+        self._acreditar(st, pf, today)
+        closes = {
+            s: (float(df["close"].iloc[-1]) if not df.empty else float("nan"))
+            for s, df in past.items()
+        }
+        mep_hist = mep_series(past, *self.mep_pair)
+        if mep_hist.empty:
+            raise RuntimeError("No pude calcular el dólar MEP: faltan velas del par de bonos")
+        pending, order_rows = self._senal(st, pf, pending, past, closes, mep_hist)
+        mep = self._mep_ahora(source, closes, float(mep_hist.iloc[-1]))
+        fills, pending, listas = self._ejecutar(pending, pf, source, closes, mep, today)
+        order_rows += listas
+
+        prices = {s: self._precio(source, s) or closes.get(s) for s in pf.positions}
+        eq = pf.equity_ars(prices, self.reg, mep)
+        now = datetime.now(ART)
+        eq_row = {
+            "fecha": str(today),
+            "hora": now.strftime("%H:%M:%S"),
+            "patrimonio_ars": round(eq, 2),
+            "patrimonio_usd": round(eq / mep, 2),
+            "mep": round(mep, 4),
+            "efectivo_ars": round(pf.cash["ARS"], 2),
+            "efectivo_usd": round(pf.cash["USD"], 2),
+            "posiciones": json.dumps({k: v.qty for k, v in pf.positions.items()}),
+        }
+        st["portfolio"] = pf.to_dict()
+        st["pending"] = [o.to_dict() for o in pending]
+        st["runs"] = int(st.get("runs", 0)) + 1
+        st["last_run"] = now.isoformat()
+        st["last_run_date"] = str(today)
+        self.acct.append_csv("operaciones.csv", [f.__dict__ for f in fills])
+        self.acct.append_csv("ordenes.csv", order_rows)
+        self.acct.append_csv("patrimonio.csv", [eq_row])
+        self.acct.save(st)
+        self._say(
+            f"Patrimonio: ARS {num(eq, 0)} | USD MEP {num(eq / mep)} | pendientes {len(pending)}"
+        )
+        return {
+            "fills": fills,
+            "equity": eq_row,
+            "pending": pending,
+            "messages": list(self.messages),
+        }
+
+    def _estado(self) -> dict:
+        """Estado de la cuenta, nuevo o guardado."""
         st = self.acct.load() if self.acct.exists() else self._new_state()
         if st.get("strategy") != self.s.id:
             raise RuntimeError(
@@ -249,53 +325,113 @@ class PaperTrader:
                 "La cartera sigue; si querés empezar de cero borrá la carpeta."
             )
             st["params"] = dict(self.s.params)
-        pf = Portfolio.from_dict(st["portfolio"])
-        # rendimiento del efectivo ocioso entre corridas (igual que en
-        # el backtest)
-        if st.get("last_run_date"):
-            days = (today - date.fromisoformat(st["last_run_date"])).days
-            acc = self.cfg["cuenta"]
-            from .backtest import cash_rate_series
+        return st
 
-            badlar = cash_rate_series(self.cfg, self.series)
-            for ccy, key in (
-                ("ARS", "rendimiento_efectivo_ars_tna"),
-                ("USD", "rendimiento_efectivo_usd_tna"),
-            ):
-                r = float(acc[key])
-                if ccy == "ARS" and badlar is not None:
-                    r = float(badlar.iloc[-1])  # la BADLAR más reciente
-                if r and days > 0 and pf.cash.get(ccy, 0) > 0:
-                    pf.cash[ccy] *= 1 + r * days / 365
-            from . import cupones
+    def _acreditar(self, st: dict, pf: Portfolio, today: date) -> None:
+        """Suma lo que rindió el efectivo y los cupones cobrados."""
+        if not st.get("last_run_date"):
+            return
+        antes = date.fromisoformat(st["last_run_date"])
+        if today <= antes:
+            return
+        for moneda, r in efectivo.armar(self.cfg, self.series, antes, self.s.mensual).items():
+            if pf.cash.get(moneda, 0) > 0:
+                pf.cash[moneda] *= r.factor(antes, today)
+        for c in cupones.acreditar(pf, antes, today):
+            self._say(
+                f"Cobro de {c['especie']} del {c['fecha']}: US$ {num(c['dolares'])} (cupón o "
+                "amortización)"
+            )
 
-            for c in cupones.acreditar(pf, date.fromisoformat(st["last_run_date"]), today):
-                self._say(
-                    f"Cobro de {c['especie']} del {c['fecha']}: US$ {c['dolares']:.2f} (cupón o "
-                    f"amortización)"
-                )
-        pending = [Order.from_dict(o) for o in st["pending"]]
-        counter = {"n": int(st["next_order_id"])}
+    @staticmethod
+    def _precio(source, symbol: str) -> float | None:
+        try:
+            return source.last(symbol)
+        except Exception as e:  # noqa: BLE001 - sin precio en vivo se usa el último cierre
+            log.debug("Sin precio de %s: %s", symbol, type(e).__name__)
+            return None
 
-        def next_id():
-            counter["n"] += 1
-            return counter["n"] - 1
+    def _splits_de_hoy(self, past: dict, simbolos, source, today: date) -> dict:
+        """Splits que ya se ven en el precio en vivo y no en velas."""
+        vivos = {}
+        for s in simbolos:
+            px = self._precio(source, s)
+            if px and len(past[s]):
+                vivos[s] = px
+        saltos = {s: px / float(past[s]["close"].iloc[-1]) - 1 for s, px in vivos.items()}
+        out = {}
+        for s, px in vivos.items():
+            tipo = self.reg.get(s).kind
+            cierre = past[s]["close"].iloc[-1:]
+            serie = pd.concat([cierre, pd.Series({pd.Timestamp(today): px})])
+            otras = [v for k, v in saltos.items() if k != s and self.reg.get(k).kind == "accion"]
+            mercado = None
+            if len(otras) >= 2:
+                mercado = pd.Series({pd.Timestamp(today): float(pd.Series(otras).median())})
+            eventos = split_events(serie.to_frame("close"), tipo, mercado)
+            if eventos:
+                out[s] = eventos
+        return out
 
-        # última rueda cerrada disponible para el universo
-        last_days = [
-            past[s.upper()].index.max() for s in self.s.universe if not past[s.upper()].empty
-        ]
-        if not last_days:
+    def _ajustar_splits(self, st, pf, pending, data, past, source, today: date) -> None:
+        """Pasa la tenencia a la escala nueva después de un split.
+
+        Mira las velas desde la última corrida y el precio en vivo de
+        hoy. `st["splits"]` recuerda los ya aplicados.
+        """
+        aplicados = st.setdefault("splits", {})
+        desde = pd.Timestamp(st.get("last_run_date") or today)
+        interesan = {s for s in set(pf.positions) | {o.symbol for o in pending} if s in past}
+        sin_vela = [s for s in self.symbols if pd.Timestamp(today) not in data[s].index]
+        en_vivo = self._splits_de_hoy(past, sin_vela, source, today)
+        for s in self.symbols:
+            for d, f in list(data[s].attrs.get("splits", [])) + en_vivo.get(s, []):
+                clave = str(d.date())
+                if d < desde or clave in aplicados.get(s, []):
+                    continue
+                aplicados.setdefault(s, []).append(clave)
+                if s in en_vivo:  # las velas anteriores todavía están en la escala vieja
+                    past[s] = apply_splits(past[s], [(d, f)])
+                if s not in interesan or not st.get("last_run_date"):
+                    continue
+                pos = pf.positions.get(s)
+                if pos:
+                    antes, pos.qty = pos.qty, pos.qty / f
+                    self._say(
+                        f"{s} cambió de escala el {d:%d/%m/%Y} (split o cambio de ratio): tus "
+                        f"{antes:g} pasaron a {pos.qty:g}. El valor es el mismo."
+                    )
+                for o in pending:
+                    if o.symbol == s:
+                        o.qty, o.filled_qty = o.qty / f, o.filled_qty / f
+
+    def _senal(self, st, pf, pending, past, closes, mep_hist) -> tuple[list, list]:
+        """Si hay una rueda nueva cerrada, pide señales nuevas.
+
+        Devuelve las órdenes pendientes y las que vencieron.
+        """
+        cerradas = [past[s.upper()].index for s in self.s.universe if len(past[s.upper()])]
+        if not cerradas:
             raise RuntimeError("No hay ruedas cerradas anteriores a hoy en los datos")
-        signal_day = max(last_days)
-        closes = {
-            s: (float(df["close"].iloc[-1]) if not df.empty else float("nan"))
-            for s, df in past.items()
-        }
-        mep_hist = mep_series(past, *self.mep_pair)
-        if mep_hist.empty:
-            raise RuntimeError("No pude calcular el dólar MEP: faltan velas del par de bonos")
-        mep_close = float(mep_hist[mep_hist.index <= signal_day].iloc[-1])
+        signal_day = max(i.max() for i in cerradas)
+        last_sig = pd.Timestamp(st["last_signal_date"]) if st["last_signal_date"] else None
+        if last_sig is not None and signal_day <= last_sig:
+            self._say(
+                f"Sin rueda nueva desde {last_sig.date()}: solo reintento pendientes "
+                f"({len(pending)})"
+            )
+            return pending, []
+        rows = []
+        for o in pending:  # lo que no se ejecutó en su rueda se cancela, como en el backtest
+            o.status = "cancelled" if o.filled_qty <= EPS else "partial"
+            o.note = o.note or "venció sin ejecutarse"
+            rows.append(o.to_dict())
+        if pending:
+            self._say(f"Vencieron {len(pending)} orden(es) de la señal del {last_sig.date()}")
+
+        def next_id() -> int:
+            st["next_order_id"] = int(st["next_order_id"]) + 1
+            return st["next_order_id"] - 1
 
         logs: list[str] = []
         ctx = Context(
@@ -310,150 +446,88 @@ class PaperTrader:
             mep_hist,
             self.series,
         )
-        last_sig = pd.Timestamp(st["last_signal_date"]) if st["last_signal_date"] else None
-        order_rows = []
-        if last_sig is None or signal_day > last_sig:
-            for (
-                o
-            ) in pending:  # lo que no se ejecutó en su rueda se cancela (igual que el backtest)
-                o.status = "cancelled" if o.filled_qty <= EPS else "partial"
-                o.note = o.note or "venció sin ejecutarse"
-                order_rows.append(o.to_dict())
-            if pending:
-                self._say(f"Vencieron {len(pending)} orden(es) de la señal del {last_sig.date()}")
-            pending = []
-            ctx._set(signal_day, closes, mep_close)
-            self.s.initialize(ctx)
-            self.s.on_close(ctx)
-            pending = ctx._take_orders()
-            st["last_signal_date"] = str(signal_day.date())
-            detalle = (
-                ", ".join(
-                    f"{'compra' if o.side == 'buy' else 'venta'} {abs(o.qty):g} {o.symbol}"
-                    for o in pending
-                )
-                or "sin órdenes"
-            )
-            self._say(f"Señal con cierre del {signal_day.date()}: {detalle}")
-        else:
-            self._say(
-                f"Sin rueda nueva desde {last_sig.date()}: solo reintento pendientes "
-                f"({len(pending)})"
-            )
-        for m in logs:
+        ctx.exige_liquidez = self.s.exige_liquidez
+        ctx._set(signal_day, closes, float(mep_hist[mep_hist.index <= signal_day].iloc[-1]))
+        self.s.initialize(ctx)
+        self.s.on_close(ctx)
+        pending = ctx._take_orders()
+        st["last_signal_date"] = str(signal_day.date())
+        detalle = ", ".join(
+            f"{'compra' if o.side == 'buy' else 'venta'} {abs(o.qty):g} {o.symbol}"
+            for o in pending
+        )
+        self._say(f"Señal con cierre del {signal_day.date()}: {detalle or 'sin órdenes'}")
+        for m in [*logs, *ctx.avisos]:
             self._say(f"[estrategia] {m}")
+        return pending, rows
 
-        # ejecución contra el libro
-        if source is None:
-            if self.simulated:
-                source = SimulatedSource(data, cutoff, self.cfg, self.reg)
-            else:
-                source = LiveSource(self.client, self.store.market, self.cfg["ejecucion"]["plazo"])
-        fills: list[Fill] = []
-        policy = self.cfg["paper"]["sin_puntas"]
-        slip = self.cfg["ejecucion"]["slippage_bps"]
-        still = []
-        for o in sorted(pending, key=lambda x: 0 if x.side == "sell" else 1):
+    def _mep_ahora(self, source, closes: dict, mep_close: float) -> float:
+        """Dólar MEP con los precios de ahora, si son razonables."""
+        pesos, dolares = (self._precio(source, s) or closes.get(s) for s in self.mep_pair)
+        mep = pesos / dolares if pesos and dolares else mep_close
+        if 0.5 < mep / mep_close < 1.5:
+            return mep
+        self._say(
+            f"AVISO: MEP en vivo {num(mep)} muy distinto del de cierre {num(mep_close)}; uso el "
+            "de cierre"
+        )
+        return mep_close
+
+    def _puntas(self, o: Order, source, closes: dict) -> list[tuple[float, float]]:
+        """Niveles del libro contra los que se ejecuta una orden."""
+        try:
+            bids, asks = source.book(o.symbol)
+        except Exception as e:  # noqa: BLE001
+            self._say(f"AVISO: no pude leer puntas de {o.symbol}: {e}")
+            bids, asks = [], []
+        levels = asks if o.side == "buy" else bids
+        if levels or self.cfg["paper"]["sin_puntas"] != "ultimo_precio":
+            return levels
+        px = self._precio(source, o.symbol) or closes.get(o.symbol)
+        if not px:
+            return []
+        s = float(self.cfg["ejecucion"]["slippage_bps"].get(self.reg.get(o.symbol).kind, 0)) / 1e4
+        return [(px * (1 + s) if o.side == "buy" else px * (1 - s), math.inf)]
+
+    def _ejecutar(self, pending, pf, source, closes, mep: float, today: date) -> tuple:
+        """Ejecuta contra el libro, nivel por nivel.
+
+        Devuelve las ejecuciones, las órdenes que siguen pendientes y
+        las que se completaron.
+        """
+        origen = "paper-sim" if self.simulated else "paper"
+        fills, siguen, listas = [], [], []
+        for o in sorted(pending, key=orden_de_ejecucion):
+            if o.symbol == DOLAR:
+                bono = self.reg.get(self.mep_pair[0])
+                slip = float(self.cfg["ejecucion"]["slippage_bps"].get(bono.kind, 0)) / 1e4
+                f = ejecutar_dolar(o, bono, mep, slip, pf, self.costs, today, origen)
+                fills += [f] if f else []
+                listas.append(o.to_dict())
+                continue
             inst = self.reg.get(o.symbol)
-            try:
-                bids, asks = source.book(o.symbol)
-            except Exception as e:  # noqa: BLE001
-                self._say(f"AVISO: no pude leer puntas de {o.symbol}: {e}")
-                bids, asks = [], []
-            levels = asks if o.side == "buy" else bids
-            if not levels and policy == "ultimo_precio":
-                px = source.last(o.symbol) or closes.get(o.symbol)
-                if px:
-                    s = float(slip.get(inst.kind, 0)) / 1e4
-                    levels = [(px * (1 + s) if o.side == "buy" else px * (1 - s), math.inf)]
+            levels = self._puntas(o, source, closes)
             for px, size in levels:
                 if o.remaining <= EPS:
                     break
-                if o.limit is not None and (
-                    (o.side == "buy" and px > o.limit) or (o.side == "sell" and px < o.limit)
-                ):
+                if o.limit is not None and (px > o.limit if o.side == "buy" else px < o.limit):
                     break
-                f = execute(
-                    o,
-                    inst,
-                    px,
-                    size,
-                    pf,
-                    self.costs,
-                    today,
-                    "paper-sim" if self.simulated else "paper",
-                )
+                f = execute(o, inst, px, size, pf, self.costs, today, origen)
                 if f is None:
                     break
                 fills.append(f)
             if o.remaining > EPS:
                 if not levels:
                     o.note = "sin puntas: se reintenta en la próxima corrida"
-                still.append(o)
+                siguen.append(o)
             else:
-                order_rows.append(o.to_dict())
-        pending = still
+                listas.append(o.to_dict())
         for f in fills:
             self._say(
                 f"EJECUTADA {'compra' if f.side == 'buy' else 'venta'} {f.qty:g} {f.symbol} a "
-                f"{num(f.price)} {f.currency} "
-                f"(costos {num(f.costs)})"
+                f"{num(f.price)} {f.currency} (costos {num(f.costs)})"
             )
-
-        # valuación
-        prices = {}
-        for sym in set(pf.positions) | set(self.mep_pair):
-            px = None
-            try:
-                px = source.last(sym)
-            except Exception:  # noqa: BLE001
-                px = None
-            prices[sym] = px or closes.get(sym)
-        mep_now = (
-            prices[self.mep_pair[0]] / prices[self.mep_pair[1]]
-            if prices.get(self.mep_pair[0]) and prices.get(self.mep_pair[1])
-            else mep_close
-        )
-        if not (0.5 < mep_now / mep_close < 1.5):
-            self._say(
-                f"AVISO: MEP en vivo {num(mep_now)} muy distinto del de cierre {num(mep_close)}; "
-                f"uso el de cierre"
-            )
-            mep_now = mep_close
-        eq = pf.equity_ars(prices, self.reg, mep_now)
-        now = datetime.now(ART)
-        eq_row = {
-            "fecha": str(today),
-            "hora": now.strftime("%H:%M:%S"),
-            "patrimonio_ars": round(eq, 2),
-            "patrimonio_usd": round(eq / mep_now, 2),
-            "mep": round(mep_now, 4),
-            "efectivo_ars": round(pf.cash["ARS"], 2),
-            "efectivo_usd": round(pf.cash["USD"], 2),
-            "posiciones": json.dumps({k: v.qty for k, v in pf.positions.items()}),
-        }
-
-        # guardar
-        st["portfolio"] = pf.to_dict()
-        st["pending"] = [o.to_dict() for o in pending]
-        st["next_order_id"] = counter["n"]
-        st["runs"] = int(st.get("runs", 0)) + 1
-        st["last_run"] = now.isoformat()
-        st["last_run_date"] = str(today)
-        self.acct.append_csv("operaciones.csv", [f.__dict__ for f in fills])
-        self.acct.append_csv("ordenes.csv", order_rows)
-        self.acct.append_csv("patrimonio.csv", [eq_row])
-        self.acct.save(st)
-        self._say(
-            f"Patrimonio: ARS {num(eq, 0)} | USD MEP {num(eq / mep_now)} | pendientes "
-            f"{len(pending)}"
-        )
-        return {
-            "fills": fills,
-            "equity": eq_row,
-            "pending": pending,
-            "messages": list(self.messages),
-        }
+        return fills, siguen, listas
 
 
 def replay(

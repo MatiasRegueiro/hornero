@@ -20,9 +20,16 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import calendario
+from . import indicators as ind
 from .costs import CostModel
+from .data import velas_en_dolares
 from .instruments import InstrumentRegistry
-from .portfolio import EPS, Order, Portfolio
+from .portfolio import DOLAR, EPS, Order, Portfolio
+
+# Una especie es líquida si operó al menos 15 de las últimas 20 ruedas:
+# con el precio congelado parece «poco volátil» y no se podría comprar
+RUEDAS_LIQUIDEZ, MINIMO_OPERADAS = 20, 15
 
 
 class Strategy:
@@ -53,6 +60,8 @@ class Strategy:
     main_params: tuple | dict | None = None
     paper_ok: bool = True  # False si usa instrumentos que no se pueden operar en paper
     approximate: bool = False  # True si el backtest usa precios estimados (p. ej. opciones)
+    exige_liquidez: bool = True  # False: carteras que compran y mantienen, operen lo que operen
+    mensual: bool = False  # opera una vez por mes o menos: puede usar plazo fijo
     nivel: str = "intermedio"  # principiante, intermedio o avanzado (para orientar al usuario)
 
     def __init__(self, universe: list[str] | None = None, **overrides):
@@ -290,13 +299,32 @@ class Context:
         self.mep: float = float("nan")
         self._prices: dict[str, float] = {}
         self._orders: list[Order] = []
+        self.exige_liquidez = False  # el motor lo toma de la estrategia
+        self.sin_liquidez: dict[str, int] = {}  # compras que se descartaron, por especie
+        self.avisos: list[str] = []  # lo que tiene que ver el usuario junto al resultado
         self.cash_flows: list[dict] = []
         self._cache: dict = {}
+        self._fechas: dict[int, tuple] = {}
+        self._ultimos: dict[tuple, tuple] = {}
+        self._hoy = 0
 
     # ---- uso interno del motor ---------------------------------------
     def _set(self, day: pd.Timestamp, prices: dict[str, float], mep: float) -> None:
         self.date, self._prices, self.mep = day, prices, mep
         self._orders = []
+        self._hoy = day.as_unit("ns").value
+
+    def _hasta(self, indice: pd.DatetimeIndex) -> int:
+        """Cuántas fechas del índice hay hasta hoy inclusive.
+
+        Es la cuenta que más se repite: se hace sobre los enteros del
+        índice, que es unas veinte veces más rápido que con pandas.
+        """
+        k = id(indice)
+        guardado = self._fechas.get(k)
+        if guardado is None:  # guarda también el índice: así su id no se reusa
+            guardado = self._fechas[k] = (indice.as_unit("ns").asi8, indice)
+        return int(guardado[0].searchsorted(self._hoy, side="right"))
 
     def _take_orders(self) -> list[Order]:
         out, self._orders = self._orders, []
@@ -313,7 +341,27 @@ class Context:
             raise KeyError(
                 f"No hay datos de la serie «{name}». Descargala desde Datos o Noticias."
             )
-        end = s.index.searchsorted(self.date, side="right")
+        end = self._hasta(s.index)
+        return s.iloc[max(0, end - n) if n else 0 : end]
+
+    def serie_por_rueda(self, name: str, n: int | None = None) -> pd.Series:
+        """Serie externa con un valor por rueda, hasta hoy inclusive.
+
+        Las del dólar y el riesgo país traen también fines de semana y
+        feriados: para medir «20 ruedas» hay que usar esta.
+        """
+        key = ("__rueda__", name)
+        if key not in self._cache:
+            s = self._series.get(name)
+            if s is None:
+                raise KeyError(
+                    f"No hay datos de la serie «{name}». Descargala desde Datos o Noticias."
+                )
+            s = s.dropna()
+            dias = calendario.ruedas(s.index[0], s.index[-1]) if len(s) else s.index
+            self._cache[key] = s.reindex(s.index.union(dias)).ffill().reindex(dias).dropna()
+        s = self._cache[key]
+        end = self._hasta(s.index)
         return s.iloc[max(0, end - n) if n else 0 : end]
 
     def serie_last(self, name: str, default: float = float("nan")) -> float:
@@ -329,7 +377,7 @@ class Context:
         df = self._data.get(symbol.upper())
         if df is None:
             raise KeyError(f"No hay datos de {symbol}. Agregalo al universo y descargá los datos.")
-        end = df.index.searchsorted(self.date, side="right")
+        end = self._hasta(df.index)
         start = max(0, end - n) if n else 0
         return df.iloc[start:end]
 
@@ -343,13 +391,30 @@ class Context:
         relativa.
         """
         s = symbol.upper()
-        h = self.history(s, n)["close"]
-        if self.registry.get(s).currency == "USD" or self._mep_series is None:
-            return h
-        m = self._mep_series
-        m = m.iloc[: m.index.searchsorted(self.date, side="right")]
-        aligned = m.reindex(m.index.union(h.index)).ffill().reindex(h.index)
-        return (h / aligned).dropna()
+        df = self._data.get(s)
+        if df is None:
+            raise KeyError(f"No hay datos de {s}. Agregalo al universo y descargá los datos.")
+        full = self._full_usd(s)
+        end = self._hasta(full.index)
+        if not n:
+            return full.iloc[:end]
+        # las `n` ruedas se cuentan sobre las velas de la especie,
+        # tengan o no dólar MEP ese día
+        velas = self._hasta(df.index)
+        if not velas:
+            return full.iloc[:0]
+        return full.iloc[full.index.searchsorted(df.index[max(0, velas - n)]) : end]
+
+    def velas_usd(self, symbol: str) -> pd.DataFrame:
+        """Velas en dólares MEP, toda la serie (para `computed`)."""
+        s = symbol.upper()
+        key = ("__velas_usd__", s)
+        if key not in self._cache:
+            df = self._data[s]
+            if self.registry.get(s).currency != "USD" and self._mep_series is not None:
+                df = velas_en_dolares(df, self._mep_series)
+            self._cache[key] = df
+        return self._cache[key]
 
     def _full_usd(self, symbol: str) -> pd.Series:
         key = ("__usd__", symbol)
@@ -364,41 +429,70 @@ class Context:
                 ).dropna()
         return self._cache[key]
 
-    def computed(self, symbol: str, name: str, fn, usd: bool = False):
+    def computed(self, symbol: str, name: str, fn, usd: bool | str = False):
         """Resultado de `fn` sobre toda la serie, cortado en hoy.
 
         El cálculo se guarda en caché.
 
         `fn` recibe el DataFrame de velas (o la Serie de cierres en USD
-        si `usd=True`) y debe ser CAUSAL: el valor de cada fecha solo
-        puede depender de datos hasta esa fecha (todas las funciones de
-        `iolsim.indicators` lo son). Así se calcula una sola vez en todo
-        el backtest.
+        si `usd=True`, o las velas en USD si `usd="velas"`) y debe ser
+        CAUSAL: el valor de cada fecha solo puede depender de datos
+        hasta esa fecha (todas las funciones de `iolsim.indicators` lo
+        son). Así se calcula una sola vez en todo el backtest.
         """
         s = symbol.upper()
         key = (s, name, usd)
         if key not in self._cache:
             if s not in self._data:
                 raise KeyError(f"No hay datos de {s}. Agregalo al universo y descargá los datos.")
-            self._cache[key] = fn(self._full_usd(s) if usd else self._data[s])
+            if usd == "velas":
+                base = self.velas_usd(s)
+            else:
+                base = self._full_usd(s) if usd else self._data[s]
+            self._cache[key] = fn(base)
         obj = self._cache[key]
-        return obj.iloc[: obj.index.searchsorted(self.date, side="right")]
+        return obj.iloc[: self._hasta(obj.index)]
 
-    def computed_last(self, symbol: str, name: str, fn, usd: bool = False):
+    def toda(self, symbol: str, name: str, usd: bool | str = False):
+        """Lo que guardó `computed`, sin cortar en hoy.
+
+        Solo para cálculos causales que se adelantan por velocidad: no
+        sirve para decidir con datos futuros.
+        """
+        return self._cache[(symbol.upper(), name, usd)]
+
+    def computed_last(self, symbol: str, name: str, fn, usd: bool | str = False):
         """Último valor de `computed`, de hoy o de la rueda anterior.
 
         Devuelve None si todavía no hay valor (por ejemplo, en dólares
         antes de que haya cotización del MEP): las estrategias tienen
         que saltear esa especie ese día en vez de comparar.
         """
-        obj = self.computed(symbol, name, fn, usd)
-        if not len(obj):
+        key = (symbol.upper(), name, usd)
+        rapido = self._ultimos.get(key)
+        if rapido is None:
+            obj = self.computed(symbol, name, fn, usd)
+            if not isinstance(self._cache[key], pd.Series):  # una tabla: su última fila
+                return obj.iloc[-1] if len(obj) else None
+            serie = self._cache[key]
+            rapido = self._ultimos[key] = (serie.index, serie.to_numpy())
+        pos = self._hasta(rapido[0])
+        if not pos:
             return None
-        v = obj.iloc[-1]
+        v = rapido[1][pos - 1]
         try:
-            return None if pd.isna(v) else v
+            return None if v != v or v is None else v
         except (TypeError, ValueError):  # un valor que no es número (no debería pasar)
             return v
+
+    def ruedas(self, symbol: str) -> int:
+        """Cuántas velas hay de una especie hasta hoy."""
+        df = self._data.get(symbol.upper())
+        return 0 if df is None else self._hasta(df.index)
+
+    def ruedas_usd(self, symbol: str) -> int:
+        """Cuántos cierres en dólares hay de una especie hasta hoy."""
+        return self._hasta(self._full_usd(symbol.upper()).index)
 
     def returns(self, symbols: list[str], n: int, usd: bool = True) -> pd.DataFrame:
         """Retornos diarios de varias especies (últimas `n` ruedas).
@@ -426,14 +520,42 @@ class Context:
 
         En unidades de precio (Clenow, Following the Trend).
         """
-        h = self.history(symbol, n + 1)
-        if len(h) < n + 1:
-            return None
-        prev = h["close"].shift(1)
-        tr = pd.concat(
-            [h["high"] - h["low"], (h["high"] - prev).abs(), (h["low"] - prev).abs()], axis=1
-        ).max(axis=1)
-        return float(tr.iloc[1:].mean())
+        s = symbol.upper()
+        key = ("__atr__", s, n)
+        if key not in self._cache:
+            if s not in self._data:
+                raise KeyError(f"No hay datos de {s}. Agregalo al universo y descargá los datos.")
+            self._cache[key] = ind.atr(self._data[s], n).to_numpy()
+        end = self._hasta(self._data[s].index)
+        return None if end < n + 1 else float(self._cache[key][end - 1])
+
+    def liquida(self, symbol: str) -> bool:
+        """Dice si la especie viene operando casi todas las ruedas."""
+        s = symbol.upper()
+        key = ("__liquida__", s)
+        if key not in self._cache:
+            df = self._data.get(s)
+            if df is None:
+                return False
+            opero = df["volume"][df["volume"] > 0].index
+            dias = calendario.ruedas(df.index[0], df.index[-1]).union(df.index)
+            cuenta = pd.Series(dias.isin(opero), index=dias).rolling(RUEDAS_LIQUIDEZ).sum()
+            ok = cuenta.fillna(0) >= MINIMO_OPERADAS
+            self._cache[key] = (ok.index, ok.to_numpy())
+        dias, ok = self._cache[key]
+        pos = self._hasta(dias) - 1
+        return bool(pos >= 0 and ok[pos])
+
+    def _dejo_de_operar(self, s: str) -> bool:
+        """Ya cotizaba hace un mes y casi no opera."""
+        df = self._data.get(s)
+        if df is None or not len(df):
+            return False
+        return (self.date - df.index[0]).days > 45 and not self.liquida(s)
+
+    def operables(self, symbols: list[str]) -> list[str]:
+        """Las especies de la lista que hoy se pueden comprar."""
+        return [s for s in symbols if self.liquida(s)]
 
     def qty_by_atr(self, symbol: str, risk_factor: float, n: int = 20) -> float:
         """Cantidad para que 1 ATR sea `risk_factor` del patrimonio.
@@ -501,12 +623,33 @@ class Context:
         qty = math.copysign(math.floor(abs(qty) / inst.step + EPS) * inst.step, qty)
         if abs(qty) <= EPS:
             return None
+        if qty > 0 and self.exige_liquidez and self._dejo_de_operar(s):
+            self.sin_liquidez[s] = self.sin_liquidez.get(s, 0) + 1
+            return None
         o = Order(
             id=self._next_id(),
             symbol=s,
             qty=qty,
             created=str(self.date.date()),
             limit=limit,
+            tag=tag,
+        )
+        self._orders.append(o)
+        return o
+
+    def cambiar_dolares(self, dolares: float, tag: str = "") -> Order | None:
+        """Compra (+) o vende (−) dólar MEP en la próxima rueda.
+
+        Paga la comisión de las dos patas (comprar el bono en pesos y
+        venderlo en dólares, o al revés).
+        """
+        if abs(dolares) < 1:
+            return None
+        o = Order(
+            id=self._next_id(),
+            symbol=DOLAR,
+            qty=round(dolares, 2),
+            created=str(self.date.date()),
             tag=tag,
         )
         self._orders.append(o)
@@ -588,6 +731,11 @@ class Context:
     def close_position(self, symbol: str, tag: str = "") -> Order | None:
         """Vende toda la tenencia de una especie."""
         return self.order_target_qty(symbol, 0.0, tag=tag)
+
+    def avisar(self, msg: str) -> None:
+        """Muestra un mensaje junto al resultado (una sola vez)."""
+        if msg not in self.avisos:
+            self.avisos.append(msg)
 
     def log(self, msg: str) -> None:
         """Anota un mensaje en el registro del backtest."""

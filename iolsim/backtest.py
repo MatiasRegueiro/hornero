@@ -19,13 +19,21 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
-from . import cupones
+from . import cupones, efectivo
 from .config import Config
 from .costs import CostModel
 from .data import mep_series
 from .instruments import InstrumentRegistry
 from .metrics import performance, trade_stats
-from .portfolio import Fill, Order, Portfolio, execute
+from .portfolio import (
+    DOLAR,
+    Fill,
+    Order,
+    Portfolio,
+    ejecutar_dolar,
+    execute,
+    orden_de_ejecucion,
+)
 from .risk import monte_carlo, round_trips, trade_quality
 from .strategy import Context, Strategy
 from .textos import num, pct
@@ -54,12 +62,11 @@ class Result:
     risk: dict = field(default_factory=dict)
 
 
-def fill_price_backtest(
-    order: Order, bar: pd.Series, slip: float, limit_margin: float = 0.0
-) -> float | None:
+def fill_price_backtest(order: Order, bar, slip: float, limit_margin: float = 0.0) -> float | None:
     """Precio de ejecución contra la vela del día.
 
-    O None si no se llena.
+    O None si no se llena. `bar`: algo con las claves «open», «high» y
+    «low».
 
     Órdenes límite: si la apertura ya cruza el límite se ejecuta ahí; si
     no, solo se da por ejecutada si el mínimo (compra) o el máximo
@@ -123,21 +130,6 @@ def validation_warnings(metrics: dict, universe, registry: InstrumentRegistry) -
     return out
 
 
-def cash_rate_series(cfg, series: dict | None) -> pd.Series | None:
-    """TNA del efectivo en pesos por día (BADLAR ÷ 100).
-
-    Si está activada y hay datos; si no, None.
-    """
-    if not cfg["cuenta"].get("efectivo_ars_badlar", True) or not series:
-        return None
-    s = series.get("__badlar__")
-    if s is None or s.empty:
-        return None
-    s = pd.to_numeric(s, errors="coerce").dropna()
-    s = s[(s > 0) & (s < 500)]  # en %: descarta valores rotos
-    return (s / 100).sort_index() if len(s) else None
-
-
 class Backtest:
     """Backtest diario de una estrategia con los costos de IOL."""
 
@@ -189,63 +181,129 @@ class Backtest:
             raise ValueError("No hay ruedas en el período pedido")
         return idx
 
-    def run(self) -> Result:
-        """Corre el backtest y devuelve el resultado."""
-        cfg = self.cfg
-        cal = self.calendar()
-        mcfg = cfg["mep"]
+    def _mep(self, cal: pd.DatetimeIndex) -> pd.Series:
+        """Dólar MEP de cada fecha: el par de bonos y lo que falte.
+
+        Deja en `self.warnings` de dónde salió cada tramo.
+        """
+        mcfg = self.cfg["mep"]
         try:
-            mep_raw = mep_series(self.data, mcfg["bono_pesos"], mcfg["bono_dolares"])
+            mep = mep_series(self.data, mcfg["bono_pesos"], mcfg["bono_dolares"])
         except KeyError:  # faltan las velas de uno de los bonos
-            mep_raw = pd.Series(dtype=float)
-        if (
-            mep_raw.empty
-            and self.series.get("__mep__") is not None
-            and not self.series["__mep__"].empty
-        ):
-            mep_raw = self.series["__mep__"].dropna().astype(float)
+            mep = pd.Series(dtype=float)
+        backup = self.series.get("__mep__")
+        vacia = pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+        backup = vacia if backup is None else backup.dropna().astype(float)
+        if mep.empty and not backup.empty:
+            mep = backup
             self.warnings.append(
                 "No había velas del par de bonos para el MEP: se usó el dólar MEP diario de "
                 "ArgentinaDatos (cierre del día, sin el detalle de puntas)."
             )
-        if mep_raw.empty:
+        if mep.empty:
             raise ValueError(
                 "No pude calcular el dólar MEP: faltan velas del par de bonos "
                 f"({mcfg['bono_pesos']} y {mcfg['bono_dolares']}). Bajalas en Datos."
             )
-        backup = self.series.get("__mep__")
-        if backup is not None and not backup.empty and mep_raw.index.min() > cal[0]:
-            # el par de bonos (AL30/AL30D) recién cotiza desde
-            # septiembre de 2020: antes, el MEP diario publicado
-            early = backup.dropna().astype(float)
-            early = early[early.index < mep_raw.index.min()]
-            if len(early):
-                self.warnings.append(
-                    f"Antes del {mep_raw.index.min().date()} no cotizaba el par "
-                    f"{mcfg['bono_pesos']}/{mcfg['bono_dolares']}: para ese tramo se usó el dólar "
-                    "MEP diario de ArgentinaDatos (y antes de octubre de 2018, que no lo publica, "
-                    "el contado con liquidación, empalmado sin saltos)."
-                )
-                mep_raw = pd.concat([early, mep_raw]).sort_index()
-        mep = mep_raw.reindex(mep_raw.index.union(cal)).ffill().bfill().reindex(cal)
-        if mep_raw.index.min() > cal[0]:
+        # el par de bonos (AL30/AL30D) recién cotiza desde septiembre de
+        # 2020: antes, el MEP diario publicado
+        primero = mep.index.min()
+        early = backup[backup.index < primero]
+        if primero > cal[0] and len(early):
             self.warnings.append(
-                f"El MEP empieza el {mep_raw.index.min().date()}: antes se usa el primer valor "
+                f"Antes del {primero.date()} no cotizaba el par "
+                f"{mcfg['bono_pesos']}/{mcfg['bono_dolares']}: para ese tramo se usó el dólar "
+                "MEP diario de ArgentinaDatos (y antes de octubre de 2018, que no lo publica, "
+                "el contado con liquidación, empalmado sin saltos)."
+            )
+            mep = pd.concat([early, mep]).sort_index()
+        if mep.index.min() > cal[0]:
+            self.warnings.append(
+                f"El MEP empieza el {mep.index.min().date()}: antes se usa el primer valor "
                 "disponible (las cifras en USD de ese tramo son aproximadas)."
             )
+        return mep
 
-        closes = pd.DataFrame({s: df["close"] for s, df in self.data.items()})
-        closes = closes.reindex(closes.index.union(cal)).ffill().reindex(cal)
-        close_rows = closes.to_dict("index")
-        bar_index = {s: df.index for s, df in self.data.items()}
+    def _ejecutar(self, pending: list[Order], i: int, day, mep: float, pf: Portfolio) -> list:
+        """Ejecuta en la rueda `i` las órdenes del cierre anterior.
 
-        acc = cfg["cuenta"]
-        pf = Portfolio(
-            cash={
-                "ARS": float(acc["capital_inicial_ars"]),
-                "USD": float(acc["capital_inicial_usd"]),
-            }
-        )
+        Lo que no se llena se cancela y queda anotado por qué.
+        """
+        fills = []
+        for o in sorted(pending, key=orden_de_ejecucion):
+            if o.symbol == DOLAR:
+                bono = self.reg.get(self.cfg["mep"]["bono_pesos"])
+                slip = float(self.slip_bps.get(bono.kind, 0)) / 1e4
+                f = ejecutar_dolar(o, bono, mep, slip, pf, self.costs, day.date(), "backtest")
+            else:
+                f = self._contra_la_vela(o, i, day, pf)
+            if f:
+                fills.append(f)
+            if o.status == "pending":
+                o.status = "cancelled"
+                o.note = o.note or "sin efectivo o tenencia suficiente"
+            elif o.status == "partial":
+                o.note = o.note or "parcial por volumen"
+        return fills
+
+    def _contra_la_vela(self, o: Order, i: int, day, pf: Portfolio) -> Fill | None:
+        m = self.matrices.get(o.symbol)
+        if m is None or not m["hay"][i]:
+            o.status = "cancelled"
+            o.note = "la especie no operó en la rueda" if m else "no hay velas de la especie"
+            return None
+        inst = self.reg.get(o.symbol)
+        vela = {"open": m["open"][i], "high": m["high"][i], "low": m["low"][i]}
+        slip = float(self.slip_bps.get(inst.kind, 0)) / 1e4
+        px = fill_price_backtest(o, vela, slip, self.margen_limite)
+        if px is None:
+            o.status, o.note = "cancelled", "precio límite no alcanzado"
+            return None
+        vol = m["volume"][i]
+        if not vol > 0:
+            o.status, o.note = "cancelled", "sin volumen en la rueda"
+            return None
+        tope = vol * self.participacion
+        return execute(o, inst, px, tope, pf, self.costs, day.date(), "backtest")
+
+    def _armar_matrices(self, cal: pd.DatetimeIndex) -> None:
+        """Pasa las velas a matrices alineadas con las ruedas."""
+        self.matrices = {}
+        for s, df in self.data.items():
+            pos = df.index.get_indexer(cal)
+            hay = pos >= 0
+            fila = {"hay": hay}
+            for c in ("open", "high", "low", "volume"):
+                fila[c] = np.where(hay, df[c].to_numpy(float)[pos], np.nan)
+            self.matrices[s] = fila
+
+    def _cierres(self, cal: pd.DatetimeIndex) -> pd.DataFrame:
+        """Último cierre conocido de cada especie en cada rueda."""
+        out = {}
+        for s, df in self.data.items():
+            pos = df.index.searchsorted(cal, side="right") - 1
+            px = df["close"].to_numpy(float)
+            out[s] = np.where(pos >= 0, px[np.maximum(pos, 0)], np.nan)
+        return pd.DataFrame(out, index=cal)
+
+    def run(self) -> Result:
+        """Corre el backtest y devuelve el resultado."""
+        cal = self.calendar()
+        mep_raw = self._mep(cal)
+        mep = mep_raw.reindex(mep_raw.index.union(cal)).ffill().bfill().reindex(cal).to_numpy()
+        closes = self._cierres(cal)
+        self._armar_matrices(cal)
+        ejec = self.cfg["ejecucion"]
+        self.slip_bps = ejec["slippage_bps"]
+        self.participacion = float(ejec["participacion_maxima_volumen"])
+        self.margen_limite = float(ejec["margen_limite_bps"]) / 1e4
+        rinde = efectivo.armar(self.cfg, self.series, cal[0], self.s.mensual)
+        self.warnings.extend(a for r in rinde.values() for a in r.avisos)
+        factores = {moneda: r.factores(cal) for moneda, r in rinde.items()}
+
+        cuenta = self.cfg["cuenta"]
+        inicial = {m: float(cuenta[f"capital_inicial_{m.lower()}"]) for m in ("ARS", "USD")}
+        pf = Portfolio(cash=inicial)
         ids = itertools.count(1)
         ctx = Context(
             self.data,
@@ -259,193 +317,121 @@ class Backtest:
             mep_raw,
             self.series,
         )
-        ctx._set(cal[0], close_rows[cal[0]], float(mep.iloc[0]))
+        ctx.exige_liquidez = self.s.exige_liquidez
+        nombres = list(closes.columns)
+        filas = closes.to_numpy()
+        ctx._set(cal[0], dict(zip(nombres, filas[0], strict=True)), float(mep[0]))
         self.s.initialize(ctx)
-
-        part = float(cfg["ejecucion"]["participacion_maxima_volumen"])
-        slip_bps = cfg["ejecucion"]["slippage_bps"]
-        margin = float(cfg["ejecucion"]["margen_limite_bps"]) / 1e4
-        r_ars = float(acc["rendimiento_efectivo_ars_tna"])
-        r_usd = float(acc["rendimiento_efectivo_usd_tna"])
-        badlar = cash_rate_series(cfg, self.series)
-        if badlar is not None:
-            used = badlar[(badlar.index >= cal[0]) & (badlar.index <= cal[-1])]
-            if len(used):
-                self.warnings.append(
-                    f"El efectivo en pesos rindió la tasa BADLAR de cada día (promedio "
-                    f"{float(used.mean()):.0%} anual), como una caución o un fondo money market. "
-                    "Se cambia en Ajustes."
-                )
 
         pending: list[Order] = []
         all_orders: list[Order] = []
         fills: list[Fill] = []
-        rows = []
-        coupons: list[dict] = []
-        prev_day = None
-        n = len(cal)
+        rows, coupons = [], []
         for i, day in enumerate(cal):
             if self.progress and i % 50 == 0:
-                self.progress(i / n)
-            if prev_day is not None:  # interés del efectivo ocioso entre ruedas
-                days = (day - prev_day).days
-                rate = r_ars
-                if badlar is not None:  # la tasa vigente al cierre anterior
-                    pos = badlar.index.searchsorted(prev_day, side="right") - 1
-                    rate = float(badlar.iloc[pos]) if pos >= 0 else r_ars
-                if rate and pf.cash["ARS"] > 0:
-                    pf.cash["ARS"] *= 1 + rate * days / 365
-                if r_usd and pf.cash["USD"] > 0:
-                    pf.cash["USD"] *= 1 + r_usd * days / 365
-            # 1) órdenes del cierre anterior: ventas primero para
-            #   liberar efectivo
-            for o in sorted(pending, key=lambda x: 0 if x.side == "sell" else 1):
-                idx = bar_index.get(o.symbol)
-                if idx is None or day not in idx:
-                    o.status = "cancelled"
-                    o.note = (
-                        "no hay velas de la especie"
-                        if idx is None
-                        else "la especie no operó en la rueda"
-                    )
-                    continue
-                bar = self.data[o.symbol].loc[day]
-                inst = self.reg.get(o.symbol)
-                px = fill_price_backtest(o, bar, float(slip_bps.get(inst.kind, 0)) / 1e4, margin)
-                if px is None:
-                    o.status, o.note = "cancelled", "precio límite no alcanzado"
-                    continue
-                vol = float(bar["volume"] or 0)
-                if vol <= 0:
-                    o.status, o.note = "cancelled", "sin volumen en la rueda"
-                    continue
-                f = execute(o, inst, px, vol * part, pf, self.costs, day.date(), "backtest")
-                if f:
-                    fills.append(f)
-                if o.status == "pending":
-                    o.status, o.note = "cancelled", o.note or "sin efectivo o tenencia suficiente"
-                elif o.status == "partial":
-                    o.note = o.note or "parcial por volumen"
-            pending = []
-
-            # 2) cupones y amortizaciones de las ON en cartera (se
-            #   cobran en dólares)
-            if prev_day is not None:
-                coupons.extend(cupones.acreditar(pf, prev_day.date(), day.date()))
-
+                self.progress(i / len(cal))
+            m = float(mep[i])
+            if i:  # lo que rindió la plata sin invertir desde la rueda anterior
+                for moneda, f in factores.items():
+                    if pf.cash[moneda] > 0:
+                        pf.cash[moneda] *= f[i]
+            # 1) órdenes del cierre anterior
+            fills.extend(self._ejecutar(pending, i, day, m, pf))
+            # 2) cupones y amortizaciones de las ON, en dólares
+            if i:
+                coupons.extend(cupones.acreditar(pf, cal[i - 1].date(), day.date()))
             # 3) valuación al cierre
-            prices = close_rows[day]
-            m = float(mep.iloc[i])
+            prices = dict(zip(nombres, filas[i], strict=True))
             eq = pf.equity_ars(prices, self.reg, m)
-            cash_ars_eq = pf.cash["ARS"] + pf.cash["USD"] * m
-            rows.append(
-                (
-                    day,
-                    eq,
-                    eq / m,
-                    m,
-                    pf.cash["ARS"],
-                    pf.cash["USD"],
-                    1 - cash_ars_eq / eq if eq else 0.0,
-                )
-            )
-
-            # 3) estrategia
+            libre = pf.cash["ARS"] + pf.cash["USD"] * m
+            invertido = 1 - libre / eq if eq else 0.0
+            rows.append((day, eq, eq / m, m, pf.cash["ARS"], pf.cash["USD"], invertido))
+            # 4) estrategia
             ctx._set(day, prices, m)
             self.s.on_close(ctx)
             pending = ctx._take_orders()
             all_orders.extend(pending)
-            prev_day = day
-
         for o in pending:
             o.status, o.note = "cancelled", "generada en la última rueda del backtest"
 
-        equity = pd.DataFrame(
-            rows,
-            columns=[
-                "date",
-                "equity_ars",
-                "equity_usd",
-                "mep",
-                "cash_ars",
-                "cash_usd",
-                "invested_pct",
-            ],
-        ).set_index("date")
+        columnas = ["date", "equity_ars", "equity_usd", "mep", "cash_ars", "cash_usd"]
+        equity = pd.DataFrame(rows, columns=[*columnas, "invested_pct"]).set_index("date")
+        res = self._resultado(equity, closes, mep, fills, all_orders, coupons)
+        res.final_portfolio, res.cash_flows = pf.to_dict(), ctx.cash_flows
+        self.warnings.extend(a for a in ctx.avisos if a not in self.warnings)
+        self._avisar(res, coupons, ctx.sin_liquidez)
+        if self.progress:
+            self.progress(1.0)
+        return res
+
+    def _resultado(self, equity, closes, mep, fills, orders, coupons) -> Result:
+        """Métricas, comparación y riesgo de la corrida."""
         fills_df = pd.DataFrame([f.__dict__ for f in fills])
-        orders_df = pd.DataFrame([o.to_dict() for o in all_orders])
-        rf = cfg["metricas"]
+        rf = self.cfg["metricas"]
+        rf_usd = float(rf["tasa_libre_riesgo_usd"])
         metrics = {
             "ARS": performance(equity["equity_ars"], float(rf["tasa_libre_riesgo_ars"])),
-            "USD": performance(equity["equity_usd"], float(rf["tasa_libre_riesgo_usd"])),
+            "USD": performance(equity["equity_usd"], rf_usd),
             "operaciones": trade_stats(fills_df, equity),
         }
         bench = None
-        if self.s.benchmark:
-            b = self.s.benchmark.upper()
-            if b in self.data:
-                bc = closes[b] if b in closes else None
-                if bc is not None and bc.notna().any():
-                    bc_usd = bc / mep if self.reg.get(b).currency == "ARS" else bc
-                    first = bc_usd.dropna().iloc[0]
-                    bench = (bc_usd / first * equity["equity_usd"].iloc[0]).rename(b)
-                    metrics["benchmark_USD"] = performance(
-                        bench.dropna(), float(rf["tasa_libre_riesgo_usd"])
-                    )
-            else:
-                self.warnings.append(f"Sin datos del benchmark {b}: no se compara.")
+        b = (self.s.benchmark or "").upper()
+        if b and b not in self.data:
+            self.warnings.append(f"Sin datos del benchmark {b}: no se compara.")
+        elif b and closes[b].notna().any():
+            usd = closes[b] / mep if self.reg.get(b).currency == "ARS" else closes[b]
+            bench = (usd / usd.dropna().iloc[0] * equity["equity_usd"].iloc[0]).rename(b)
+            metrics["benchmark_USD"] = performance(bench.dropna(), rf_usd)
         trips = round_trips(fills_df)
-        risk = {
-            "operaciones": trade_quality(trips),
-            "monte_carlo": monte_carlo(equity["equity_usd"], self.mc_sims) if self.mc_sims else {},
-        }
-        self.warnings.extend(w for w in self.reg.warnings if w not in self.warnings)
-        self.warnings.extend(validation_warnings(metrics, self.s.universe, self.reg))
+        sims = monte_carlo(equity["equity_usd"], self.mc_sims) if self.mc_sims else {}
+        return Result(
+            strategy=self.s.name,
+            strategy_id=self.s.id,
+            equity=equity,
+            fills=fills_df,
+            orders=pd.DataFrame([o.to_dict() for o in orders]),
+            metrics=metrics,
+            benchmark=bench,
+            logs=self.logs,
+            warnings=self.warnings,
+            params=dict(self.s.params),
+            universe=list(self.s.universe),
+            trips=trips,
+            risk={"operaciones": trade_quality(trips), "monte_carlo": sims},
+        )
+
+    def _avisar(self, res: Result, coupons: list[dict], sin_liquidez: dict[str, int]) -> None:
+        """Suma los avisos que dependen de cómo salió la corrida."""
+        avisos = self.warnings
+        avisos.extend(w for w in self.reg.warnings if w not in avisos)
+        avisos.extend(validation_warnings(res.metrics, self.s.universe, self.reg))
+        if sin_liquidez:
+            avisos.append(
+                "No se compraron especies que casi no operaban (menos de 15 de las últimas 20 "
+                f"ruedas): {', '.join(sorted(sin_liquidez))}."
+            )
         no_schedule = [
             s
             for s in self.s.universe
             if self.reg.get(s).kind in ("bono", "on", "letra") and not cupones.tiene(s)
         ]
         if no_schedule:
-            self.warnings.append(
+            avisos.append(
                 f"Bonos sin cronograma ({', '.join(no_schedule)}): las velas son precios de "
-                f"mercado; "
-                "los cupones y amortizaciones cobrados NO se suman al efectivo, así que el "
-                "resultado con esos bonos en cartera queda subestimado."
+                "mercado; los cupones y amortizaciones cobrados NO se suman al efectivo, así que "
+                "el resultado con esos bonos en cartera queda subestimado."
             )
         if coupons:
-            usd = sum(c["dolares"] for c in coupons)
-            self.warnings.append(
+            avisos.append(
                 f"Se cobraron {len(coupons)} pagos de cupones y amortizaciones de obligaciones "
-                f"negociables por US$ {usd:,.2f} en total (quedan en el efectivo en "
-                f"dólares).".replace(",", "X")
-                .replace(".", ",")
-                .replace("X", ".")
+                f"negociables por US$ {num(sum(c['dolares'] for c in coupons))} en total. Quedan "
+                "en el efectivo en dólares."
             )
         if self.s.approximate:
-            self.warnings.append(
+            avisos.append(
                 "Resultado APROXIMADO: la estrategia usa precios estimados (p. ej. primas de "
                 "opciones por Black-Scholes), no precios reales de mercado."
             )
-        if self.progress:
-            self.progress(1.0)
-        return Result(
-            self.s.name,
-            self.s.id,
-            equity,
-            fills_df,
-            orders_df,
-            metrics,
-            bench,
-            self.logs,
-            self.warnings,
-            dict(self.s.params),
-            list(self.s.universe),
-            pf.to_dict(),
-            ctx.cash_flows,
-            trips,
-            risk,
-        )
 
 
 def _clean(x):

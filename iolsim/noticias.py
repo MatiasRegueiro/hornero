@@ -50,13 +50,16 @@ import numpy as np
 import pandas as pd
 import requests
 
+from .calendario import CAMBIO_HORARIO
 from .data import ART
 from .fuentes import FuenteError, http_get, session
 
 log = logging.getLogger(__name__)
 
 MODELOS = {"en": "ProsusAI/finbert", "es": "bardsai/finance-sentiment-es-base"}
-CIERRE_BYMA = 17  # hora de Argentina: lo publicado después cuenta para la rueda siguiente
+# Hora de cierre en Argentina, antes y desde el 2/11/2026: lo publicado
+# después cuenta para la rueda siguiente
+CIERRE_ANTES, CIERRE_AHORA = 17, 18
 
 # ---- fuentes ---------------------------------------------------------
 # tipo «rss»: canal propio del diario. tipo «google»: búsqueda de Google
@@ -213,10 +216,10 @@ FUENTES: list[dict] = [
     },
 ]
 
-# Palabras que identifican a cada especie en un titular. Se pueden
-# ampliar en Ajustes.
+# Nombres que identifican a cada especie sin confusión posible. Se
+# pueden ampliar en Ajustes.
 ALIAS: dict[str, list[str]] = {
-    "GGAL": ["grupo financiero galicia", "banco galicia", "galicia"],
+    "GGAL": ["grupo financiero galicia", "grupo galicia", "banco galicia"],
     "YPFD": ["ypf"],
     "PAMP": ["pampa energía", "pampa energia", "pampa energy"],
     "BMA": ["banco macro"],
@@ -231,7 +234,7 @@ ALIAS: dict[str, list[str]] = {
     "CRES": ["cresud"],
     "EDN": ["edenor"],
     "TRAN": ["transener"],
-    "COME": ["sociedad comercial del plata"],
+    "COME": ["sociedad comercial del plata", "comercial del plata"],
     "MIRG": ["mirgor"],
     "BYMA": ["bolsas y mercados argentinos"],
     "VALO": ["grupo valores", "banco de valores"],
@@ -245,9 +248,44 @@ ALIAS: dict[str, list[str]] = {
     "KO": ["coca-cola"],
     "META": ["meta platforms"],
     "SPY": ["s&p 500", "wall street"],
-    "AL30": ["bonares", "bonos en dólares", "bonos soberanos", "deuda soberana", "globales"],
-    "GD30": ["bonos globales", "deuda soberana", "globales"],
+    "AL30": ["bonos en dólares", "bonos en dolares", "bonos argentinos"],
+    "GD30": ["bonos globales", "bonos argentinos"],
 }
+# Nombres que también significan otra cosa: solo cuentan si el titular
+# habla de lo que tiene que hablar y no de lo otro. Cada uno: (nombres,
+# contexto obligatorio, palabras que lo descartan).
+_FINANZAS = [
+    "acción", "acciones", "accionista", "accionistas", "adr", "adrs", "balance", "banco",
+    "bancos", "bolsa", "bono", "bonos", "bursátil", "byma", "cartera", "cedear", "cedears",
+    "cotiza", "cotización", "cotizaciones", "deuda", "dividendo", "dividendos", "dólar",
+    "ganancias", "índice", "inversión", "inversores", "merval", "nyse", "papeles",
+    "resultado neto",
+    "riesgo país", "títulos", "tasas", "trimestre", "wall street", "shares", "stocks", "bank",
+    "earnings", "bonds", "nasdaq",
+]  # fmt: skip
+_ESPANA = [
+    "xunta", "gallego", "gallega", "gallegos", "gallegas", "españa", "español", "española", "vigo",
+    "coruña", "santiago de compostela", "compostela", "ourense", "orense", "lugo", "pontevedra",
+    "ferrol", "euro", "euros", "abanca", "sergas", "pp", "psoe", "bng", "ibex", "pib",
+]  # fmt: skip
+_ARGENTINA = [
+    "argentina", "argentino", "argentinos", "argentinas", "bcra", "caputo", "merval", "mep",
+    "milei", "riesgo país",
+]  # fmt: skip
+DEBILES: dict[str, tuple[list[str], list[str], list[str]]] = {
+    "GGAL": (["galicia"], _FINANZAS, _ESPANA),
+    "META": (
+        ["meta"],
+        ["facebook", "instagram", "whatsapp", "zuckerberg", "nasdaq", "llama"],
+        [],
+    ),
+    "AL30": (["bonares", "globales", "bonos soberanos", "deuda soberana"], _ARGENTINA, ["huelva"]),
+    "GD30": (["globales", "bonos soberanos", "deuda soberana"], _ARGENTINA, []),
+}
+# Símbolos que son palabras comunes en castellano: en mayúsculas pueden
+# ser parte de un titular todo en mayúsculas
+SIMBOLOS_COMUNES = frozenset({"COME", "LOMA", "META", "VALO", "TRAN"})
+VERSION_ETIQUETAS = 2  # si cambia, los titulares guardados se vuelven a clasificar
 # Noticias del mercado en general (afectan a todo): se marcan como
 # MERCADO.
 MERCADO = [
@@ -286,7 +324,9 @@ def _compile(words: list[str]) -> re.Pattern:
 class Tagger:
     """Asigna especies a un texto por palabras clave.
 
-    Relevancia en el sentido de Finding Alphas.
+    Relevancia en el sentido de Finding Alphas. Una especie se asigna si
+    aparece su nombre completo, su símbolo en mayúsculas o un nombre
+    ambiguo («Galicia») en un contexto que lo confirma.
     """
 
     def __init__(self, extra: dict[str, list[str]] | None = None):
@@ -294,15 +334,32 @@ class Tagger:
         alias = {k: list(v) for k, v in ALIAS.items()}
         for k, v in (extra or {}).items():
             alias.setdefault(k.upper(), []).extend(v)
-        self.patterns = {
-            k: _compile(v + [k.lower()] if len(k) >= 4 else v) for k, v in alias.items()
-        }
+        self.nombres = {k: _compile(v) for k, v in alias.items()}
+        # el símbolo se busca en mayúsculas: «COME» no es «come»
+        self.simbolos = {k: re.compile(rf"(?<!\w){re.escape(k)}(?!\w)") for k in alias}
+        self.debiles = {k: tuple(_compile(w) for w in v) for k, v in DEBILES.items()}
+        self.finanzas = _compile(_FINANZAS)
         self.market = _compile(MERCADO)
+
+    def _menciona(self, especie: str, texto: str, normal: str) -> bool:
+        if self.nombres[especie].search(normal):
+            return True
+        if self.simbolos[especie].search(texto) and (
+            especie not in SIMBOLOS_COMUNES or self.finanzas.search(normal)
+        ):
+            return True
+        if especie not in self.debiles:
+            return False
+        nombre, contexto, descarte = self.debiles[especie]
+        return bool(
+            nombre.search(normal) and contexto.search(normal) and not descarte.search(normal)
+        )
 
     def tag(self, text: str) -> list[str]:
         """Especies que menciona un texto."""
-        t = _norm(text)
-        out = [k for k, rx in self.patterns.items() if rx.search(t)]
+        texto = text or ""
+        t = _norm(texto)
+        out = [k for k in self.nombres if self._menciona(k, texto, t)]
         if self.market.search(t):
             out.append("MERCADO")
         return out
@@ -532,9 +589,23 @@ class NewsDB:
                     )
         return new
 
+    def reclasificar(self, tagger: Tagger) -> bool:
+        """Reclasifica lo guardado si cambiaron las reglas.
+
+        Devuelve True si hizo falta. La base recuerda con qué versión de
+        las reglas se clasificó.
+        """
+        with self._conn() as c:
+            version = c.execute("PRAGMA user_version").fetchone()[0]
+        if version >= VERSION_ETIQUETAS:
+            return False
+        self.retag(tagger)
+        return True
+
     def retag(self, tagger: Tagger) -> None:
         """Vuelve a buscar las especies de cada titular."""
         with self._lock, self._conn() as c:
+            c.execute(f"PRAGMA user_version = {VERSION_ETIQUETAS:d}")
             rows = c.execute("SELECT id, publicado, titulo, resumen FROM noticias").fetchall()
             tags = {r["id"]: tagger.tag(f"{r['titulo']} {r['resumen'] or ''}") for r in rows}
             c.executemany(
@@ -1077,7 +1148,8 @@ def trading_day(ts: pd.Series, index: pd.DatetimeIndex) -> pd.Series:
     Lo publicado después del cierre va a la rueda siguiente.
     """
     local = ts.dt.tz_convert(ART).dt.tz_localize(None)
-    after_close = local.dt.hour >= CIERRE_BYMA
+    nuevo = local >= pd.Timestamp(CAMBIO_HORARIO)
+    after_close = local.dt.hour >= np.where(nuevo, CIERRE_AHORA, CIERRE_ANTES)
     day = local.dt.normalize() + pd.to_timedelta(after_close.astype(int), unit="D")
     pos = index.searchsorted(day.to_numpy(), side="left")
     ok = pos < len(index)

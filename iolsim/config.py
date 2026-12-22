@@ -9,6 +9,8 @@ import copy
 import json
 from pathlib import Path
 
+from .archivos import escribir
+
 # Tarifas: tarifario público de IOL, nivel Gold (noviembre 2026):
 # comisión 0,5 % + IVA para
 # acciones, bonos, CEDEARs y ONs; derechos de mercado 0,05 % + IVA
@@ -20,15 +22,12 @@ DEFAULTS: dict = {
     "cuenta": {
         "capital_inicial_ars": 1_000_000.0,
         "capital_inicial_usd": 0.0,
-        # Rendimiento del efectivo ocioso en pesos: por defecto, la tasa
-        # BADLAR de cada día (lo que pagan los
-        # plazos fijos grandes; aproxima una caución o un fondo money
-        # market). Sin la serie, o con la opción
-        # apagada, se usa la TNA fija de abajo (0 = no rinde). En
-        # Argentina, suponer que los pesos quietos no
-        # rinden nada hace que cualquier estrategia con efectivo pierda
-        # contra el dólar.
-        "efectivo_ars_badlar": True,
+        # Qué rinde la plata sin invertir (ver `efectivo.py`): «fondo»,
+        # «plazo_fijo» (solo pesos), «tasa» (la fija de abajo) o «nada».
+        "efectivo_ars": "fondo",
+        "fondo_ars": "PRCPPEB",
+        "efectivo_usd": "fondo",
+        "fondo_usd": "ADCUSAD",
         "rendimiento_efectivo_ars_tna": 0.0,
         "rendimiento_efectivo_usd_tna": 0.0,
     },
@@ -90,7 +89,6 @@ DEFAULTS: dict = {
     "instrumentos": {},
 }
 
-ASSET_KINDS = ("accion", "cedear", "bono", "on", "letra")
 TIERS = ("gold", "platinum", "black")
 
 
@@ -102,6 +100,22 @@ def _n(x: float) -> str:
         .replace(".", ",")
         .replace("\x00", ".")
     )
+
+
+def _migrar(data: dict) -> dict:
+    """Pasa los ajustes de versiones anteriores a los de ahora.
+
+    Hasta la 2.5 había una sola casilla: «el efectivo rinde la BADLAR».
+    """
+    cuenta = data.get("cuenta")
+    if isinstance(cuenta, dict) and "efectivo_ars_badlar" in cuenta:
+        cuenta = dict(cuenta)
+        rendia = cuenta.pop("efectivo_ars_badlar")
+        cuenta.setdefault("efectivo_ars", "fondo" if rendia else "tasa")
+        if float(cuenta.get("rendimiento_efectivo_usd_tna") or 0) > 0:
+            cuenta.setdefault("efectivo_usd", "tasa")
+        return {**data, "cuenta": cuenta}
+    return data
 
 
 def _merge(base: dict, extra: dict) -> dict:
@@ -125,7 +139,7 @@ class Config(dict):
         data = {}
         if path is not None and Path(path).exists():
             data = json.loads(Path(path).read_text(encoding="utf-8"))
-        cfg = cls(_merge(DEFAULTS, data))
+        cfg = cls(_merge(DEFAULTS, _migrar(data)))
         cfg.path = Path(path) if path else None
         cfg.validate()
         return cfg
@@ -133,13 +147,13 @@ class Config(dict):
     @classmethod
     def from_dict(cls, extra: dict | None = None) -> Config:
         """Ajustes de fábrica con los cambios de `extra`."""
-        cfg = cls(_merge(DEFAULTS, extra or {}))
+        cfg = cls(_merge(DEFAULTS, _migrar(extra or {})))
         cfg.validate()
         return cfg
 
     def update_from(self, changes: dict) -> None:
         """Aplica cambios parciales a los ajustes."""
-        merged = _merge(self, changes)
+        merged = _merge(self, _migrar(changes))
         self.clear()
         self.update(merged)
         self.validate()
@@ -148,7 +162,18 @@ class Config(dict):
         """Guarda los ajustes en su archivo."""
         if self.path is None:
             return
-        self.path.write_text(json.dumps(self, indent=1, ensure_ascii=False), encoding="utf-8")
+        escribir(self.path, json.dumps(self, indent=1, ensure_ascii=False))
+
+    def _validar_efectivo(self) -> None:
+        from .efectivo import DESTINOS, FONDOS
+
+        for moneda in ("ARS", "USD"):
+            clave = moneda.lower()
+            destino, fondo = self["cuenta"][f"efectivo_{clave}"], self["cuenta"][f"fondo_{clave}"]
+            if destino not in DESTINOS or (destino == "plazo_fijo" and moneda == "USD"):
+                raise ValueError(f"Destino desconocido para el efectivo en {moneda}: {destino}")
+            if fondo not in FONDOS or FONDOS[fondo].moneda != moneda:
+                raise ValueError(f"{fondo} no es un fondo de dinero en {moneda} que conozca")
 
     def validate(self) -> None:
         """Revisa que los ajustes tengan valores válidos."""
@@ -158,6 +183,7 @@ class Config(dict):
             raise ValueError("«Sin puntas» debe ser «esperar» o «ultimo_precio»")
         if self["ejecucion"]["plazo"] not in ("T0", "T1"):
             raise ValueError("El plazo debe ser T0 o T1")
+        self._validar_efectivo()
 
         def rng(path: str, label: str, lo: float, hi: float) -> None:
             node = self

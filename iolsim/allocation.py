@@ -13,27 +13,35 @@
 
 from __future__ import annotations
 
-import logging
-
 import numpy as np
 import pandas as pd
 
-log = logging.getLogger(__name__)
+
+def _ledoit_wolf(x: np.ndarray) -> np.ndarray:
+    """Covarianza encogida hacia una diagonal pareja.
+
+    La fórmula de Ledoit y Wolf (2004), igual a la de scikit-learn. Está
+    escrita acá para que dé lo mismo en el navegador, donde esa librería
+    pesa demasiado para cargarla por una sola cuenta.
+    """
+    n, p = x.shape
+    x = x - x.mean(axis=0)
+    cov = x.T @ x / n
+    media = np.trace(cov) / p
+    dispersion = ((cov**2).sum() - p * media**2) / p
+    if dispersion <= 0:  # ya es una diagonal pareja
+        return cov
+    error = ((x**2).T @ (x**2) / n - cov**2).sum() / (n * p)
+    peso = min(max(error, 0.0), dispersion) / dispersion
+    return (1 - peso) * cov + peso * media * np.eye(p)
 
 
 def covariance(returns: pd.DataFrame, shrink: bool = True) -> pd.DataFrame:
     """Covarianza de los retornos, con encogimiento de Ledoit-Wolf."""
     r = returns.dropna(how="any")
     if shrink and len(r) > 10:
-        try:
-            from sklearn.covariance import LedoitWolf
-
-            c = LedoitWolf().fit(r.to_numpy()).covariance_
-            return pd.DataFrame(c, index=r.columns, columns=r.columns)
-        except Exception as e:  # noqa: BLE001 - sin sklearn: covarianza muestral
-            log.debug(
-                "Ledoit-Wolf no disponible (%s): uso la covarianza muestral", type(e).__name__
-            )
+        c = _ledoit_wolf(r.to_numpy(float))
+        return pd.DataFrame(c, index=r.columns, columns=r.columns)
     return r.cov()
 
 
@@ -97,27 +105,26 @@ def hrp(returns: pd.DataFrame) -> pd.Series:
     # AFML, cap. 16: el agrupamiento usa la «distancia de distancias»
     # d̃_ij = √Σ_k (d_ki − d_kj)²
     order = list(leaves_list(linkage(pdist(dist), "single")))
-    cols = list(r.columns)
-    w = pd.Series(1.0, index=[cols[i] for i in order])
+    c = cov.to_numpy()
+    w = np.ones(len(order))  # en el orden de las columnas
 
-    def cluster_var(items):
-        c = cov.loc[items, items].to_numpy()
-        ivp = 1 / np.diag(c)
+    def cluster_var(items: list[int]) -> float:
+        sub = c[np.ix_(items, items)]
+        ivp = 1 / np.diag(sub)
         ivp /= ivp.sum()
-        return float(ivp @ c @ ivp)
+        return float(ivp @ sub @ ivp)
 
-    clusters = [list(w.index)]
+    clusters = [order]
     while clusters:
         clusters = [
-            c[j:k]
-            for c in clusters
-            for j, k in ((0, len(c) // 2), (len(c) // 2, len(c)))
-            if len(c) > 1
+            g[j:k]
+            for g in clusters
+            for j, k in ((0, len(g) // 2), (len(g) // 2, len(g)))
+            if len(g) > 1
         ]
-        for i in range(0, len(clusters), 2):
-            left, right = clusters[i], clusters[i + 1]
+        for left, right in zip(clusters[::2], clusters[1::2], strict=True):
             vl, vr = cluster_var(left), cluster_var(right)
             alpha = 1 - vl / (vl + vr)
             w[left] *= alpha
             w[right] *= 1 - alpha
-    return (w / w.sum()).reindex(r.columns)
+    return pd.Series(w / w.sum(), index=r.columns)

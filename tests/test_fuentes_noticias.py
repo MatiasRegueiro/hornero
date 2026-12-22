@@ -84,8 +84,6 @@ def test_argentinadatos_bcra_y_fred(monkeypatch, tmp_path):
     monkeypatch.setattr(fuentes, "http_get", fake)
     s = fuentes.argentinadatos("cotizaciones/dolares/bolsa", "venta")
     assert s.iloc[-1] == 1650 and s.index[-1] == pd.Timestamp("2026-11-27")
-    cat = fuentes.bcra_catalogo()
-    assert len(cat) == 2 and fuentes.bcra_buscar(["badlar", "privad"], cat) == 7
     assert fuentes.bcra_serie(1, datetime(2026, 1, 1).date()).iloc[-1] == 40100
     f = fuentes.fred("DGS10")
     assert len(f) == 2 and f.iloc[-1] == 4.2  # el «.» (sin dato) se descarta
@@ -145,10 +143,15 @@ def test_rueda_de_cada_noticia():
     ts = pd.Series(
         pd.to_datetime(["2026-11-26 15:00Z", "2026-11-26 21:00Z", "2026-11-27 22:30Z"], utc=True)
     )
+    antes = pd.Series(pd.to_datetime(["2026-10-28 20:30Z", "2026-11-04 20:30Z"], utc=True))
     days = nw.trading_day(ts, idx)
     # 12 h de Argentina: ese día; 18 h: después del cierre → viernes;
     # viernes 19:30 → lunes
     assert list(days.dt.date.astype(str)) == ["2026-11-26", "2026-11-27", "2026-11-30"]
+    # 17:30: hasta octubre de 2026 la rueda ya había cerrado; desde el 2
+    # de noviembre cierra a las 18
+    idx = pd.bdate_range("2026-10-26", "2026-11-06")
+    assert list(nw.trading_day(antes, idx).dt.date.astype(str)) == ["2026-10-29", "2026-11-04"]
 
 
 def test_sentimiento_simulado_y_estudio_de_eventos(tmp_path, monkeypatch):
@@ -165,7 +168,7 @@ def test_sentimiento_simulado_y_estudio_de_eventos(tmp_path, monkeypatch):
         )  # salto el día de la noticia
         items.append(
             {
-                "titulo": f"Galicia {'mejora' if good else 'empeora'} ({k})",
+                "titulo": f"Banco Galicia {'mejora' if good else 'empeora'} ({k})",
                 "enlace": f"https://e/{k}",
                 "fuente": "X",
                 "idioma": "es",

@@ -36,7 +36,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import pandas as pd
 
-from .. import __version__, ayuda, biblioteca, modelos, paralelo
+from .. import __version__, ayuda, biblioteca, calendario, efectivo, modelos, paralelo
 from .. import noticias as nw
 from .. import options as opt
 from ..backtest import Backtest, _clean, result_to_dict
@@ -68,17 +68,13 @@ MAX_COMBOS = 150  # combinaciones de un barrido o walk-forward
 
 
 def missing_sessions(last_day, today) -> int:
-    """Días hábiles (lunes a viernes) entre la última vela y hoy.
+    """Ruedas entre la última vela y hoy.
 
-    Sin contar ninguno de los dos: la rueda de.
-
-    hoy puede no haber cerrado. No conoce los feriados argentinos, así
-    que es aproximado.
+    Sin contar ninguno de los dos: la rueda de hoy puede no haber
+    cerrado.
     """
-    days = pd.bdate_range(
-        pd.Timestamp(last_day) + pd.Timedelta(days=1), pd.Timestamp(today) - pd.Timedelta(days=1)
-    )
-    return len(days)
+    dia = pd.Timedelta(days=1)
+    return len(calendario.ruedas(pd.Timestamp(last_day) + dia, pd.Timestamp(today) - dia))
 
 
 MARKET_NAMES = {"BCBA": "IOL", "BYMA": "BYMA", "YAHOO": "Yahoo Finance", "EEUU": "IOL (EE. UU.)"}
@@ -327,11 +323,10 @@ class App:
         backup = self._mep_backup()
         if backup is not None:
             series["__mep__"] = backup
-        badlar = self.macro().load(
-            "tasa_badlar"
-        )  # rendimiento del efectivo en pesos (ver Ajustes)
-        if badlar is not None and not badlar.empty:
-            series["__badlar__"] = badlar
+        for sid in efectivo.series_necesarias(self.cfg):  # la plata sin invertir
+            valor = self.macro().load(sid, known=False)
+            if valor is not None and not valor.empty:
+                series[sid] = valor
         if optional_missing:
             notes.append(
                 "Sin datos de "
@@ -628,6 +623,21 @@ class App:
                 faltantes=missing,
             )
         return data
+
+    def _mep_diario(self) -> pd.Series:
+        """Dólar MEP diario: el par de bonos y, antes, el publicado."""
+        data, _ = self.store("iol").load_many(self.mep_pair())
+        backup = self._mep_backup()
+        try:
+            mep = mep_series(data, *self.mep_pair())
+        except KeyError:
+            mep = pd.Series(dtype=float)
+        if backup is not None and len(backup):
+            antes = backup[backup.index < mep.index.min()] if len(mep) else backup
+            mep = pd.concat([antes.dropna().astype(float), mep]).sort_index()
+        if mep.empty:
+            raise UserError("Para entrenar en dólares hace falta el dólar MEP. Bajalo en Datos.")
+        return mep
 
     def _mep_backup(self) -> pd.Series | None:
         """MEP diario de ArgentinaDatos completado hacia atrás.
@@ -1003,9 +1013,8 @@ class App:
                     "error": "Yahoo no tiene obligaciones negociables: bajala con IOL o BYMA",
                 }
             try:
-                if body.get("reemplazar") and store.path(s).exists():
-                    store.path(s).unlink()
-                df = store.update(client, s, start, chunk_days=chunk)
+                bajar = store.redescargar if body.get("reemplazar") else store.update
+                df = bajar(client, s, start, chunk_days=chunk)
                 if source == "iol" and store.market == self.cfg["datos"]["mercado"]:
                     try:
                         reg.store_from_iol(s, client.asset(s, store.market) or {})
@@ -1653,7 +1662,21 @@ class App:
                 )
         progress(0.02, "Armando la tabla de datos…")
         try:
-            ds = modelos.build_dataset(data, syms, groups, h, b, macro, news)
+            reg = self.registry()
+            en_dolares = [s for s in syms if reg.get(s).currency == "USD"]
+            if body.get("fuente") == "eeuu":
+                en_dolares = syms
+            ds = modelos.build_dataset(
+                data,
+                syms,
+                groups,
+                h,
+                b,
+                macro,
+                news,
+                mep=self._mep_diario(),
+                en_dolares=en_dolares,
+            )
             m = modelos.train(
                 ds,
                 kind,

@@ -147,7 +147,7 @@ class RSICorto(Strategy):
         w = p["exposicion"] / len(self.universe)
         k = p["ruedas_rsi"]
         for s in self.universe:
-            if len(ctx.history(s, 201)) < 201:
+            if ctx.ruedas(s) < 201:
                 continue
             if stokes:  # Kaufman: la serie q_t = p_t + p_(t-1) hace que cada cambio sea de 2 días
                 r_all = ctx.computed(s, "rsi_stokes", lambda c: ind.rsi(c + c.shift(1), 14), True)
@@ -241,11 +241,10 @@ class RetrocesoTendencia(Strategy):
         p = self.params
         held_days = ctx.state.setdefault("dias", {})
         for s in self.universe:
-            if len(ctx.history(s, p["lenta"] + 41)) < p["lenta"] + 1:
+            if ctx.ruedas(s) < p["lenta"] + 1:
                 continue
-            c = ctx.history_usd(s, p["lenta"] + 41)
-            if len(c) < max(p["lenta"], 41) + 1:
-                continue
+            if ctx.ruedas_usd(s) < max(p["lenta"], 41) + 1:
+                continue  # en dólares: todavía sin MEP para todo el tramo
             fast = ctx.computed_last(
                 s, f"ewm{p['rapida']}", lambda x: x.ewm(span=p["rapida"]).mean(), True
             )
@@ -261,14 +260,17 @@ class RetrocesoTendencia(Strategy):
                     ctx.close_position(s, tag="fin del retroceso")
                     held_days.pop(s, None)
                 continue
-            sd = c.diff().iloc[-40:].std()
+            sd = ctx.computed_last(s, "sd40", lambda x: x.diff().rolling(40).std(), True)
             if not trend or not sd:
                 continue
-            pullback = (c.iloc[-1] - c.iloc[-p["ventana_max"] :].max()) / sd
+            n = p["ventana_max"]
+            techo = ctx.computed_last(s, f"max{n}", lambda x, n=n: x.rolling(n).max(), True)
+            ultimo = ctx.computed_last(s, "cierre", lambda x: x, True)
+            pullback = (ultimo - techo) / sd
             if pullback < -p["umbral"]:
                 inst = ctx.registry.get(s)
                 px = ctx.close(s)
-                sd_rel = sd / c.iloc[-1]  # desvío como fracción del precio
+                sd_rel = sd / ultimo  # desvío como fracción del precio
                 qty = (
                     ctx.equity(inst.currency) * p["riesgo"] / (sd_rel * px / inst.divisor)
                     if px

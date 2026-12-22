@@ -12,6 +12,7 @@ import pytest
 from conftest import make_bars
 
 from iolsim import allocation as al
+from iolsim import calendario
 from iolsim import data as dt
 from iolsim.backtest import Backtest
 from iolsim.config import Config
@@ -168,11 +169,13 @@ def test_fip_elige_la_suba_mas_continua():
 # ---- Kaufman, cap. 10: cambio de mes en la última rueda --------------
 def test_cambio_de_mes_compra_en_la_ultima_rueda():
     data = _market(n=120, syms=("SPY",))
+    abiertas = calendario.ruedas("2000-01-01", "2030-01-01")
+    data = {k: v[v.index.isin(abiertas)] for k, v in data.items()}
     r = _run("cambio_de_mes", data, universe=["SPY"])
     buys = r.fills[r.fills["side"] == "buy"]
     assert len(buys)
     for d in pd.to_datetime(buys["date"]):
-        nxt = pd.bdate_range(d + pd.Timedelta(days=1), periods=1)[0]
+        nxt = calendario.ruedas(d + pd.Timedelta(days=1), d + pd.Timedelta(days=12))[0]
         assert nxt.month != d.month  # la compra se ejecuta en la última rueda del mes
 
 
@@ -231,27 +234,6 @@ def test_store_ajusta_al_cargar_sin_tocar_el_archivo(tmp_path):
     assert data["SPY"]["close"].iloc[0] == pytest.approx(300.0)
     assert "SPY" in data["SPY"].attrs["avisos"][0]
     assert st.load("SPY", raw=True)["close"].iloc[0] == 900.0  # el CSV queda como vino
-
-
-# ---- efectivo en pesos: rinde la BADLAR ------------------------------
-def test_efectivo_en_pesos_rinde_badlar():
-    data = _market(n=260, syms=("GGAL",))
-    badlar = pd.Series(36.5, index=data["GGAL"].index)  # 36,5 % TNA → 0,1 % por día corrido
-
-    def run(cfg):
-        s = builtin_strategies()["comprar_mantener"](universe=["GGAL"], exposicion=0.1)
-        return Backtest(
-            s, data, InstrumentRegistry(None, {}), cfg, series={"__badlar__": badlar}
-        ).run()
-
-    r1, r0 = (
-        run(Config.from_dict()),
-        run(Config.from_dict({"cuenta": {"efectivo_ars_badlar": False}})),
-    )
-    days = (data["GGAL"].index[-1] - data["GGAL"].index[1]).days
-    growth = r1.equity["cash_ars"].iloc[-1] / r0.equity["cash_ars"].iloc[-1]
-    assert growth == pytest.approx(math.exp(0.365 * days / 365), rel=0.03)
-    assert any("BADLAR" in w for w in r1.warnings) and not any("BADLAR" in w for w in r0.warnings)
 
 
 # ---- lanzamiento cubierto: sin apalancamiento ------------------------

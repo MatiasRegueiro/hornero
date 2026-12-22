@@ -100,7 +100,7 @@ ESTRATEGIAS: dict[str, dict] = {
         "meses.",
         "como": [
             "Compra en partes iguales obligaciones negociables de YPF, Pampa, Vista, Telecom y "
-            "TGS.",
+            "TGS. Algunas se compran de a lotes grandes: con poco capital entran solo las otras.",
             "Cada seis meses cobra los cupones (y, cerca del vencimiento, las amortizaciones) en "
             "dólares.",
             "Dos veces por año vuelve a repartir en partes iguales.",
@@ -245,7 +245,8 @@ ESTRATEGIAS: dict[str, dict] = {
     "barbell_taleb": {
         "frase": "Casi todo muy seguro, un poquito muy arriesgado, nada en el medio.",
         "como": [
-            "Pone la mayor parte (85 %) en algo seguro: un activo que elijas o efectivo.",
+            "Pone la mayor parte (85 %) en algo seguro: dólares en un fondo de dinero, o un "
+            "activo que elijas.",
             "El resto lo pone en las especies que más subieron en los últimos meses.",
             "Revisa una vez por mes.",
         ],
@@ -258,21 +259,19 @@ ESTRATEGIAS: dict[str, dict] = {
         ),
         "bien": "Cuando aparecen subas explosivas en el lado riesgoso.",
         "mal": (
-            "En años tranquilos el lado riesgoso se desgasta. En Argentina el efectivo en pesos "
-            "no es "
-            "«seguro» frente a la inflación: elegí un activo seguro en dólares o configurá el "
-            "rendimiento del "
-            "efectivo en Ajustes."
+            "En años tranquilos el lado riesgoso se desgasta. Y un fondo en dólares rinde poco: "
+            "si el lado riesgoso no aporta, la cartera queda casi quieta."
         ),
         "parametros": {
             "seguro": "Fracción en el lado seguro. Más alto: menos riesgo y menos potencial.",
-            "activo_seguro": "Qué se compra con el lado seguro (vacío = efectivo).",
+            "activo_seguro": "Qué se compra con el lado seguro (vacío = dólares en un fondo "
+            "de dinero).",
             "cantidad": "Especies en el lado riesgoso. Más especies: depende menos de una sola "
             "apuesta.",
             "ventana": "Ruedas para medir qué subió más. Más corta: persigue las subas más "
             "recientes.",
         },
-        "probar": "Probá con activo seguro vacío y con un bono en dólares, y compará la caída "
+        "probar": "Probá con el lado seguro vacío y con un bono en dólares, y compará la caída "
         "máxima.",
     },
     "intermercado": {

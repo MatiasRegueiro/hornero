@@ -49,6 +49,7 @@ class MomentumRotacion(Strategy):
     ]
     universe = CEDEARS[:8] + ACCIONES[:4]
     benchmark = "SPY"
+    mensual = True
     params = {
         "top": 3,
         "ranking": "retorno",
@@ -106,7 +107,7 @@ class MomentumRotacion(Strategy):
             return
         need = max(p["ventana"], p["media_especie"], 90) + 1
         scores, eligible = {}, set()
-        for s in self.universe:
+        for s in ctx.operables(self.universe):
             px = ctx.history_usd(s, need)
             if len(px) < need:
                 continue
@@ -201,7 +202,7 @@ class ReversionSemanal(Strategy):
         if n % p["dias"]:
             return
         rets = {}
-        for s in self.universe:
+        for s in ctx.operables(self.universe):
             px = ctx.history_usd(s, p["media_largo"] + 1)
             if len(px) < p["media_largo"] + 1 or px.iloc[-1] < px.iloc[-p["media_largo"] :].mean():
                 continue

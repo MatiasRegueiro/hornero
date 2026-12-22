@@ -13,6 +13,7 @@ from .costs import CostModel, Costs
 from .instruments import Instrument, InstrumentRegistry
 
 EPS = 1e-9
+DOLAR = "USD"  # «especie» de las órdenes que compran o venden dólar MEP
 
 
 @dataclass
@@ -208,3 +209,65 @@ def execute(
         tag=order.tag,
         source=source,
     )
+
+
+def ejecutar_dolar(
+    order: Order,
+    bono: Instrument,
+    mep: float,
+    slip: float,
+    portfolio: Portfolio,
+    costs: CostModel,
+    day: date | str,
+    source: str,
+) -> Fill | None:
+    """Compra o vende dólar MEP (`order.qty` en dólares).
+
+    Son dos operaciones con un bono: comprarlo en pesos y venderlo en
+    dólares, o al revés. Paga las dos comisiones y los dos
+    deslizamientos, y se recorta al efectivo disponible.
+    """
+    tasa = costs.rate(bono)
+    if order.side == "buy":
+        # pesos que hacen falta por cada dólar que queda en la cuenta
+        precio = mep * (1 + slip) * (1 + tasa) / ((1 - slip) * (1 - tasa))
+        alcanza = max(portfolio.cash.get("ARS", 0.0), 0.0) / precio
+    else:
+        precio = mep * (1 - slip) * (1 - tasa) / ((1 + slip) * (1 + tasa))
+        alcanza = max(portfolio.cash.get("USD", 0.0), 0.0)
+    cantidad = math.floor(min(order.remaining, alcanza) * 100 + EPS) / 100
+    if cantidad <= 0:
+        return None
+    if cantidad < order.remaining - EPS:
+        order.note = "recortada por efectivo insuficiente"
+    signo = 1 if order.side == "buy" else -1
+    portfolio.cash["USD"] = portfolio.cash.get("USD", 0.0) + signo * cantidad
+    portfolio.cash["ARS"] = portfolio.cash.get("ARS", 0.0) - signo * cantidad * precio
+    order.filled_qty += cantidad
+    order.status = "filled" if order.remaining <= 0.01 else "partial"
+    c = costs.compute(bono, 2 * cantidad * mep)
+    return Fill(
+        date=str(day),
+        order_id=order.id,
+        symbol=DOLAR,
+        side=order.side,
+        qty=cantidad,
+        price=precio,
+        amount=cantidad * mep,
+        currency="ARS",
+        commission=c.commission,
+        commission_vat=c.commission_vat,
+        market_fee=c.market_fee,
+        market_fee_vat=c.market_fee_vat,
+        realized_pnl=0.0,
+        tag=order.tag,
+        source=source,
+    )
+
+
+def orden_de_ejecucion(order: Order) -> int:
+    """Primero lo que trae pesos, al final lo que se los lleva.
+
+    Ventas, venta de dólares, compras y compra de dólares.
+    """
+    return (1 if order.symbol == DOLAR else 0) + (2 if order.side == "buy" else 0)

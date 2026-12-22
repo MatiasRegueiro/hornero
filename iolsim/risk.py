@@ -19,6 +19,8 @@ from collections import defaultdict, deque
 import numpy as np
 import pandas as pd
 
+from .portfolio import DOLAR
+
 
 def round_trips(fills: pd.DataFrame) -> pd.DataFrame:
     """Empareja compras y ventas (FIFO).
@@ -39,6 +41,7 @@ def round_trips(fills: pd.DataFrame) -> pd.DataFrame:
                 "dias",
             ]
         )
+    fills = fills[fills["symbol"] != DOLAR]  # cambiar moneda no es una operación
     lots: dict[str, deque] = defaultdict(deque)
     rows = []
     for f in fills.sort_values(["date", "order_id"]).itertuples():
@@ -145,7 +148,9 @@ def monte_carlo(
         return {}
     rng = np.random.default_rng(seed)
     n = len(r)
-    starts = rng.integers(0, n - block, size=(n_sims, math.ceil(n / block)))
+    # `integers` no incluye el límite: el último bloque posible
+    # empieza en n - block
+    starts = rng.integers(0, n - block + 1, size=(n_sims, math.ceil(n / block)))
     idx = (starts[:, :, None] + np.arange(block)).reshape(n_sims, -1)[:, :n]
     paths = np.cumprod(1 + r[idx], axis=1)
     dd = (paths / np.maximum.accumulate(paths, axis=1) - 1).min(axis=1)
