@@ -10,13 +10,12 @@ IOL cuando corre el paper).
 
 from __future__ import annotations
 
-import importlib.util
+import importlib
 import inspect
 import math
 import pkgutil
 import re
 from collections.abc import Callable
-from pathlib import Path
 
 import pandas as pd
 
@@ -26,6 +25,7 @@ from .costs import CostModel
 from .data import velas_en_dolares
 from .instruments import InstrumentRegistry
 from .portfolio import DOLAR, EPS, Order, Portfolio
+from .textos import pct
 
 # Una especie es líquida si operó al menos 15 de las últimas 20 ruedas:
 # con el precio congelado parece «poco volátil» y no se podría comprar
@@ -37,8 +37,7 @@ class Strategy:
 
     Definí `universe`, `params` y `on_close`.
 
-    Metadatos que usa la aplicación web (todos opcionales en estrategias
-    propias):
+    Metadatos que usa la página:
       id, name, family, summary, rules, sources, param_info, paper_ok,
       approximate.
     `param_info` = {"param": ("Etiqueta", mínimo, máximo, "ayuda")}.
@@ -46,7 +45,7 @@ class Strategy:
 
     id: str | None = None
     name: str | None = None
-    family: str = "Propias"
+    family: str = ""
     summary: str = ""
     rules: list[str] = []
     sources: list[str] = []
@@ -186,9 +185,8 @@ def suggested_values(value, lo=None, hi=None) -> list:
 def suggested_grid(cls) -> dict[str, list]:
     """Grilla de «Validar» con valores ya cargados.
 
-    Los parámetros principales de la estrategia (o, en las.
-
-    propias, los dos primeros numéricos) con tres valores cada uno.
+    Los parámetros principales de la estrategia (si no los marca, los
+    dos primeros numéricos) con tres valores cada uno.
     """
     if isinstance(cls.main_params, dict):  # valores elegidos a mano (umbrales, probabilidades…)
         return {k: list(v) for k, v in cls.main_params.items() if k in cls.params}
@@ -224,15 +222,20 @@ def _show(value, label: str) -> str:
 
 
 def _fill(text: str, cls) -> str:
-    """Reemplaza los `parametro` por su valor por defecto."""
+    """Reemplaza los `parametro` por su valor por defecto.
+
+    `parametro%` lo escribe como porcentaje.
+    """
 
     def sub(m):
         key = m.group(1)
         if key not in cls.params:
             return m.group(1)
+        if m.group(2):
+            return pct(cls.params[key], 1).replace(",0 %", " %")
         return _show(cls.params[key], _param_info(cls, key, cls.params[key])["etiqueta"])
 
-    return re.sub(r"`(\w+)`", sub, text)
+    return re.sub(r"`(\w+)(%?)`", sub, text)
 
 
 def _param_info(cls, key: str, value) -> dict:
@@ -754,8 +757,8 @@ def _classes_in_module(mod) -> list[type]:
     ]
 
 
-def builtin_strategies() -> dict[str, type]:
-    """Estrategias que vienen con el programa."""
+def all_strategies() -> dict[str, type]:
+    """Todas las estrategias, por id."""
     from . import estrategias
 
     out = {}
@@ -766,78 +769,13 @@ def builtin_strategies() -> dict[str, type]:
     return out
 
 
-_user_cache: dict = {}
-
-
-def user_strategies(folder: str | Path) -> dict[str, type]:
-    """Estrategias propias de `folder`.
-
-    Se vuelven a leer solo si cambió algún archivo.
-    """
-    folder = Path(folder)
-    if not folder.exists():
-        return {}
-    files = sorted(f for f in folder.glob("*.py") if not f.name.startswith("_"))
-    key = (str(folder.resolve()), tuple((f.name, f.stat().st_mtime_ns) for f in files))
-    if key not in _user_cache:
-        _user_cache.clear()
-        _user_cache[key] = _load_user_strategies(files)
-    return dict(_user_cache[key])
-
-
-def _load_user_strategies(files: list[Path]) -> dict:
-    out = {}
-    for f in files:
-        spec = importlib.util.spec_from_file_location(f"mis_estrategias.{f.stem}", f)
-        mod = importlib.util.module_from_spec(spec)
-        try:
-            spec.loader.exec_module(mod)
-        # noqa: BLE001 - un error en un archivo propio no debe romper la
-        # app
-        except Exception as e:
-            out[f"error:{f.stem}"] = e
-            continue
-        for c in _classes_in_module(mod):
-            c.family = c.family or "Propias"
-            out[c.id or c.__name__.lower()] = c
-    return out
-
-
-def all_strategies(user_folder: str | Path | None = None) -> dict[str, type]:
-    """Estrategias del programa y las propias."""
-    out = builtin_strategies()
-    if user_folder:
-        out.update(
-            {k: v for k, v in user_strategies(user_folder).items() if not k.startswith("error:")}
-        )
-    return out
-
-
 def make_strategy(
     strategy_id: str,
     params: dict | None = None,
     universe: list[str] | None = None,
-    user_folder: str | Path | None = None,
 ) -> Strategy:
     """Crea una estrategia por su id, con parámetros."""
-    catalog = all_strategies(user_folder)
-    if strategy_id not in catalog:
+    catalogo = all_strategies()
+    if strategy_id not in catalogo:
         raise KeyError(f"No existe la estrategia '{strategy_id}'")
-    return catalog[strategy_id](universe=universe, **(params or {}))
-
-
-def load_strategy(path: str | Path, overrides: dict | None = None) -> Strategy:
-    """Carga la primera estrategia de un archivo .py.
-
-    Uso en tests y estrategias propias.
-    """
-    path = Path(path)
-    spec = importlib.util.spec_from_file_location(f"estrategia_{path.stem}", path)
-    if spec is None or spec.loader is None:
-        raise FileNotFoundError(path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    classes = _classes_in_module(mod)
-    if not classes:
-        raise ValueError(f"{path} no define ninguna clase que herede de Strategy")
-    return classes[0](**(overrides or {}))
+    return catalogo[strategy_id](universe=universe, **(params or {}))

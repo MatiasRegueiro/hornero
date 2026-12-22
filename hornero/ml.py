@@ -27,8 +27,10 @@ import numpy as np
 import pandas as pd
 
 from . import indicators as ind
+from .fuentes import MERCADO_COLS, macro_features_from
 
 _N = NormalDist()
+NEWS_FIELDS = ("n_noticias", "sentimiento")
 
 
 def frac_diff_weights(d: float, threshold: float = 1e-3, max_len: int = 500) -> np.ndarray:
@@ -179,11 +181,101 @@ def bet_size(prob: float) -> float:
     return max(0.0, 2 * _N.cdf(z) - 1)
 
 
-def make_model(kind: str = "bosque"):
-    """Modelo liviano para reentrenar dentro de un backtest.
+def macro_series_needed(groups) -> list[str]:
+    """Series macro que piden los grupos de datos."""
+    from .fuentes import SERIES_DE_MODELOS
 
-    El mismo de modelos.make_sklearn.
+    need = []
+    for sid in SERIES_DE_MODELOS:
+        is_market = sid.startswith(MERCADO_COLS)
+        if ("mercado" in groups and is_market) or ("macro" in groups and not is_market):
+            need.append(sid)
+    return need
+
+
+def features_for_symbol(
+    df: pd.DataFrame,
+    groups,
+    macro: dict[str, pd.Series] | None = None,
+    news: pd.DataFrame | None = None,
+) -> pd.DataFrame:
+    """Atributos por rueda de una especie.
+
+    Solo con información conocida al cierre de esa rueda.
     """
-    from .modelos import make_sklearn
+    parts = []
+    if "tecnicos" in groups:
+        parts.append(features(df))
+    if macro and ("mercado" in groups or "macro" in groups):
+        m = macro_features_from(macro, df.index)
+        keep = [
+            c
+            for c in m.columns
+            if (c.startswith(MERCADO_COLS) and "mercado" in groups)
+            or (not c.startswith(MERCADO_COLS) and "macro" in groups)
+        ]
+        parts.append(m[keep])
+    if "noticias" in groups:
+        n = (news if news is not None else pd.DataFrame(index=df.index)).reindex(df.index)
+        f = pd.DataFrame(index=df.index)
+        cnt = n["n_noticias"].fillna(0) if "n_noticias" in n else pd.Series(0.0, index=df.index)
+        sent = n["sentimiento"] if "sentimiento" in n else pd.Series(np.nan, index=df.index)
+        f["noticias_hoy"] = np.log1p(cnt)
+        f["noticias_5"] = np.log1p(cnt.rolling(5, min_periods=1).sum())
+        f["sentimiento_hoy"] = sent.fillna(0.0)  # sin noticias = neutral
+        w = (sent.notna()).astype(float).rolling(5, min_periods=1).sum()
+        f["sentimiento_5"] = (
+            sent.fillna(0).rolling(5, min_periods=1).sum() / w.replace(0, np.nan)
+        ).fillna(0.0)
+        parts.append(f)
+    if not parts:
+        raise ValueError("Elegí al menos un grupo de datos")
+    return pd.concat(parts, axis=1)
 
-    return make_sklearn(kind, light=True)
+
+def make_model(kind: str = "gradiente"):
+    """Modelo de scikit-learn, liviano para reentrenar en un backtest.
+
+    Un solo núcleo: los backtests de una validación ya corren en
+    paralelo.
+    """
+    from sklearn.impute import SimpleImputer
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    if kind == "gradiente":
+        from sklearn.ensemble import HistGradientBoostingClassifier
+
+        return HistGradientBoostingClassifier(
+            max_depth=3,
+            learning_rate=0.05,
+            max_iter=150,
+            min_samples_leaf=50,
+            l2_regularization=1.0,
+            class_weight="balanced",
+            random_state=7,
+        )
+    if kind == "logistica":
+        from sklearn.linear_model import LogisticRegression
+
+        return make_pipeline(
+            SimpleImputer(strategy="median"),
+            StandardScaler(),
+            LogisticRegression(C=0.3, max_iter=1000, class_weight="balanced"),
+        )
+    if kind == "bosque":
+        from sklearn.ensemble import RandomForestClassifier
+
+        return make_pipeline(
+            SimpleImputer(strategy="median"),
+            RandomForestClassifier(
+                n_estimators=100,
+                max_depth=5,
+                min_samples_leaf=50,
+                max_features="sqrt",
+                class_weight="balanced_subsample",
+                n_jobs=1,
+                random_state=7,
+            ),
+        )
+    raise ValueError(f"Modelo desconocido: «{kind}» (usá gradiente, bosque o logistica)")

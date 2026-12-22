@@ -8,7 +8,7 @@ from hornero.data import mep_series, normalize_bars
 from hornero.instruments import Instrument, InstrumentRegistry
 from hornero.metrics import performance
 from hornero.portfolio import Order, Portfolio, execute
-from hornero.strategy import Strategy, load_strategy
+from hornero.strategy import Strategy
 
 
 # ---- costos ----------------------------------------------------------
@@ -225,16 +225,15 @@ def test_metricas_basicas():
     assert performance(eq2)["max_drawdown"] == pytest.approx(-0.25)
 
 
-def test_cargar_estrategia_y_parametros(tmp_path):
-    f = tmp_path / "e.py"
-    f.write_text(
-        "from hornero import Strategy\nclass X(Strategy):\n    universe=['A']\n"
-        "    params={'n': 10, 'x': 0.5, 'flag': True}\n    def on_close(self, ctx): pass\n"
-    )
-    s = load_strategy(f, {"n": "20", "x": "0.25", "flag": "false"})
-    assert s.params == {"n": 20, "x": 0.25, "flag": False} and s.id == "x"
+def test_los_parametros_se_convierten_a_su_tipo():
+    class Prueba(Strategy):
+        universe = ["A"]
+        params = {"n": 1, "x": 0.5, "flag": True}
+
+    s = Prueba(n="20", x="0.25", flag="false")
+    assert s.params == {"n": 20, "x": 0.25, "flag": False}
     with pytest.raises(KeyError):
-        load_strategy(f, {"nope": "1"})
+        Prueba(nope="1")
 
 
 # ---- validación estadística (López de Prado, AFML cap. 14) -----------

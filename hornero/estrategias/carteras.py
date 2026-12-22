@@ -71,8 +71,10 @@ class CarteraFija(Strategy):
         "de Graham para el inversor defensivo es 50 % acciones y 50 % bonos."
     )
     rules = [
-        "Pesos objetivo: `pesos` (en el orden del universo; vacío = iguales).",
-        "Revisa una vez por mes; rebalancea si algún peso se desvía más de `banda`.",
+        "Reparte la plata en las proporciones que elijas, en el orden de las especies (de "
+        "fábrica, mitad y mitad).",
+        "Revisa una vez por mes; si alguna parte se corrió más de `banda%` del total, vuelve a "
+        "las proporciones elegidas.",
     ]
     sources = [
         "Graham, The Intelligent Investor, caps. 4 y 8 (división 50-50 entre acciones y bonos)",
@@ -130,8 +132,8 @@ class CarteraON(Strategy):
     rules = [
         "Compra en partes iguales las ON del universo que ya cotizan (las nuevas se suman cuando "
         "aparecen). Las que piden un lote mínimo más grande que su parte quedan afuera.",
-        "Cada `cada_meses` meses, si algún peso se desvió más de `banda`, vuelve a los pesos "
-        "iguales.",
+        "Cada `cada_meses` meses, si alguna parte se corrió más de `banda%` del total, vuelve a "
+        "partes iguales.",
         "Los cupones y amortizaciones se cobran en dólares y quedan en el efectivo en dólares.",
     ]
     sources = [
@@ -269,7 +271,10 @@ class MinimaVarianza(_Optimizada):
         "Busca la combinación de activos con la menor volatilidad posible (solo compras, con tope "
         "por activo)."
     )
-    rules = ["Minimiza w'Σw con w ≥ 0, Σw = 1 y peso ≤ `peso_maximo`.", "Rebalanceo mensual."]
+    rules = [
+        "Minimiza w'Σw con w ≥ 0, Σw = 1 y un tope de `peso_maximo%` por especie.",
+        "Rebalanceo mensual.",
+    ]
     sources = [
         "Elton, Gruber y otros, Modern Portfolio Theory and Investment Analysis, parte 2",
         "Boyd y Vandenberghe, Convex Optimization, cap. 4 (optimización de carteras)",
@@ -371,12 +376,12 @@ class BarbellTaleb(Strategy):
     name = "Barbell de Taleb"
     family = "Carteras"
     summary = (
-        "Pone casi todo en dólares, en un fondo de dinero, y una parte chica en apuestas muy "
+        "Pone casi todo en dólares, en un fondo, y una parte chica en apuestas muy "
         "riesgosas con mucho potencial, sin nada en el medio. El lado riesgoso compra lo de mayor "
         "momentum."
     )
     rules = [
-        "Fracción del capital en el lado seguro: `seguro`. Sin elegir un activo, son dólares MEP "
+        "El `seguro%` del capital va al lado seguro. Sin elegir un activo, son dólares MEP "
         "en el fondo en dólares de Ajustes.",
         "El resto en las `cantidad` especies de mayor momentum de 6 meses, revisado cada mes.",
         "Solo cambia dólares si el lado seguro se corrió más de 5 % del patrimonio.",

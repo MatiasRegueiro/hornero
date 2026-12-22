@@ -11,7 +11,7 @@ import pytest
 from hornero.backtest import Backtest
 from hornero.strategy import (
     Strategy,
-    builtin_strategies,
+    all_strategies,
     make_strategy,
     suggested_grid,
     suggested_values,
@@ -19,13 +19,13 @@ from hornero.strategy import (
 from hornero.validation import permutation_test
 
 
-@pytest.mark.parametrize("sid", sorted(builtin_strategies()))
+@pytest.mark.parametrize("sid", sorted(all_strategies()))
 def test_grilla_sugerida_es_valida(sid):
     """Cada estrategia trae valores para barrer.
 
     Y casi todas sus combinaciones se pueden correr.
     """
-    grid = suggested_grid(builtin_strategies()[sid])
+    grid = suggested_grid(all_strategies()[sid])
     if sid == "comprar_mantener":
         assert grid == {}
         return

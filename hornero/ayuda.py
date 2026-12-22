@@ -393,25 +393,6 @@ CONCEPTOS = {
         "sacar del entrenamiento los días cuya etiqueta se superpone con el tramo de prueba.",
         "Evita que el modelo «espíe» el futuro (López de Prado, AFML cap. 7).",
     ),
-    "importancia": _e(
-        "Importancia de un dato",
-        "Cuánto empeora el modelo si ese dato se mezcla al azar.",
-        "Muestra qué datos usa realmente el modelo. Si lo más importante es ruido, desconfiá.",
-    ),
-    "red_neuronal": _e(
-        "Red neuronal",
-        "Un modelo formado por capas de «neuronas» que aprende combinaciones de los "
-        "datos. Se arma con Keras (la misma interfaz que TensorFlow) y corre sobre PyTorch.",
-        "Puede encontrar relaciones complejas, pero necesita muchos datos y es la que más fácil "
-        "se "
-        "sobreajusta.",
-    ),
-    "lstm": _e(
-        "LSTM",
-        "Un tipo de red neuronal que lee secuencias (acá, las últimas 20 ruedas) y recuerda lo "
-        "importante.",
-        "Útil para patrones que dependen del orden de los días; es lenta de entrenar.",
-    ),
     "bosque": _e(
         "Bosque aleatorio",
         "Muchos árboles de decisión entrenados con partes distintas de los datos que "
@@ -557,22 +538,6 @@ METRICAS = {
         "Si es alta, la ganancia del backtest es frágil.",
     ),
     "auc": CONCEPTOS["auc"],
-    "tasa_base": _e(
-        "Tasa base",
-        "El porcentaje de casos buenos que hay en los datos, sin modelo.",
-        "Un modelo útil tiene que acertar más que la tasa base cuando dice «comprá».",
-    ),
-    "aciertos_senales": _e(
-        "Aciertos de las señales",
-        "De las veces que el modelo dijo «comprá», cuántas resultaron buenas.",
-        "Comparalo con la tasa base: la diferencia es lo que aporta el modelo.",
-    ),
-    "log_loss": _e(
-        "Log loss",
-        "Mide qué tan bien calibradas están las probabilidades (más bajo es mejor).",
-        "Si no mejora al de un modelo que siempre dice la tasa base, el modelo no aporta "
-        "información.",
-    ),
     "p_valor": _e(
         "p-valor",
         "La probabilidad de obtener un resultado tan bueno por pura casualidad.",
@@ -817,18 +782,18 @@ AJUSTES = {
         "Evita suponer que te tocaron órdenes que en la realidad quedaban en la fila.",
     ),
     "ejecucion.slippage_bps": CONCEPTOS["slippage"],
-    "datos.fuente": _e(
-        "Fuente de velas",
-        "De dónde salen los precios diarios: IOL (con tu usuario), BYMA (datos "
-        "abiertos) o Yahoo Finance (historia más larga, sin usuario).",
-        "Conviene comparar fuentes: a veces una tiene velas sucias o ajustes distintos.",
+    "datos.especies": _e(
+        "Otras especies",
+        "Símbolos de IOL separados por comas (por ejemplo GGAL, KO, AL30) para tener sus "
+        "precios además de los que usan las estrategias.",
+        "Tu PC baja su historia la próxima vez que lea IOL.",
     ),
     "mep.bono_pesos": CONCEPTOS["mep"],
     "mep.bono_dolares": CONCEPTOS["mep"],
     "paper.sin_puntas": _e(
         "Si no hay puntas",
-        "Qué hacer en el paper si la especie no tiene ofertas en ese momento: "
-        "esperar a la próxima corrida o usar el último precio.",
+        "Qué hacer en Practicar si nadie compra o nadie vende en ese momento: esperar al día "
+        "siguiente o usar el último precio.",
         "Esperar es más realista; usar el último precio es más optimista.",
     ),
     "metricas.tasa_libre_riesgo_usd": _e(
@@ -847,7 +812,6 @@ AJUSTES = {
         "Las búsquedas devuelven como mucho unas 100 notas: la historia se arma guardándolas "
         "todos los días.",
     ),
-    "noticias.analizar_con_ia": CONCEPTOS["sentimiento"],
 }
 
 # Parámetros: texto general por nombre, con aclaraciones por estrategia
@@ -1063,12 +1027,6 @@ PARAMS = {
         "Qué grupos de datos usa el modelo: tecnicos, mercado, macro y noticias, "
         "separados por coma.",
         "Más datos no siempre es mejor: cada dato agrega ruido y riesgo de sobreajuste.",
-    ),
-    "modelo_guardado": _e(
-        "Modelo guardado",
-        "El código de un modelo entrenado en la página Inteligencia artificial "
-        "(vacío = entrenar dentro del backtest).",
-        "Solo opera después de la fecha hasta la que se entrenó: antes estaría usando el futuro.",
     ),
     "min_noticias": _e(
         "Titulares mínimos",
@@ -1298,67 +1256,18 @@ def param_help(strategy_cls, key: str) -> dict:
 # para qué sirve cada página (se muestra arriba de todo, con
 # referencias)
 PAGINAS = {
-    "inicio": {
-        "titulo": "Inicio",
-        "para_que": (
-            "El tablero general: qué tenés descargado, qué probaste y cuál es el próximo paso. "
-            "Seguí los "
-            "pasos en orden la primera vez."
+    "cartera": {
+        "titulo": "Mi cartera",
+        "que_es": (
+            "Lo que tenés en IOL, leído por tu PC. Hornero solo puede mirar: no compra ni vende."
         ),
-        "refs": [],
-    },
-    "aprender": {
-        "titulo": "Aprender",
-        "para_que": (
-            "Una guía corta para entender el programa, un glosario y la explicación de cada "
-            "estrategia en "
-            "palabras simples. Todo lo que tiene un «?» en el resto del programa sale de acá."
-        ),
-        "refs": [
-            "Malkiel, A Random Walk Down Wall Street (para empezar)",
-            "Bogle, The Little Book of Common Sense Investing",
-            "Taleb, Fooled by Randomness (por qué un buen resultado puede ser suerte)",
-        ],
-    },
-    "datos": {
-        "titulo": "Datos",
-        "para_que": (
-            "Antes de probar cualquier cosa hacen falta precios. Acá se bajan las velas diarias "
-            "(de IOL, "
-            "BYMA o Yahoo) y las series de la economía (dólar, riesgo país, inflación, mercados "
-            "del "
-            "mundo). También muestra problemas en los datos, que arruinan un backtest sin que se "
-            "note."
-        ),
-        "refs": [
-            "Chan, Quantitative Trading, cap. 3 (datos y sus trampas)",
-            "Davey, Building Winning Algorithmic Trading Systems, cap. 11 («Let's Talk about "
-            "Data»)",
-        ],
-    },
-    "noticias": {
-        "titulo": "Noticias",
-        "para_que": (
-            "Junta titulares de diarios argentinos y del mundo, los clasifica como buenos o "
-            "malos con un "
-            "modelo de lenguaje y mide si de verdad movieron los precios (estudio de eventos)."
-        ),
-        "refs": [
-            "Chan, Algorithmic Trading, cap. 6 (el sentimiento de las noticias como factor)",
-            "Finding Alphas, cap. 22 (novedad y relevancia de las noticias)",
-            "Grinold y Kahn, Active Portfolio Management, cap. 12 (estudios de eventos)",
-        ],
     },
     "perfil": {
-        "titulo": "Test del inversor",
-        "para_que": (
-            "Antes de elegir una estrategia conviene saber para cuándo vas a necesitar la plata, "
-            "cuánta caída "
-            "aguantás sin vender en el peor momento y cuánto tiempo le querés dedicar. Con eso "
-            "el programa "
-            "ordena las estrategias según qué tan cómodas te pueden resultar y, si analizaste el "
-            "contexto, lo "
-            "suma. No reemplaza el test de perfil que te pide tu broker ni es una recomendación."
+        "titulo": "Tu perfil",
+        "que_es": (
+            "Ocho preguntas sobre para cuándo necesitás la plata, cuánta caída aguantás y cuánto "
+            "tiempo querés dedicarle. Con eso se ordenan las estrategias. No reemplaza el test "
+            "que te pide IOL."
         ),
         "refs": [
             "Graham, The Intelligent Investor, caps. 4 a 6 (inversor defensivo y emprendedor)",
@@ -1369,16 +1278,24 @@ PAGINAS = {
             "ganancias)",
         ],
     },
-    "contexto": {
-        "titulo": "Contexto y sugerencias",
-        "para_que": (
-            "Mira cómo está hoy el mercado (tendencia, volatilidad, riesgo país, dólar, "
-            "noticias) y ordena las "
-            "estrategias según qué tan bien suelen andar en un momento así: por lo que dicen los "
-            "libros y, si "
-            "querés, por cómo les fue en los días del pasado con un contexto parecido. Sirve "
-            "para elegir qué "
-            "probar primero, no para adivinar el futuro."
+    "datos": {
+        "titulo": "Datos",
+        "que_es": (
+            "De dónde sale cada número y hasta qué día llega. Se actualizan solos: los precios "
+            "de IOL los trae tu PC y el resto, GitHub."
+        ),
+        "refs": [
+            "Chan, Quantitative Trading, cap. 3 (datos y sus trampas)",
+            "Davey, Building Winning Algorithmic Trading Systems, cap. 11 («Let's Talk about "
+            "Data»)",
+        ],
+    },
+    "sugerencias": {
+        "titulo": "Sugerencias",
+        "que_es": (
+            "Mira cómo está hoy el mercado y ordena las estrategias por lo que dicen los libros, "
+            "por cómo les fue en días parecidos y por tu perfil. Sirve para elegir qué probar "
+            "primero, no para adivinar el futuro."
         ),
         "refs": [
             "Kaufman, Trading Systems and Methods, cap. 1 (ruido y efficiency ratio)",
@@ -1389,29 +1306,12 @@ PAGINAS = {
             "estructurales)",
         ],
     },
-    "estrategias": {
-        "titulo": "Estrategias",
-        "para_que": (
-            "El catálogo: cada estrategia es una receta de cuándo comprar y vender, tomada de un "
-            "libro. "
-            "Tocá una para ver cómo funciona, cuándo le va bien y mal, y qué hace cada "
-            "parámetro. Si "
-            "recién empezás, filtrá por «Para empezar»."
-        ),
-        "refs": [
-            "Clenow, Following the Trend",
-            "Carver, Systematic Trading",
-            "Chan, Algorithmic Trading",
-        ],
-    },
     "probar": {
-        "titulo": "Probar (backtest)",
-        "para_que": (
-            "Simula qué hubiera pasado si usabas la estrategia en el pasado, con los costos de "
-            "IOL. La "
-            "señal se calcula con el cierre y se ejecuta en la apertura siguiente, como en la "
-            "vida real. "
-            "Un buen backtest es necesario, pero no alcanza: después hay que validarlo."
+        "titulo": "Probar",
+        "que_es": (
+            "Repite la historia desde 2015 como si hubieras usado la estrategia, con los costos "
+            "de IOL. Se decide con el cierre y se opera en la apertura siguiente, como en la vida "
+            "real."
         ),
         "refs": [
             "Davey, Building Winning Algorithmic Trading Systems, caps. 5-7",
@@ -1420,23 +1320,11 @@ PAGINAS = {
             "backtest)",
         ],
     },
-    "resultados": {
-        "titulo": "Resultados",
-        "para_que": (
-            "Todos los backtests que corriste, para volver a verlos o compararlos. Compará "
-            "siempre en "
-            "dólares y contra comprar y mantener."
-        ),
-        "refs": [],
-    },
     "validar": {
         "titulo": "Validar",
-        "para_que": (
-            "Responde la pregunta clave: ¿la estrategia funciona o tuve suerte con los "
-            "parámetros? "
-            "Prueba combinaciones con datos que no se usaron para elegirlas (fuera de muestra), "
-            "reoptimiza en ventanas móviles (walk-forward) y la compara con historias inventadas "
-            "(permutación). Los backtests se reparten entre los núcleos de tu PC."
+        "que_es": (
+            "Busca saber si la estrategia sirve o si los números salieron bien de casualidad: la "
+            "prueba con años que no se usaron para elegirla y con historias mezcladas al azar."
         ),
         "refs": [
             "Davey, Building Winning Algorithmic Trading Systems, caps. 13 y 18 (walk-forward)",
@@ -1446,65 +1334,42 @@ PAGINAS = {
             "Aronson, Evidence-Based Technical Analysis (sesgo de minería de datos)",
         ],
     },
-    "paper": {
-        "titulo": "Paper trading",
-        "para_que": (
-            "La misma estrategia, pero hacia adelante: todos los días lee los precios y las "
-            "puntas reales "
-            "de IOL y opera con plata ficticia. Es el último paso antes de pensar en usar plata "
-            "de verdad, "
-            "y nunca envía órdenes reales."
+    "practicar": {
+        "titulo": "Practicar",
+        "que_es": (
+            "La misma estrategia, pero desde hoy en adelante: cada día hábil opera con plata "
+            "ficticia y los precios de compra y de venta que había en IOL. Nunca manda órdenes."
         ),
         "refs": [
             "Davey, Building Winning Algorithmic Trading Systems, cap. 19 (incubación)",
             "Davey, cap. 23 (cómo seguir una estrategia en vivo)",
         ],
     },
-    "ia": {
-        "titulo": "Inteligencia artificial",
-        "para_que": (
-            "Entrena modelos (árboles, redes neuronales) con precios, datos de la economía y "
-            "noticias, y "
-            "mide con honestidad si predicen algo: los evalúa siempre con datos futuros que no "
-            "vieron. "
-            "Un modelo aprobado se puede usar en la estrategia «Clasificador de machine learning»."
+    "noticias": {
+        "titulo": "Noticias",
+        "que_es": (
+            "Titulares de diarios argentinos y del mundo y los reportes de IOL. Un modelo de "
+            "lenguaje los clasifica como buenos o malos, y se mide si de verdad movieron los "
+            "precios."
         ),
         "refs": [
-            "López de Prado, Advances in Financial Machine Learning, caps. 3, 7 y 8",
-            "James y otros, An Introduction to Statistical Learning",
-            "Chan, Machine Trading (cautelas del ML en trading)",
+            "Chan, Algorithmic Trading, cap. 6 (el sentimiento de las noticias como factor)",
+            "Finding Alphas, cap. 22 (novedad y relevancia de las noticias)",
+            "Grinold y Kahn, Active Portfolio Management, cap. 12 (estudios de eventos)",
         ],
     },
     "opciones": {
         "titulo": "Opciones",
-        "para_que": (
-            "Calculadora de opciones: precio teórico con Black-Scholes, «griegas» (cuánto cambia "
-            "la "
-            "prima si cambia el precio, el tiempo o la volatilidad) y volatilidad implícita."
+        "que_es": (
+            "Una calculadora: cuánto podés ganar o perder con una combinación de opciones y qué "
+            "la mueve. IOL no da la historia de las opciones, así que no se pueden probar hacia "
+            "atrás."
         ),
         "refs": [
             "Hull, Options, Futures, and Other Derivatives, cap. 15",
             "Natenberg, Option Volatility & Pricing, caps. 5-7",
             "McMillan, Options as a Strategic Investment",
         ],
-    },
-    "biblioteca": {
-        "titulo": "Biblioteca",
-        "para_que": (
-            "Qué idea salió de cada uno de tus libros y si está implementada, implementada en "
-            "parte o no "
-            "se puede aplicar con los datos disponibles."
-        ),
-        "refs": [],
-    },
-    "ajustes": {
-        "titulo": "Ajustes",
-        "para_que": (
-            "Tu usuario de IOL (se guarda en el Administrador de credenciales de Windows y solo "
-            "se usa para "
-            "leer datos), el capital inicial, los costos y cómo se simulan las ejecuciones."
-        ),
-        "refs": [],
     },
 }
 

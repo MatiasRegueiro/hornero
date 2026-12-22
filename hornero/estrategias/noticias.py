@@ -36,17 +36,15 @@ class MomentumNoticias(Strategy):
         "días, "
         "porque las noticias tardan en reflejarse del todo en el precio. Sale antes si llegan "
         "noticias "
-        "malas. Necesita noticias guardadas (página Noticias)."
+        "malas. Solo tiene señales desde que hay titulares guardados."
     )
     rules = [
         "Señal: sentimiento medio de los titulares del día según el modelo de lenguaje (de −1 a "
         "+1).",
-        "Compra si la señal supera el `umbral` y hubo al menos `min_noticias` titulares sobre la "
-        "empresa.",
-        "Con `con_tendencia` = sí, solo compra si el precio en dólares está sobre su media de 50 "
-        "ruedas.",
+        "Compra si la señal supera `umbral` y hubo al menos un titular sobre la empresa.",
+        "Solo compra si el precio en dólares está sobre su media de 50 ruedas (se puede apagar).",
         "Mantiene `dias` ruedas; sale antes si la señal cae por debajo del umbral negativo.",
-        "Peso por especie: `peso`.",
+        "Pone hasta el `peso%` en cada especie.",
     ]
     sources = [
         "Chan, Algorithmic Trading, cap. 6 («News Sentiment as a Fundamental Factor»)",
@@ -123,12 +121,11 @@ class FiltroRiesgoPais(Strategy):
     )
     rules = [
         "Tendencia del riesgo país: su valor de hoy contra su media de `media` ruedas.",
-        "Si está más de `banda` por debajo de la media (bajando), compra el universo a pesos "
+        "Si está más de `banda%` por debajo de la media (bajando), compra el universo a pesos "
         "iguales.",
-        "Si está más de `banda` por encima (subiendo), vende todo y queda en efectivo (rinde lo "
-        "que "
-        "indiques en Ajustes).",
-        "Revisa cada `cada` ruedas; exposición total `exposicion`.",
+        "Si está más de `banda%` por encima (subiendo), vende todo y la plata queda donde "
+        "indiques en Ajustes.",
+        "Revisa cada `cada` ruedas e invierte hasta el `exposicion%`.",
     ]
     sources = [
         "Katsanos, Intermarket Trading Strategies (filtros con otros mercados)",
@@ -197,8 +194,8 @@ class TendenciaConFiltroMacro(Strategy):
     rules = [
         "Tendencia de cada acción: media exponencial de 50 ruedas sobre la de 150, medida en "
         "dólares MEP.",
-        "Contexto malo si el riesgo país subió más de `riesgo_max` en 20 ruedas o el MEP más de "
-        "`mep_max` en 20 ruedas: no compra y reduce a la mitad lo que tiene (una vez por "
+        "Contexto malo si el riesgo país subió más de `riesgo_max%` en 20 ruedas o el MEP más de "
+        "`mep_max%` en 20 ruedas: no compra y reduce a la mitad lo que tiene (una vez por "
         "episodio).",
         "Cada acción en tendencia ocupa una porción fija (exposición ÷ cantidad de acciones), "
         "así una sola "

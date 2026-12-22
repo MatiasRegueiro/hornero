@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 from conftest import make_bars
 
-from hornero import calendario, contexto, cupones, efectivo, fuentes, modelos
+from hornero import calendario, contexto, cupones, efectivo, fuentes, ml
 from hornero import noticias as nw
 from hornero.archivos import OcupadoError, candado, escribir
 from hornero.backtest import Backtest
@@ -20,7 +20,7 @@ from hornero.data import BarStore, velas_en_dolares
 from hornero.instruments import InstrumentRegistry
 from hornero.paper import PaperTrader
 from hornero.risk import monte_carlo
-from hornero.strategy import Strategy, builtin_strategies
+from hornero.strategy import Strategy, all_strategies
 
 
 class Quieta(Strategy):
@@ -414,21 +414,14 @@ def test_la_inflacion_no_cambia_las_etiquetas():
     inflado[["open", "high", "low", "close"]] = df[["open", "high", "low", "close"]].mul(
         inflacion, axis=0
     )
-    a = modelos.build_dataset({"X": df}, ["X"], ["tecnicos"], mep=mep)
-    b = modelos.build_dataset({"X": inflado}, ["X"], ["tecnicos"], mep=mep * inflacion)
-    pesos = modelos.build_dataset({"X": inflado}, ["X"], ["tecnicos"])
-    pd.testing.assert_series_equal(a["_etiqueta"], b["_etiqueta"])
-    assert pesos["_etiqueta"].mean() > a["_etiqueta"].mean() + 0.05
 
+    def etiquetas(velas):
+        return ml.triple_barrier(velas, 10, 2.0, 2.0)["label"]
 
-def test_un_modelo_viejo_en_pesos_no_se_usa(monkeypatch):
-    class Guardado:
-        def __init__(self, mid):
-            self.meta = {"nombre": "Viejo", "horizonte": 10, "barrera": 2.0, "grupos": ["macro"]}
-
-    monkeypatch.setattr(modelos, "SavedModel", Guardado)
-    with pytest.raises(ValueError, match="Entrenalo de nuevo"):
-        builtin_strategies()["clasificador_ml"](modelo_guardado="x")
+    a = etiquetas(velas_en_dolares(df, mep))
+    b = etiquetas(velas_en_dolares(inflado, mep * inflacion))
+    pd.testing.assert_series_equal(a, b)
+    assert etiquetas(inflado).mean() > a.mean() + 0.05
 
 
 def test_velas_en_dolares():
@@ -573,7 +566,7 @@ def test_comprar_y_vender_dolar_mep_paga_las_dos_patas():
 def test_el_barbell_pone_la_parte_segura_en_dolares():
     syms = ("AAA", "BBB", "CCC")
     data = mercado(n=200, syms=syms)
-    s = builtin_strategies()["barbell_taleb"](universe=list(syms))
+    s = all_strategies()["barbell_taleb"](universe=list(syms))
     e = correr(s, data).equity
     seguro = e["cash_usd"] / e["equity_usd"]
     assert seguro.iloc[1] == pytest.approx(0.85, abs=0.01)
@@ -584,7 +577,7 @@ def test_la_cartera_de_on_compra_las_que_le_alcanzan():
     data = mercado(n=300, syms=("CARA", "BARATA", "OTRA"))
     on = {"tipo": "on", "divisor": 1}
     inst = {"CARA": {**on, "paso": 1000}, "BARATA": on, "OTRA": on}  # la cara pide $ 1.000.000
-    s = builtin_strategies()["cartera_on"](universe=["CARA", "BARATA", "OTRA"])
+    s = all_strategies()["cartera_on"](universe=["CARA", "BARATA", "OTRA"])
     r = correr(s, data, instrumentos=inst)
     assert set(r.fills["symbol"]) == {"BARATA", "OTRA"}
     assert r.equity["invested_pct"].iloc[5:].min() > 0.9
@@ -599,7 +592,7 @@ def test_no_se_compra_lo_que_no_opera():
     muerta.loc[:, ["open", "high", "low", "close"]] = 1000.0  # precio congelado
     muerta["volume"] = 0.0
     muerta.iloc[::20, muerta.columns.get_loc("volume")] = 100.0  # opera un día de cada veinte
-    s = builtin_strategies()["baja_volatilidad"](
+    s = all_strategies()["baja_volatilidad"](
         universe=["QUIETA", "MOVIDA", "OTRA"], ventana=20, cantidad=1
     )
     r = correr(s, data)

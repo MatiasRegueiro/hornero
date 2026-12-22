@@ -32,9 +32,11 @@ from . import __version__, calendario, cedears
 from . import noticias as nw
 from .archivos import escribir
 from .backtest import _clean
-from .data import ART, BarStore, normalize_bars
+from .costs import CostModel
+from .data import ART, BarStore, normalize_bars, quality_report
 from .fondos import FONDOS
 from .fuentes import HISTORY_START, SERIES, FuenteError, http_get, yahoo_history
+from .indicators import roll_spread
 from .taller import ErrorDeUso, Taller, pedir
 
 log = logging.getLogger("hornero.tareas")
@@ -345,8 +347,10 @@ class Jornada:
             f.stem.partition("_")[2] for f in (self.taller.datos / "velas").glob("BCBA_*.csv")
         )
         datos, _ = store.load_many(guardadas)
+        costos = CostModel(self.taller.cfg)
         for s, df in datos.items():
             inst, c = reg.get(s), cedears.buscar(s)
+            spread = roll_spread(df["close"].iloc[-252:])
             especies.append(
                 {
                     "id": s,
@@ -355,6 +359,10 @@ class Jornada:
                     "moneda": inst.currency,
                     "desde": str(df.index[0].date()),
                     "ruedas": len(df),
+                    "costo": round(costos.rate(inst), 6),
+                    "spread": None if pd.isna(spread) else round(spread, 5),
+                    "problemas": quality_report(df),
+                    "ajustes": df.attrs.get("avisos", []),
                     **_ultimo_anio(df["close"]),
                 }
             )

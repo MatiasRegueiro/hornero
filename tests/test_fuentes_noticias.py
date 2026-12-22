@@ -1,9 +1,8 @@
-"""Tests de fuentes públicas, noticias y modelos.
+"""Tests de fuentes públicas, noticias y aprendizaje automático.
 
 Sin conexión: las respuestas HTTP se simulan.
 """
 
-import importlib.util
 from datetime import UTC, datetime
 
 import numpy as np
@@ -11,7 +10,7 @@ import pandas as pd
 import pytest
 from conftest import make_bars
 
-from hornero import fuentes, modelos
+from hornero import fuentes, ml
 from hornero import noticias as nw
 
 RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -213,7 +212,7 @@ def test_etiquetas_del_modelo_de_lenguaje(monkeypatch):
     assert out[0]["sentimiento"] == pytest.approx(0.6) and out[0]["neutral"] == pytest.approx(0.2)
 
 
-# ---- modelos ---------------------------------------------------------
+# ---- aprendizaje automático ------------------------------------------
 def _con_senal(n=1600, seed=0):
     """Precios con algo para aprender.
 
@@ -238,33 +237,17 @@ def _con_senal(n=1600, seed=0):
     )
 
 
-def test_entrenamiento_detecta_senal_y_guarda(tmp_path):
-    modelos.set_folder(tmp_path / "modelos")
-    data = {f"S{i}": _con_senal(seed=i) for i in range(3)}
-    ds = modelos.build_dataset(data, list(data), ["tecnicos"], horizon=3, barrier=1.0)
-    m = modelos.train(ds, "logistica", "con señal", ["tecnicos"], 3, 1.0, list(data), n_splits=3)
-    assert m["fuera_de_muestra"]["auc"] > 0.55 and m["veredicto"] in ("ok", "warn")
-    sm = modelos.SavedModel(m["id"])
-    p = sm.proba_last(modelos.features_for_symbol(data["S0"], ["tecnicos"]))
-    assert 0 < p < 1
-    assert [x["id"] for x in modelos.list_models()] == [m["id"]]
-    modelos.delete(m["id"])
-    assert modelos.list_models() == []
-    assert modelos.series_for_columns(
-        ["brecha", "riesgo_pais_var_5", "merval_ret_21", "rsi_14"]
-    ) == ["dolar_mep", "dolar_oficial", "merval", "riesgo_pais"]
+def test_el_modelo_detecta_una_senal_que_no_vio():
+    """Entrena con el 60 % y acierta en el resto, si hay qué ver."""
+    from sklearn.metrics import roc_auc_score
 
-
-@pytest.mark.skipif(
-    not (importlib.util.find_spec("keras") and importlib.util.find_spec("torch")),
-    reason="sin keras/torch",
-)
-@pytest.mark.parametrize("kind", ["red", "lstm"])
-def test_redes_keras_guardan_y_cargan_sin_h5py(tmp_path, kind):
-    modelos.set_folder(tmp_path / "modelos")
-    data = {"S0": _con_senal(n=900), "S1": _con_senal(n=900, seed=3)}
-    ds = modelos.build_dataset(data, list(data), ["tecnicos"], horizon=5, barrier=1.5)
-    m = modelos.train(ds, kind, kind, ["tecnicos"], 5, 1.5, list(data), n_splits=2, epochs=3)
-    sm = modelos.SavedModel(m["id"])
-    p = sm.proba_last(modelos.features_for_symbol(data["S0"], ["tecnicos"]))
-    assert 0 < p < 1 and not (tmp_path / "modelos" / m["id"] / "modelo.h5").exists()
+    df = _con_senal(seed=1)
+    etiquetas = ml.triple_barrier(df, 3, 1.0, 1.0)
+    x = ml.features_for_symbol(df, ["tecnicos"]).assign(y=etiquetas["label"]).dropna()
+    corte = int(len(x) * 0.6)
+    antes, despues = x.iloc[: corte - 5], x.iloc[corte:]
+    m = ml.fit_weighted(
+        ml.make_model("logistica"), antes.drop(columns="y"), antes["y"].astype(int)
+    )
+    prob = m.predict_proba(despues.drop(columns="y"))[:, 1]
+    assert roc_auc_score(despues["y"].astype(int), prob) > 0.55

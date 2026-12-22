@@ -84,6 +84,6 @@ def test_test_del_inversor():
     )
     with pytest.raises(ValueError, match="Falta responder"):
         pf.evaluar({"horizonte": 1})
-    from hornero.strategy import builtin_strategies
+    from hornero.strategy import all_strategies
 
-    assert set(builtin_strategies()) <= set(pf.ATRIBUTOS)
+    assert set(all_strategies()) <= set(pf.ATRIBUTOS)

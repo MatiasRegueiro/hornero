@@ -245,7 +245,7 @@ ESTRATEGIAS: dict[str, dict] = {
     "barbell_taleb": {
         "frase": "Casi todo muy seguro, un poquito muy arriesgado, nada en el medio.",
         "como": [
-            "Pone la mayor parte (85 %) en algo seguro: dólares en un fondo de dinero, o un "
+            "Pone la mayor parte (85 %) en algo seguro: dólares en un fondo, o un "
             "activo que elijas.",
             "El resto lo pone en las especies que más subieron en los últimos meses.",
             "Revisa una vez por mes.",
@@ -402,8 +402,7 @@ ESTRATEGIAS: dict[str, dict] = {
             "cada": "Cada cuántas ruedas revisa. Más espaciado: menos operaciones, pero "
             "reacciona más tarde.",
         },
-        "probar": "Necesita la serie de riesgo país (Datos → «Datos de mercado y de la "
-        "economía»). Probá media 20, 50 y 100.",
+        "probar": "Probá media 20, 50 y 100: si solo una anda bien, fue casualidad.",
     },
     "tendencia_macro": {
         "frase": "Seguir la tendencia de las acciones, pero frenar cuando el dólar o el riesgo "
@@ -514,9 +513,8 @@ ESTRATEGIAS: dict[str, dict] = {
         ),
         "bien": "Con mucha historia y señales que de verdad tienen algo de información.",
         "mal": (
-            "Es muy fácil que el modelo aprenda ruido: en el backtest parece genial y después no "
-            "funciona. "
-            "Por eso el programa purga los datos y te muestra si le gana a tirar una moneda."
+            "Es muy fácil que el modelo aprenda ruido: en la prueba parece genial y después no "
+            "funciona. Por eso se saca del entrenamiento todo lo que roza el futuro."
         ),
         "parametros": {
             "modo": "«meta»: filtra las compras de una tendencia; «direccion»: predice si sube o "
@@ -525,7 +523,6 @@ ESTRATEGIAS: dict[str, dict] = {
             "simple).",
             "datos": "Qué información usa: tecnicos, mercado, macro, noticias (separados por "
             "coma).",
-            "modelo_guardado": "Usar un modelo entrenado en la página Inteligencia artificial.",
             "horizonte": (
                 "Cuántas ruedas espera como máximo para ver si la compra salió bien. Más largo: "
                 "operaciones "
@@ -548,8 +545,8 @@ ESTRATEGIAS: dict[str, dict] = {
                 "modelo más confiable."
             ),
         },
-        "probar": "Entrená un modelo en Inteligencia artificial y mirá el veredicto antes de "
-        "usarlo acá.",
+        "probar": "Tarda unos minutos: reentrena el modelo cada tres meses de historia. Mirá si "
+        "le gana a Comprar y mantener.",
     },
     "lanzamiento_cubierto": {
         "frase": "Tener la acción y «alquilar» la posibilidad de que te la compren más cara.",

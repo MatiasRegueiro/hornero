@@ -22,7 +22,7 @@ from hornero.data import mep_series
 from hornero.instruments import InstrumentRegistry
 from hornero.portfolio import Portfolio
 from hornero.risk import monte_carlo, optimal_f, round_trips, trade_quality
-from hornero.strategy import Context, Strategy, builtin_strategies
+from hornero.strategy import Context, Strategy, all_strategies
 
 
 # ---- indicadores -----------------------------------------------------
@@ -252,11 +252,11 @@ def _series_simuladas(strat, data):
     return out
 
 
-@pytest.mark.parametrize("sid", sorted(builtin_strategies()))
+@pytest.mark.parametrize("sid", sorted(all_strategies()))
 def test_todas_las_estrategias_corren(sid, mercado_completo):
     import json
 
-    cls = builtin_strategies()[sid]
+    cls = all_strategies()[sid]
     desc = cls.describe()
     assert desc["resumen"] and desc["reglas"] and desc["fuentes"], f"{sid}: faltan metadatos"
     for p in desc["parametros"]:

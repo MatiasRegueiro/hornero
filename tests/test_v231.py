@@ -16,7 +16,7 @@ from hornero import paralelo
 from hornero.backtest import Backtest
 from hornero.config import Config
 from hornero.instruments import InstrumentRegistry
-from hornero.strategy import builtin_strategies
+from hornero.strategy import all_strategies
 
 
 # ---- -----------------------------------------------------------------
@@ -66,14 +66,14 @@ def _series(strat, data):
     return out
 
 
-@pytest.mark.parametrize("sid", sorted(set(builtin_strategies()) - {"clasificador_ml"}))
+@pytest.mark.parametrize("sid", sorted(set(all_strategies()) - {"clasificador_ml"}))
 def test_ninguna_estrategia_falla_si_el_mep_empieza_tarde(sid, mep_tardio):
     """Antes fallaba con «'>' not supported between NoneType…».
 
     Pasaba en las que miden tendencias en dólares.
     """
     data, _ = mep_tardio
-    strat = builtin_strategies()[sid]()
+    strat = all_strategies()[sid]()
     res = Backtest(
         strat,
         data,
@@ -87,7 +87,7 @@ def test_ninguna_estrategia_falla_si_el_mep_empieza_tarde(sid, mep_tardio):
 
 def test_el_mep_publicado_completa_el_tramo_sin_bonos(mep_tardio):
     data, fx = mep_tardio
-    cls = builtin_strategies()["tendencia_macro"]
+    cls = all_strategies()["tendencia_macro"]
     strat = cls()
     series = _series(strat, data)
     series["__mep__"] = fx.rename("dolar_mep")  # el MEP diario de ArgentinaDatos

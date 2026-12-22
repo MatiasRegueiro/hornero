@@ -153,7 +153,7 @@ def test_series_nuevas_son_atributos_de_mercado():
     f = fuentes.macro_features_from(series, idx)
     for sid in series:
         assert f"{sid}_ret_21" in f
-    from hornero import modelos
+    from hornero import ml
 
-    need = modelos.macro_series_needed(["mercado"])
+    need = ml.macro_series_needed(["mercado"])
     assert {"cobre", "maiz", "trigo", "real_brasil", "euro", "merval"} <= set(need)

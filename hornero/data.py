@@ -463,30 +463,27 @@ def quality_report(df: pd.DataFrame) -> list[str]:
     bad_c = df[(df["close"] > df["high"] * (1 + tol)) | (df["close"] < df["low"] * (1 - tol))]
     if len(bad_c):
         out.append(
-            f"{len(bad_c)} vela(s) con cierre fuera del rango mín-máx (ej. "
-            f"{bad_c.index[0].date()})"
+            f"{len(bad_c)} día(s) con el cierre fuera del mínimo y el máximo (el "
+            f"{bad_c.index[0]:%d/%m/%Y})"
         )
     bad_o = df[(df["open"] > df["high"] * (1 + tol)) | (df["open"] < df["low"] * (1 - tol))]
     if len(bad_o):
         out.append(
-            f"{len(bad_o)} vela(s) con apertura fuera del rango mín-máx (ej. "
-            f"{bad_o.index[0].date()})"
+            f"{len(bad_o)} día(s) con la apertura fuera del mínimo y el máximo (el "
+            f"{bad_o.index[0]:%d/%m/%Y})"
         )
     zero = int((df["volume"] <= 0).sum())
     if zero:
-        out.append(f"{zero} vela(s) sin volumen")
+        out.append(f"{zero} día(s) sin operaciones")
     gaps = df.index.to_series().diff().dt.days
     big = gaps[gaps > 10]
     if len(big):
-        out.append(
-            f"{len(big)} hueco(s) de más de 10 días sin velas (ej. hasta {big.index[0].date()})"
-        )
+        out.append(f"{len(big)} hueco(s) de más de 10 días (hasta el {big.index[0]:%d/%m/%Y})")
     jumps = df["close"].pct_change().abs()
     j = jumps[jumps > 0.30]
     if len(j):
         out.append(
-            f"{len(j)} salto(s) de más de 30 % entre cierres (¿split, canje o dato erróneo? "
-            f"ej. {j.index[0].date()})"
+            f"{len(j)} salto(s) de más de 30 % de un día al otro (el {j.index[0]:%d/%m/%Y})"
         )
     return out
 

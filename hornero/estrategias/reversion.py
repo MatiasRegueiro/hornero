@@ -26,7 +26,7 @@ class BandasBollinger(Strategy):
     rules = [
         "z = (precio − media de `ventana` ruedas) ÷ desvío.",
         "Compra si z < −`entrada` (y, con filtro, si el precio está sobre la media de 200).",
-        "Vende si z > −`salida` o tras `max_dias` ruedas.",
+        "Vende cuando z vuelve a `salida` (el promedio) o tras `max_dias` ruedas.",
         "Chan desaconseja los stops en reversión a la media; la salida por tiempo cumple ese "
         "papel.",
     ]

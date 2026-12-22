@@ -52,11 +52,9 @@ def test_no_se_puede_cambiar_otra_cosa_por_esa_via(taller):
         ("backtest", {"estrategia": "tendencia_ema", "capital_ars": "mucho"}, "Revisá la cuenta"),
         ("backtest", {"estrategia": "tendencia_ema", "cuenta": {"fondo_ars": "X"}}, "Revisá"),
         ("validar", {"tipo": "magia", "estrategia": "tendencia_ema"}, "desconocido"),
-        ("costos", {"especie": "GGAL", "cantidad": "diez"}, "números"),
         ("serie", {"id": "../../etc"}, "No conozco esa serie"),
         ("opcion", {"spot": 1}, "Completá"),
         ("perfil", {"respuestas": {"horizonte": 1}}, "Falta responder"),
-        ("ajustar", {"costos": {"nivel": "diamante"}}, "nivel de comisiones"),
     ],
 )
 def test_los_errores_se_explican(taller, accion, datos, dice):
@@ -134,23 +132,14 @@ def test_perfil_y_estrategias_que_encajan(taller):
     assert totales == sorted(totales, reverse=True)
 
 
-def test_series_precios_costos_y_opciones(taller):
+def test_precios_y_opciones(taller):
     s = pedido(taller, "serie", id="dolar_mep")["datos"]
     assert len(s["fechas"]) == len(s["valores"]) == 500
     p = pedido(taller, "precios", especie="ggal")["datos"]
     assert p["especie"] == "GGAL"
     assert p["moneda"] == "ARS"
-    c = pedido(taller, "costos", especie="GGAL", cantidad=10, precio=1000)["datos"]
-    # 0,5 % de comisión y 0,05 % de derechos, los dos con IVA
-    assert c["total"] == pytest.approx(10_000 * (0.005 + 0.0005) * 1.21)
     o = pedido(taller, "opcion", spot=100, strike=100, dias=365, vol=0.2, tasa=0.05)["datos"]
     assert o["precio"] == pytest.approx(10.45, abs=0.01)  # el ejemplo clásico de Hull
-
-
-def test_ajustar_no_modifica_los_guardados(taller):
-    r = pedido(taller, "ajustar", cuenta={"capital_inicial_ars": 5_000_000})
-    assert r["datos"]["cuenta"]["capital_inicial_ars"] == 5_000_000
-    assert taller.cfg["cuenta"]["capital_inicial_ars"] == 1_000_000
 
 
 def test_en_el_navegador_usa_las_noticias_resumidas(taller):

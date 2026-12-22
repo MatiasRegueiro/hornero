@@ -22,15 +22,14 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import calendario, efectivo, modelos, paralelo
+from . import calendario, efectivo, paralelo
 from . import options as opt
 from .backtest import Backtest, _clean, result_to_dict
 from .config import Config
-from .costs import CostModel
 from .data import ART, BarStore, mep_series
 from .fuentes import SERIES, MacroStore, splice_back
 from .instruments import InstrumentRegistry
-from .strategy import all_strategies, make_strategy, user_strategies
+from .strategy import all_strategies, make_strategy
 
 log = logging.getLogger(__name__)
 
@@ -75,8 +74,6 @@ class Taller:
                 f"Tus ajustes tienen un problema ({e}): se usan los valores por defecto."
             )
             log.warning(self.aviso_ajustes)
-        self.propias = self.usuario / "estrategias"
-        modelos.set_folder(self.raiz / "modelos")
         self._registro = None
 
     # -- datos
@@ -132,7 +129,7 @@ class Taller:
     # -- estrategias
     def estrategias(self) -> dict:
         """Todas las estrategias, por id."""
-        return all_strategies(self.propias)
+        return all_strategies()
 
     def fichas(self) -> dict:
         """Lo que la página muestra de cada estrategia."""
@@ -147,17 +144,12 @@ class Taller:
             d["usa"] = sorted({n.split(":")[0] for n in necesita})
             d["lenta"], d["mensual"] = clase.id in LENTAS, bool(inst.mensual)
             out.append(d)
-        errores = {
-            k[6:]: str(v)
-            for k, v in user_strategies(self.propias).items()
-            if k.startswith("error:")
-        }
-        return {"estrategias": out, "errores_propias": errores}
+        return {"estrategias": out}
 
     def estrategia(self, sid: str, parametros: dict | None = None, universo: list | None = None):
         """Una estrategia con sus parámetros y su universo."""
         try:
-            return make_strategy(sid, parametros or {}, universo or None, self.propias)
+            return make_strategy(sid, parametros or {}, universo or None)
         except (KeyError, ValueError) as e:
             raise ErrorDeUso(_texto(e)) from None
 
@@ -351,13 +343,7 @@ class Taller:
             )
         # se puede mandar a otros procesos (cada backtest de la
         # validación corre en un núcleo)
-        factory = StrategySpec(
-            sid,
-            dict(fixed),
-            universe or None,
-            str(self.propias),
-            str(self.raiz / "modelos"),
-        )
+        factory = StrategySpec(sid, dict(fixed), universe or None)
 
         desde, hasta = pedido.get("desde") or None, pedido.get("hasta") or None
         try:
@@ -508,13 +494,7 @@ class Taller:
                 tasks.append(
                     (
                         sid,
-                        StrategySpec(
-                            sid,
-                            {},
-                            None,
-                            str(self.propias),
-                            str(self.raiz / "modelos"),
-                        ),
+                        StrategySpec(sid, {}),
                         data,
                         reg,
                         cfg,
@@ -589,7 +569,8 @@ class Taller:
 
     def estudio_noticias(self, sym: str) -> dict:
         """Estudio de eventos de las noticias."""
-        df = self.velas().load(sym)
+        # con los splits ajustados: si no, ese día parece una caída
+        df = self.velas().load_many([sym])[0].get(sym)
         if df is None or len(df) < 150:
             raise ErrorDeUso(
                 f"Para relacionar noticias y precios necesito velas de {sym}. Bajalas en Datos.",
@@ -677,37 +658,6 @@ class Taller:
             ) from None
 
     # -- cuentas chicas
-    def costos(self, pedido: dict) -> dict:
-        """Cuánto cuesta una operación, según el modelo de costos."""
-        sym = str(pedido.get("especie", "")).upper()
-        if not sym:
-            raise ErrorDeUso("Elegí una especie")
-        inst = self.registro().get(sym)
-        try:
-            cantidad = float(pedido.get("cantidad") or 0)
-            precio = float(pedido.get("precio") or 0)
-        except TypeError, ValueError:
-            raise ErrorDeUso("La cantidad y el precio tienen que ser números") from None
-        if not precio:
-            df = self.velas().load(sym)
-            if df is None:
-                raise ErrorDeUso(f"No hay precios guardados de {sym}: escribí uno")
-            precio = float(df["close"].iloc[-1])
-        c = CostModel(self.cfg).compute(inst, inst.amount(cantidad, precio))
-        return {
-            "especie": sym,
-            "tipo": inst.kind,
-            "moneda": inst.currency,
-            "precio": precio,
-            "monto": c.amount,
-            "comision": c.commission,
-            "iva_comision": c.commission_vat,
-            "derechos": c.market_fee,
-            "iva_derechos": c.market_fee_vat,
-            "total": c.total,
-            "porcentaje": c.total / c.amount if c.amount else None,
-        }
-
     def perfil(self, respuestas: dict, contexto: dict | None = None) -> dict:
         """Resultado del test del inversor y estrategias que encajan."""
         from . import perfil as pf
@@ -739,15 +689,6 @@ class Taller:
                 }
             )
         return sorted(out, key=lambda r: (-r["total"], r["nombre"]))
-
-    def ajustar(self, cambios: dict) -> dict:
-        """Valida cambios en los ajustes y devuelve cómo quedan."""
-        cfg = Config(copy.deepcopy(dict(self.cfg)))
-        try:
-            cfg.update_from(cambios)
-        except (ValueError, TypeError, KeyError) as e:
-            raise ErrorDeUso(_texto(e)) from None
-        return dict(cfg)
 
     def serie(self, sid: str) -> dict:
         """Toda la historia de una serie, para el gráfico."""
@@ -785,8 +726,6 @@ ACCIONES = {
     "perfil": lambda t, d, avance: t.perfil(d.get("respuestas"), d.get("contexto")),
     "opcion": lambda t, d, avance: t.opcion(d),
     "opciones_resultado": lambda t, d, avance: t.opciones_resultado(d),
-    "costos": lambda t, d, avance: t.costos(d),
-    "ajustar": lambda t, d, avance: t.ajustar(d),
     "serie": lambda t, d, avance: t.serie(d.get("id", "")),
     "precios": lambda t, d, avance: t.precios(d.get("especie", "")),
 }

@@ -15,7 +15,7 @@ from hornero.config import Config
 from hornero.costs import CostModel
 from hornero.instruments import InstrumentRegistry
 from hornero.metrics import performance
-from hornero.strategy import Strategy, builtin_strategies
+from hornero.strategy import Strategy, all_strategies
 
 N, CUT = 520, 430  # ruedas en total y rueda donde se corta la historia
 
@@ -62,7 +62,7 @@ def _series(strat, idx):
 
 
 def _run(sid, data, series):
-    strat = builtin_strategies()[sid]()
+    strat = all_strategies()[sid]()
     return Backtest(
         strat,
         data,
@@ -74,7 +74,7 @@ def _run(sid, data, series):
     ).run()
 
 
-@pytest.mark.parametrize("sid", sorted(builtin_strategies()))
+@pytest.mark.parametrize("sid", sorted(all_strategies()))
 def test_cortar_la_historia_no_cambia_el_pasado(sid, mercado):
     """El pasado no cambia al agregar velas nuevas.
 
@@ -84,7 +84,7 @@ def test_cortar_la_historia_no_cambia_el_pasado(sid, mercado):
     """
     idx = mercado["GGAL"].index
     cut = idx[CUT]
-    series = _series(builtin_strategies()[sid](), idx)
+    series = _series(all_strategies()[sid](), idx)
     full = _run(sid, mercado, series)
     short = _run(
         sid,

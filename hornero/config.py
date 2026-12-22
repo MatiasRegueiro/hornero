@@ -15,9 +15,7 @@ from .archivos import escribir
 # comisión 0,5 % + IVA para
 # acciones, bonos, CEDEARs y ONs; derechos de mercado 0,05 % + IVA
 # (acciones y CEDEARs),
-# 0,01 % (bonos y ONs) y 0,2 % + IVA (opciones). Se pueden verificar
-# contra la estimación
-# oficial de IOL desde la página Datos.
+# 0,01 % (bonos y ONs) y 0,2 % + IVA (opciones).
 DEFAULTS: dict = {
     "cuenta": {
         "capital_inicial_ars": 1_000_000.0,
@@ -32,9 +30,7 @@ DEFAULTS: dict = {
         "rendimiento_efectivo_usd_tna": 0.0,
     },
     "datos": {
-        "carpeta": "datos",
         "mercado": "BCBA",
-        "fuente": "iol",
         "especies": [],  # las que agregaste además de las de las estrategias
     },
     "mep": {"bono_pesos": "AL30", "bono_dolares": "AL30D"},
@@ -75,10 +71,8 @@ DEFAULTS: dict = {
         "slippage_bps": {"accion": 10, "cedear": 10, "bono": 5, "on": 10, "letra": 2},
     },
     "paper": {
-        "carpeta": "paper",
         "sin_puntas": "esperar",
         "historia_inicial_dias": 730,
-        "hora": "11:15",
     },
     "metricas": {"tasa_libre_riesgo_ars": 0.0, "tasa_libre_riesgo_usd": 0.0},
     # Noticias: días hacia atrás en cada búsqueda, fuentes apagadas,
@@ -89,7 +83,6 @@ DEFAULTS: dict = {
         "fuentes_inactivas": [],
         "fuentes_extra": [],
         "alias": {},
-        "analizar_con_ia": True,
     },
     "instrumentos": {},
 }
@@ -228,8 +221,6 @@ class Config(dict):
         rng("metricas.tasa_libre_riesgo_ars", "Tasa libre de riesgo en pesos", -0.5, 5)
         rng("metricas.tasa_libre_riesgo_usd", "Tasa libre de riesgo en dólares", -0.5, 1)
         rng("paper.historia_inicial_dias", "Días de historia inicial del paper", 250, 20000)
-        if self["datos"]["fuente"] not in ("iol", "byma", "yahoo"):
-            raise ValueError("La fuente de velas debe ser «iol», «byma» o «yahoo»")
         rng("noticias.dias", "Días de noticias por búsqueda", 1, 90)
         for k in ("bono_pesos", "bono_dolares"):
             if not str(self["mep"][k]).strip():

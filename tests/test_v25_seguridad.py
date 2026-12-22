@@ -1,65 +1,10 @@
-"""Pruebas de seguridad de la 2.5.
+"""Lo que se baja de Internet no puede colgar ni romper el programa."""
 
-Rutas, modelos guardados, encabezados y respuestas enormes.
-"""
-
-import http.client
 import json
 
 import pytest
 
-from hornero import fuentes, seguridad
-
-
-@pytest.mark.parametrize(
-    "name", ["..", ".", "", "../x", "a/../b", "/etc", "a/b", ".oculto", "a" * 300, None]
-)
-def test_nombres_que_salen_de_la_carpeta(tmp_path, name):
-    with pytest.raises(ValueError):
-        seguridad.safe_child(tmp_path, name)
-
-
-def test_nombre_valido(tmp_path):
-    assert (
-        seguridad.safe_child(tmp_path, "20261202-tendencia.v2")
-        == (tmp_path / "20261202-tendencia.v2").resolve()
-    )
-
-
-def test_huellas_detectan_cambios(tmp_path):
-    (tmp_path / "modelo.joblib").write_bytes(b"original")
-    (tmp_path / "meta.json").write_text("{}", encoding="utf-8")
-    seguridad.write_fingerprints(tmp_path)
-    seguridad.check_fingerprints(tmp_path)  # sin cambios: pasa
-    (tmp_path / "modelo.joblib").write_bytes(b"cambiado")
-    with pytest.raises(ValueError, match="cambiaron fuera del programa"):
-        seguridad.check_fingerprints(tmp_path)
-
-
-def test_huellas_de_modelos_viejos_se_adoptan(tmp_path):
-    (tmp_path / "modelo.joblib").write_bytes(b"x")
-    seguridad.check_fingerprints(tmp_path)  # 2.4: no tenía huellas → se guardan
-    assert (tmp_path / seguridad.FINGERPRINTS).exists()
-    other = tmp_path / "sin_huellas"
-    other.mkdir()
-    (other / "modelo.joblib").write_bytes(b"x")
-    with pytest.raises(ValueError, match="no tiene huellas"):
-        seguridad.check_fingerprints(other, adopt=False)
-
-
-def _raw(base, method, path, headers):
-    from urllib.parse import urlparse
-
-    u = urlparse(base)
-    c = http.client.HTTPConnection(u.hostname, u.port, timeout=10)
-    c.putrequest(method, path, skip_host=True)
-    for k, v in headers.items():
-        c.putheader(k, v)
-    c.endheaders()
-    r = c.getresponse()
-    out = r.status, dict(r.getheaders()), r.read()
-    c.close()
-    return out
+from hornero import fuentes
 
 
 def test_respuesta_enorme_se_corta(monkeypatch):

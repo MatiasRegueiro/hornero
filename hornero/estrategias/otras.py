@@ -32,11 +32,9 @@ class CambioDeMes(Strategy):
         "cuarto día "
         "del mes siguiente; para el S&P, comprar al cierre del último día y vender al cierre del "
         "tercero.",
-        "Acá las órdenes se deciden al cierre y se ejecutan en la apertura siguiente: con "
-        "`antes` = 1 se "
-        "compra en la apertura de la última rueda del mes, y con `despues` = 3 se vende en la "
-        "apertura de "
-        "la cuarta rueda del mes nuevo.",
+        "Acá las órdenes se deciden al cierre y se ejecutan en la apertura siguiente: se "
+        "compra en la apertura de la última rueda del mes y se vende en la apertura de la cuarta "
+        "rueda del mes nuevo.",
         "Las ruedas que faltan se cuentan con el calendario de feriados de BYMA.",
         "Peso igual entre las especies del universo.",
     ]
@@ -84,24 +82,21 @@ class ClasificadorML(Strategy):
     summary = (
         "Un modelo estima la probabilidad de que una compra alcance la toma de ganancia antes "
         "que el "
-        "stop y solo compra cuando esa probabilidad es alta. Puede entrenarse dentro del "
-        "backtest (siempre "
-        "con el pasado) o usar un modelo que entrenaste en la página Inteligencia artificial, con "
-        "indicadores, mercados globales, datos de Argentina y noticias."
+        "stop y solo compra cuando esa probabilidad es alta. Se entrena durante la prueba, "
+        "siempre con el pasado, con indicadores y, si querés, mercados del mundo, datos de "
+        "Argentina y noticias."
     )
     rules = [
         "Aprende y decide con precios en dólares MEP: en pesos, la inflación hace que casi todo "
         "parezca una buena compra.",
         "Etiquetas por triple barrera: ±`barrera` × volatilidad, vencimiento a `horizonte` "
         "ruedas.",
-        "Sin modelo guardado: reentrena cada `reentrenar` ruedas con datos purgados (sin "
+        "Vuelve a entrenar cada `reentrenar` ruedas con datos purgados (sin "
         "superposición con "
-        "el futuro), usando los datos de `datos`. Cada observación pesa según su unicidad (las "
-        "etiquetas "
-        "de días seguidos se superponen y no son independientes).",
-        "Con modelo guardado: solo opera después de la fecha hasta la que se entrenó.",
-        "Compra si la probabilidad supera `umbral`; el tamaño crece con la probabilidad.",
-        "Vende si la probabilidad cae debajo de 0,5 o pasa el horizonte.",
+        "el futuro), usando los indicadores técnicos. Cada observación pesa según su unicidad "
+        "(las etiquetas de días seguidos se superponen y no son independientes).",
+        "Compra si la probabilidad supera `umbral%`; el tamaño crece con la probabilidad.",
+        "Vende si la probabilidad cae debajo del 50 % o pasa el horizonte.",
     ]
     sources = [
         "López de Prado, Advances in Financial Machine Learning, caps. 3, 4, 5, 7, 8 y 10",
@@ -117,7 +112,6 @@ class ClasificadorML(Strategy):
         "modo": "meta",
         "modelo": "gradiente",
         "datos": "tecnicos",
-        "modelo_guardado": "",
         "horizonte": 10,
         "barrera": 2.0,
         "reentrenar": 63,
@@ -133,7 +127,6 @@ class ClasificadorML(Strategy):
         ),
         "modelo": ("Modelo: gradiente, bosque o logistica", None, None),
         "datos": ("Datos para entrenar (tecnicos, mercado, macro, noticias)", None, None),
-        "modelo_guardado": ("Modelo guardado (vacío = entrenar en el backtest)", None, None),
         "horizonte": ("Horizonte de la etiqueta (ruedas)", 3, 60),
         "barrera": ("Barreras en múltiplos de volatilidad", 0.5, 5.0),
         "reentrenar": ("Reentrenar cada (ruedas)", 5, 252),
@@ -142,38 +135,12 @@ class ClasificadorML(Strategy):
         "min_entrenamiento": ("Observaciones mínimas para entrenar", 100, 5000),
     }
 
-    def __init__(self, universe=None, **overrides):
-        """Carga el modelo guardado, si se eligió uno."""
-        super().__init__(universe, **overrides)
-        self._saved = None
-        if self.params["modelo_guardado"]:
-            from .. import modelos
-
-            try:
-                self._saved = modelos.SavedModel(self.params["modelo_guardado"])
-            except (FileNotFoundError, ValueError, RuntimeError) as e:
-                raise ValueError(str(e)) from None
-            m = self._saved.meta
-            if m.get("moneda") != "USD":
-                raise ValueError(
-                    f"El modelo «{m['nombre']}» se entrenó con precios en pesos, donde la "
-                    "inflación infla los casos buenos. Entrenalo de nuevo: ahora aprende en "
-                    "dólares."
-                )
-            self.params.update(
-                {
-                    "horizonte": m["horizonte"],
-                    "barrera": m["barrera"],
-                    "datos": ",".join(m["grupos"]),
-                }
-            )
-
     @override
     def validate(self):
         p = self.params
         if p["modo"] not in ("meta", "direccion"):
             raise ValueError("«Modo»: escribí meta o direccion")
-        if not p["modelo_guardado"] and p["modelo"] not in ("gradiente", "bosque", "logistica"):
+        if p["modelo"] not in ("gradiente", "bosque", "logistica"):
             raise ValueError("«Modelo»: escribí gradiente, bosque o logistica")
         self.groups  # noqa: B018 - valida los grupos de datos
 
@@ -190,57 +157,35 @@ class ClasificadorML(Strategy):
 
     @override
     def series_needed(self) -> list[str]:
-        from .. import modelos
-
-        if self._saved is not None:
-            names = [f"macro:{sid}" for sid in modelos.series_for_columns(self._saved.cols)]
-        else:
-            names = [f"macro:{sid}" for sid in modelos.macro_series_needed(self.groups)]
+        names = [f"macro:{sid}" for sid in ml.macro_series_needed(self.groups)]
         if "noticias" in self.groups:
-            names += [
-                f"noticias:{s.upper()}:{f}" for s in self.universe for f in modelos.NEWS_FIELDS
-            ]
+            names += [f"noticias:{s.upper()}:{f}" for s in self.universe for f in ml.NEWS_FIELDS]
         return names
 
     @override
     def series_required(self) -> list[str]:
-        # un modelo guardado necesita exactamente sus datos; entrenando
-        # en el backtest se usa lo que haya
-        return (
-            [n for n in self.series_needed() if n.startswith("macro:")]
-            if self._saved is not None
-            else []
-        )
+        return []  # se entrena con lo que haya
 
     @override
     def initialize(self, ctx):
         self._model = None
         self._last_train = None
         self._tandas: dict[str, pd.Series] = {}
-        if self._saved is not None:
-            ctx.log(
-                f"Uso el modelo guardado «{self._saved.meta['nombre']}» "
-                f"({self._saved.meta['tipo_nombre']}), "
-                f"entrenado con datos hasta el {self._saved.meta['entrenado_hasta']}: antes de "
-                f"esa fecha no opero."
-            )
 
     @staticmethod
     def _trend(df):
         return ind.ema(df["close"], 50) > ind.ema(df["close"], 100)
 
     def _features(self, ctx, s):
-        from .. import modelos
-
         groups = self.groups
         macro = {n[6:]: v for n, v in ctx._series.items() if n.startswith("macro:")}
         news = None
         if "noticias" in groups:
-            cols = {f: ctx._series.get(f"noticias:{s.upper()}:{f}") for f in modelos.NEWS_FIELDS}
+            cols = {f: ctx._series.get(f"noticias:{s.upper()}:{f}") for f in ml.NEWS_FIELDS}
             news = pd.DataFrame({k: v for k, v in cols.items() if v is not None})
         key = "ml_atributos_" + "_".join(groups)
         return ctx.computed(
-            s, key, lambda df: modelos.features_for_symbol(df, groups, macro, news), usd="velas"
+            s, key, lambda df: ml.features_for_symbol(df, groups, macro, news), usd="velas"
         )
 
     def _train(self, ctx):
@@ -299,11 +244,6 @@ class ClasificadorML(Strategy):
             if ctx.ruedas(s) < 260:
                 continue
             f = self._features(ctx, s)
-            if self._saved is not None:
-                prob = self._saved.proba_last(f)
-                if prob is not None:
-                    out[s] = prob
-                continue
             if s not in self._tandas:
                 self._tandas[s] = self._predecir(ctx, s)
             prob = self._tandas[s].get(f.index[-1])
@@ -334,17 +274,13 @@ class ClasificadorML(Strategy):
     @override
     def on_close(self, ctx):
         p = self.params
-        if self._saved is not None:
-            if ctx.date <= pd.Timestamp(self._saved.meta["entrenado_hasta"]):
-                return
-        else:
-            if (
-                self._last_train is None
-                or (ctx.date - self._last_train).days >= p["reentrenar"] * 7 / 5
-            ):
-                self._train(ctx)
-            if self._model is None:
-                return
+        if (
+            self._last_train is None
+            or (ctx.date - self._last_train).days >= p["reentrenar"] * 7 / 5
+        ):
+            self._train(ctx)
+        if self._model is None:
+            return
         held_days = ctx.state.setdefault("dias", {})
         w_max = p["exposicion"] / len(self.universe)
         for s, prob in self._probabilities(ctx).items():
@@ -381,12 +317,12 @@ class LanzamientoCubierto(Strategy):
         "el resultado es APROXIMADO."
     )
     rules = [
-        "Mantiene la acción (peso `exposicion`).",
-        "Cada `dias` ruedas vende calls con strike = precio × (1 + `fuera_del_dinero`) sobre los "
-        "lotes de 100.",
-        "Prima estimada con Black-Scholes: volatilidad = histórica de 21 ruedas × (1 + "
-        "`prima_volatilidad`), "
-        "tasa anual = `tasa`. Se descuentan comisión y derechos de opciones.",
+        "Mantiene la acción (el `exposicion%` del capital).",
+        "Cada `dias` ruedas vende calls con un strike `fuera_del_dinero%` más alto que el precio, "
+        "sobre los lotes de 100.",
+        "Prima estimada con Black-Scholes: la volatilidad de las últimas 21 ruedas más un "
+        "`prima_volatilidad%` y una tasa anual de `tasa%`. Se descuentan comisión y "
+        "derechos de opciones.",
         "Al vencimiento paga el valor intrínseco si la call terminó dentro del dinero.",
     ]
     sources = [

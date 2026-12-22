@@ -36,20 +36,18 @@ from .paralelo import processes
 class StrategySpec:
     """Cómo crear la estrategia en otro proceso.
 
-    Id, parámetros fijos, universo y carpetas.
+    Id, parámetros fijos y universo.
     """
 
     sid: str
     fixed: dict
     universe: list | None = None
-    user_folder: str | None = None
-    models_folder: str | None = None
 
     def __call__(self, params: dict):
         """Crea la estrategia con estos parámetros."""
         from .strategy import make_strategy
 
-        return make_strategy(self.sid, {**self.fixed, **params}, self.universe, self.user_folder)
+        return make_strategy(self.sid, {**self.fixed, **params}, self.universe)
 
 
 @dataclass
@@ -72,11 +70,6 @@ _STATE: dict = {}
 def _init_worker(state: dict) -> None:
     _STATE.clear()
     _STATE.update(state)
-    folder = getattr(state["factory"], "models_folder", None)
-    if folder:
-        from . import modelos
-
-        modelos.set_folder(folder)
 
 
 def _execute(state: dict, task: tuple) -> dict:

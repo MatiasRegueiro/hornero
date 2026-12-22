@@ -17,7 +17,7 @@ from hornero import data as dt
 from hornero.backtest import Backtest
 from hornero.config import Config
 from hornero.instruments import InstrumentRegistry
-from hornero.strategy import builtin_strategies
+from hornero.strategy import all_strategies
 
 
 def _market(
@@ -36,7 +36,7 @@ def _market(
 
 
 def _run(sid, data, series=None, **params):
-    s = builtin_strategies()[sid](**params)
+    s = all_strategies()[sid](**params)
     return Backtest(
         s, data, InstrumentRegistry(None, {}), Config.from_dict(), series=series or {}
     ).run()
@@ -144,7 +144,7 @@ def test_rsi_stokes_entra_al_perforar_y_sale_al_dia_siguiente():
     if trips is not None and len(trips):
         assert trips["ruedas"].max() <= 3 if "ruedas" in trips else True
     with pytest.raises(ValueError):
-        builtin_strategies()["rsi_corto"](variante="otra").validate()
+        all_strategies()["rsi_corto"](variante="otra").validate()
 
 
 # ---- Gray y Vogel: «fip» en dos pasos --------------------------------

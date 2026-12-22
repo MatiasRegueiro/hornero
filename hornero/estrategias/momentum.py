@@ -31,16 +31,16 @@ class MomentumRotacion(Strategy):
         "Vogel), «regresion» (pendiente anualizada × R² de 90 ruedas, Clenow) o «fip» (Gray y "
         "Vogel: de las "
         "que más subieron, las de suba más continua: «frog in the pan»).",
-        "«fip» va en dos pasos como en el libro: primero las mejores por retorno (el doble de "
-        "`top`) y entre "
-        "ellas las de ID más negativo, ID = signo(retorno) × (% días negativos − % positivos).",
+        "«fip» va en dos pasos como en el libro: primero el doble de las que se van a comprar, "
+        "por retorno, y entre ellas las de ID más negativo, ID = signo(retorno) × (% días "
+        "negativos − % positivos).",
         "Solo califican especies sobre su media de 100 ruedas, sin saltos de más de 15 % en 90 "
         "ruedas y con "
         "momentum positivo (filtros de Clenow).",
         "No abre posiciones nuevas si el filtro de mercado está debajo de su media de 200 ruedas.",
-        "Tamaño: pesos iguales (Gray y Vogel) o, con `riesgo_atr` > 0, patrimonio × riesgo ÷ ATR "
-        "de 20 "
-        "ruedas (Clenow usa 0,001 con 20 a 25 acciones). Rebalanceo cada `cada_meses` meses.",
+        "Tamaño: pesos iguales (Gray y Vogel) o, si se elige un riesgo por ATR, patrimonio × "
+        "riesgo ÷ ATR de 20 ruedas (Clenow usa 0,001 con 20 a 25 acciones).",
+        "Vuelve a armar la cartera una vez por mes.",
     ]
     sources = [
         "Gray y Vogel, Quantitative Momentum, caps. 5-7 (momentum 12-1 y «frog in the pan»)",

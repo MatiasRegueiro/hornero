@@ -213,7 +213,7 @@ BOOKS = [
             (
                 "Costos de transacción y spread",
                 IMPL,
-                "modelo de costos de IOL y spread de Roll en [Datos]",
+                "tarifas de IOL y diferencia entre compra y venta en [Datos]",
             ),
         ],
     ),
@@ -289,7 +289,7 @@ BOOKS = [
         [
             ("Prueba fuera de muestra y walk-forward", IMPL, "[Validar]"),
             ("Monte Carlo de resultados", IMPL, "análisis de riesgo de cada backtest"),
-            ("Incubación antes de operar", IMPL, "[Paper]"),
+            ("Incubación antes de operar", IMPL, "[Practicar]"),
         ],
     ),
     (
@@ -493,7 +493,7 @@ BOOKS = [
                 PARC,
                 "[tendencia_ema] y validación estadística",
             ),
-            ("Redes neuronales", IMPL, "redes densas y LSTM en [IA]"),
+            ("Redes neuronales", NOAP, "con velas diarias hay pocos datos: se sobreajustan"),
         ],
     ),
     (
@@ -574,7 +574,7 @@ BOOKS = [
             (
                 "Filtros con otros mercados y variables macro",
                 IMPL,
-                "[riesgo_pais], [tendencia_macro]; mercados globales en [IA]",
+                "[riesgo_pais], [tendencia_macro]; mercados del mundo en [clasificador_ml]",
             ),
         ],
     ),
@@ -727,11 +727,11 @@ BOOKS = [
         "Hands-On AI Trading with Python, QuantConnect, and AWS",
         "Jiri Pik y otros",
         [
-            ("ML aplicado a estrategias", IMPL, "[clasificador_ml] y [IA]"),
+            ("ML aplicado a estrategias", IMPL, "[clasificador_ml]"),
             (
                 "FinBERT para el sentimiento de textos financieros",
                 IMPL,
-                "[Noticias]: FinBERT en inglés y BERT financiero en castellano",
+                "[Noticias]: FinBERT en inglés y un modelo financiero en castellano",
             ),
             ("Infraestructura en la nube", NOAP, "el entorno corre en tu PC"),
         ],
@@ -750,11 +750,11 @@ BOOKS = [
         "Machine Learning in Finance",
         "Dixon, Halperin y Bilokon",
         [
-            ("Redes neuronales", IMPL, "redes densas y LSTM con Keras en [IA]"),
+            ("Redes neuronales", NOAP, "con velas diarias hay pocos datos: se sobreajustan"),
             (
                 "Sentimiento de noticias como medida del ánimo inversor",
                 IMPL,
-                "[Noticias] y atributos de noticias en [IA]",
+                "[Noticias] y, como dato, en [clasificador_ml]",
             ),
             (
                 "Aprendizaje por refuerzo",
@@ -828,7 +828,7 @@ BOOKS = [
         "9",
         "An Introduction to High-Frequency Finance",
         "Dacorogna y otros",
-        [("Datos de alta frecuencia", PARC, "descarga de velas de 1 minuto de BYMA en [Datos]")],
+        [("Datos de alta frecuencia", NOAP, "Hornero usa velas diarias")],
     ),
     (
         "9",
@@ -838,7 +838,7 @@ BOOKS = [
             (
                 "Modelo de Roll para estimar el spread",
                 IMPL,
-                "[Datos]: spread estimado de cada especie",
+                "[Datos]: diferencia estimada de cada especie",
             )
         ],
     ),
@@ -856,7 +856,7 @@ BOOKS = [
             (
                 "Análisis de costos previo a operar",
                 IMPL,
-                "[Datos]: costo de una operación, modelo frente a IOL",
+                "[Datos]: cuánto cuesta operar cada especie",
             )
         ],
     ),

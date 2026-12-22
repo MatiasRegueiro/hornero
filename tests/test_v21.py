@@ -27,9 +27,9 @@ def test_parametros_fuera_de_rango_y_no_numericos():
 
 
 def test_todas_las_estrategias_se_crean_con_sus_valores_por_defecto():
-    from hornero.strategy import builtin_strategies
+    from hornero.strategy import all_strategies
 
-    for sid in builtin_strategies():
+    for sid in all_strategies():
         make_strategy(sid, {})
 
 
