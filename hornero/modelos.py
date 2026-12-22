@@ -9,8 +9,8 @@ qué datos:
     tasa de EE. UU. (Katsanos);
   * macro: dólar MEP y brecha, riesgo país, inflación, reservas del
     BCRA;
-  * noticias: sentimiento con IA de los titulares, tono y volumen de
-    GDELT (Chan; Finding Alphas cap. 22).
+  * noticias: cantidad y sentimiento con IA de los titulares (Chan;
+    Finding Alphas cap. 22).
 
 Modelos: bosque aleatorio, gradient boosting y regresión logística
 (scikit-learn; James y otros, ISLR caps. 4 y 8), y redes neuronales
@@ -47,7 +47,7 @@ GRUPOS = {
     "mercado": "Merval y mercados globales (S&P 500, VIX, emergentes, materias primas, tasa de "
     "EE. UU.)",
     "macro": "Argentina: dólar MEP y brecha, riesgo país, inflación y reservas",
-    "noticias": "Noticias: sentimiento con IA, tono y volumen de GDELT",
+    "noticias": "Noticias: cantidad y sentimiento con IA",
 }
 TIPOS = {
     "gradiente": "Gradient boosting (scikit-learn)",
@@ -56,7 +56,7 @@ TIPOS = {
     "red": "Red neuronal densa (Keras sobre PyTorch)",
     "lstm": "Red recurrente LSTM (Keras sobre PyTorch)",
 }
-NEWS_FIELDS = ("n_noticias", "sentimiento", "tono_gdelt", "tono_z", "volumen_z")
+NEWS_FIELDS = ("n_noticias", "sentimiento")
 SEQ = 20  # ruedas de historia que ve la LSTM
 _folder: Path | None = None
 
@@ -149,8 +149,6 @@ def features_for_symbol(
         f["sentimiento_5"] = (
             sent.fillna(0).rolling(5, min_periods=1).sum() / w.replace(0, np.nan)
         ).fillna(0.0)
-        for c in ("tono_z", "volumen_z"):
-            f[f"gdelt_{c}"] = n[c] if c in n else np.nan
         parts.append(f)
     if not parts:
         raise ValueError("Elegí al menos un grupo de datos")
@@ -679,7 +677,7 @@ def list_models() -> list[dict]:
     for f in sorted(folder().glob("*/meta.json"), reverse=True):
         try:
             m = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except OSError, ValueError:
             continue
         out.append(
             {

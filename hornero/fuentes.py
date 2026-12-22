@@ -1,9 +1,9 @@
 """Fuentes públicas de datos (sin cuenta) para lo que IOL no tiene.
 
   * Yahoo Finance (librería yfinance): velas largas de acciones y
-    CEDEARs (sufijo .BA), del Merval, de los ADRs argentinos en Nueva
-    York y de mercados globales (S&P 500, VIX, emergentes, petróleo,
-    soja).
+    CEDEARs (sufijo .BA), de los ADRs argentinos en Nueva York, de
+    mercados globales (S&P 500, VIX, emergentes, petróleo, soja) y de
+    monedas (real, euro).
   * ArgentinaDatos (api.argentinadatos.com, código abierto): dólar MEP,
     CCL, blue, oficial y mayorista desde 2011, riesgo país desde 1999,
     inflación mensual, índice UVA y el valor diario de los fondos (CNV).
@@ -12,16 +12,8 @@
     inflación, índices de ajuste, dinero y crédito).
   * DolarAPI (dolarapi.com, código abierto): el dólar de este momento.
     No tiene historia, así que esa sale de ArgentinaDatos.
-  * FRED (Reserva Federal de St. Louis): tasas de EE. UU., monedas
-    (real, euro) y petróleo, sin clave.
   * IOL (con tu usuario): el índice Merval desde 2015 (Yahoo queda como
     alternativa).
-
-Dukascopy, HistData, Oanda, Databento, Alphanume, QuantDataManager y
-Stooq no se bajan solos: piden pago, cuenta, clave por CAPTCHA o un
-desafío anti-robots del navegador (ver LEEME). Sus archivos CSV se
-pueden importar a mano en Datos → «Importar un CSV»: las velas de
-minutos se pasan a velas diarias.
 
 Todas son de solo lectura y gratuitas. Ninguna desactiva la verificación
 TLS: si un sitio no valida, se usan los certificados de Windows
@@ -35,7 +27,6 @@ ya corridas esa cantidad de días.
 
 from __future__ import annotations
 
-import io
 import json
 import logging
 import threading
@@ -44,21 +35,19 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
-import requests
-from requests.adapters import HTTPAdapter
 
 from . import calendario
 from .archivos import escribir
-from .byma import use_system_certificates
 from .data import ART
-from .efectivo import FONDOS
+from .fondos import FONDOS
+from .seguridad import certificados_del_sistema
+from .textos import sin_tildes
 
 log = logging.getLogger(__name__)
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Hornero/3.0 (simulador)"
 ARGDATOS = "https://api.argentinadatos.com/v1"
 DOLARAPI = "https://dolarapi.com/v1"
 BCRA = "https://api.bcra.gob.ar/estadisticas/v4.0"
-FRED = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 
 
 class FuenteError(RuntimeError):
@@ -68,11 +57,11 @@ class FuenteError(RuntimeError):
     """
 
 
-_session: requests.Session | None = None
+_session = None
 _session_lock = threading.Lock()
 
 
-def session() -> requests.Session:
+def session():
     """Sesión HTTP compartida.
 
     Se puede usar desde varios hilos a la vez.
@@ -80,7 +69,11 @@ def session() -> requests.Session:
     global _session
     with _session_lock:
         if _session is None:
-            use_system_certificates()
+            # recién acá: el motor corre en el navegador, sin red propia
+            import requests
+            from requests.adapters import HTTPAdapter
+
+            certificados_del_sistema()
             s = requests.Session()
             s.headers.update({"User-Agent": UA, "Accept-Encoding": "gzip, deflate"})
             adapter = HTTPAdapter(pool_connections=16, pool_maxsize=16)
@@ -93,7 +86,7 @@ def session() -> requests.Session:
 MAX_RESPONSE = 50_000_000  # bytes: más que esto no es una respuesta normal de estas fuentes
 
 
-def _read_capped(r: requests.Response, limit: int) -> bytes:
+def _read_capped(r, limit: int) -> bytes:
     """Lee la respuesta hasta `limit` bytes.
 
     Si es más grande, corta y avisa (evita llenar la memoria).
@@ -120,6 +113,8 @@ def http_get(
 
     Respuestas de más de `limit` bytes se rechazan.
     """
+    import requests
+
     last = None
     for attempt in range(retries):
         try:
@@ -287,7 +282,6 @@ SERIES: dict[str, dict] = {
         "fuente": "yahoo",
         "publicacion": 1,
         "simbolo": "CL=F",
-        "alternativa": {"fuente": "fred", "simbolo": "DCOILWTICO"},
         "ayuda": "concepto:materias_primas",
     },
     "soja": {
@@ -333,25 +327,25 @@ SERIES: dict[str, dict] = {
     "real_brasil": {
         "nombre": "Reales por dólar (Brasil)",
         "grupo": "Monedas",
-        "fuente": "fred",
-        "simbolo": "DEXBZUS",
-        "semanal": True,
+        "fuente": "yahoo",
+        "publicacion": 1,
+        "simbolo": "BRL=X",
         "ayuda": "concepto:monedas",
     },
     "euro": {
         "nombre": "Dólares por euro",
         "grupo": "Monedas",
-        "fuente": "fred",
-        "simbolo": "DEXUSEU",
-        "semanal": True,
+        "fuente": "yahoo",
+        "publicacion": 1,
+        "simbolo": "EURUSD=X",
         "ayuda": "concepto:monedas",
     },
     "tasa_eeuu_10a": {
         "nombre": "Tasa del bono a 10 años de EE. UU. (%)",
         "grupo": "Mercados",
-        "fuente": "fred",
-        "simbolo": "DGS10",
-        "publicacion": 2,
+        "fuente": "yahoo",
+        "publicacion": 1,
+        "simbolo": "^TNX",
         "ayuda": "concepto:tasa_eeuu",
     },
 }
@@ -444,20 +438,43 @@ def argentinadatos(ruta: str, campo: str) -> pd.Series:
     return _clean_series(s)
 
 
+def _sin_dias_sueltos(s: pd.Series, tope: float = 0.05) -> pd.Series:
+    """Saca los valores de un solo día que se apartan de sus vecinos.
+
+    Son errores de carga: el 18/09/2024 Adcap Renta Dólar figura en
+    3.111 entre dos días de 1.192 y 1.194.
+    """
+    antes, despues = s.shift(1), s.shift(-1)
+    vecinos_iguales = (despues / antes - 1).abs() < tope
+    lejos = ((s / antes - 1).abs() > tope) & ((s / despues - 1).abs() > tope)
+    return s[~(vecinos_iguales & lejos)]
+
+
 def argentinadatos_fondo(ruta: str) -> pd.Series:
-    """Valor diario de la cuotaparte de un fondo (datos de la CNV)."""
+    """Valor diario de la cuotaparte de un fondo (datos de la CNV).
+
+    Solo desde que el fondo se llama como ahora: con otro nombre
+    invertía en otra cosa. IOL Cash Management fue, hasta marzo de
+    2026, un fondo de otra gestora que empezó en acciones.
+    """
     d = http_get(f"{ARGDATOS}/finanzas/fci/fondos/{ruta}/historico")
     rows = d.get("historico") if isinstance(d, dict) else None
     if not rows:
         raise FuenteError(f"ArgentinaDatos no devolvió datos del fondo {ruta}")
     df = pd.DataFrame(rows)
-    if "fecha" not in df or "valorCuotaparte" not in df:
+    if not {"fecha", "valorCuotaparte"} <= set(df):
         raise FuenteError(f"Formato inesperado de ArgentinaDatos (fondo {ruta})")
+    df = df.sort_values("fecha").reset_index(drop=True)
+    if "nombre" in df:
+        nombre = df["nombre"].map(lambda x: sin_tildes(str(x)))
+        otro = nombre.ne(nombre.iloc[-1])
+        if otro.any():
+            df = df.iloc[otro[otro].index[-1] + 1 :]
     s = pd.Series(
         pd.to_numeric(df["valorCuotaparte"], errors="coerce").to_numpy(),
         index=pd.to_datetime(df["fecha"]),
     )
-    return _clean_series(s[s > 0])
+    return _sin_dias_sueltos(_clean_series(s[s > 0]))
 
 
 # ---- DolarAPI --------------------------------------------------------
@@ -513,21 +530,6 @@ def bcra_serie(id_variable: int, desde: date, hasta: date | None = None) -> pd.S
     )
 
 
-# ---- FRED ------------------------------------------------------------
-def fred(serie: str) -> pd.Series:
-    """Serie de FRED (Reserva Federal de St. Louis)."""
-    text = http_get(FRED, {"id": serie}, kind="text")
-    df = pd.read_csv(io.StringIO(text))
-    if df.shape[1] < 2:
-        raise FuenteError(f"FRED no devolvió la serie {serie}")
-    s = pd.Series(
-        pd.to_numeric(df.iloc[:, 1], errors="coerce").to_numpy(),
-        index=pd.to_datetime(df.iloc[:, 0]),
-    )
-    return _clean_series(s)
-
-
-# ---- Yahoo Finance ---------------------------------------------------
 def yahoo_history(ticker: str, start: date) -> pd.DataFrame:
     """Velas diarias de Yahoo.
 
@@ -536,9 +538,7 @@ def yahoo_history(ticker: str, start: date) -> pd.DataFrame:
     try:
         import yfinance as yf
     except ImportError:
-        raise FuenteError(
-            "Falta la librería yfinance: abrí «Instalar Hornero.bat» para repararlo"
-        ) from None
+        raise FuenteError("Falta la librería yfinance") from None
     try:
         df = yf.Ticker(ticker).history(
             start=start.isoformat(), auto_adjust=False, actions=False, raise_errors=True
@@ -659,19 +659,12 @@ FUENTE_NOMBRE = {
     "argentinadatos_fci": "CNV (ArgentinaDatos)",
     "bcra": "BCRA",
     "yahoo": "Yahoo Finance",
-    "fred": "FRED",
     "iol": "IOL",
 }
 
 
 def dia_conocido(fechas: pd.DatetimeIndex, spec: dict) -> pd.DatetimeIndex:
     """Día en que se conoce cada dato, según `spec` (ver `SERIES`)."""
-    if spec.get("semanal"):
-        # el miércoles 2/12/2026 el último dato era el del lunes 23/11:
-        # cada entrega de los lunes llega hasta el lunes anterior
-        base = fechas + pd.Timedelta(days=7)
-        lunes = base + pd.to_timedelta((7 - base.day_of_week) % 7, unit="D")
-        return lunes + pd.Timedelta(days=1)
     if spec.get("ruedas"):
         return calendario.sumar_ruedas(fechas, int(spec["ruedas"]))
     return fechas + pd.Timedelta(days=int(spec.get("publicacion", 0)))
@@ -762,21 +755,39 @@ class MacroStore:
         """Archivo CSV de una serie."""
         return self.folder / f"{sid}.csv"
 
+    def crudo(self, sid: str) -> pd.Series | None:
+        """Serie tal como vino de la fuente, sin empalmar bases.
+
+        Es la que se actualiza y se guarda: si se guardara la empalmada,
+        la próxima lectura la empalmaría otra vez.
+        """
+        p = self.path(sid)
+        if not p.exists():
+            return None
+        df = pd.read_csv(p, parse_dates=["fecha"])
+        return pd.Series(
+            df["valor"].to_numpy(float),
+            index=pd.DatetimeIndex(df["fecha"], name="fecha"),
+            name=sid,
+        )
+
+    def agregar(self, sid: str, nuevos: pd.Series) -> pd.Series:
+        """Suma datos nuevos a lo guardado."""
+        old = self.crudo(sid)
+        s = nuevos if old is None else pd.concat([old, nuevos])
+        s = s[~s.index.duplicated(keep="last")].sort_index()
+        self.save(sid, s)
+        return s
+
     def load(self, sid: str, known: bool = True) -> pd.Series | None:
         """Serie guardada.
 
         Con `known=True` la fecha pasa a ser el día en que el dato se
         conoce.
         """
-        p = self.path(sid)
-        if not p.exists():
+        s = self.crudo(sid)
+        if s is None:
             return None
-        df = pd.read_csv(p, parse_dates=["fecha"])
-        s = pd.Series(
-            df["valor"].to_numpy(float),
-            index=pd.DatetimeIndex(df["fecha"], name="fecha"),
-            name=sid,
-        )
         spec = SERIES.get(sid, {})
         if spec.get("fuente") == "iol" and len(s):
             s = empalmar_bases(s, spec.get("rebases", ()), spec["nombre"])
@@ -799,8 +810,6 @@ class MacroStore:
             return argentinadatos_fondo(spec["ruta"])
         if kind == "bcra":
             return bcra_serie(spec["id"], since)
-        if kind == "fred":
-            return fred(spec["simbolo"])
         if kind == "yahoo":
             return yahoo_history(spec["simbolo"], since)["close"]
         if kind == "iol":
@@ -829,14 +838,12 @@ class MacroStore:
     def update(self, sid: str, start: date = date(2010, 1, 1)) -> pd.Series:
         """Agrega lo nuevo de la serie.
 
-        Si la fuente principal falla y todavía no hay nada guardado,
-        prueba la.
-
-        alternativa (no se mezclan fuentes en una serie que ya existe:
-        podrían tener otra escala).
+        Si la fuente principal falla y no hay nada guardado, prueba la
+        alternativa. No se mezclan fuentes en una serie que ya existe:
+        podrían tener otra escala.
         """
         spec = SERIES[sid]
-        old = self.load(sid, known=False)
+        old = self.crudo(sid)
         if old is not None and len(old) < MIN_HISTORY and spec["fuente"] in LONG_SOURCES:
             old = None  # una descarga anterior trajo casi nada: se rehace
         since = (

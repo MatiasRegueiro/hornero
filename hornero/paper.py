@@ -71,6 +71,31 @@ class LiveSource:
         return parse_quote(self.client.quote(symbol, self.market, self.term)).get("last")
 
 
+class FotoDelLibro:
+    """Puntas que leyó tu PC en IOL y dejó guardadas.
+
+    Si se leyeron con la rueda cerrada, no hay puntas: las órdenes
+    esperan a la próxima rueda.
+    """
+
+    def __init__(self, foto: dict):
+        """Usa el contenido de `puntas.json`."""
+        self.especies = foto.get("especies") or {}
+        self.abierto = bool(foto.get("abierto"))
+        self.dia = datetime.fromisoformat(foto["leido"]).astimezone(ART).date()
+
+    def book(self, symbol: str):
+        """Puntas de compra y de venta al momento de la lectura."""
+        e = self.especies.get(symbol.upper())
+        if not e or not self.abierto:
+            return [], []
+        return [tuple(x) for x in e["compras"]], [tuple(x) for x in e["ventas"]]
+
+    def last(self, symbol: str) -> float | None:
+        """Último precio al momento de la lectura."""
+        return (self.especies.get(symbol.upper()) or {}).get("ultimo")
+
+
 class SimulatedSource:
     """Puntas sintéticas a partir de la vela del día.
 

@@ -13,6 +13,7 @@ from functools import cache
 from pathlib import Path
 
 TABLA = Path(__file__).parent / "tablas" / "cedears.csv"
+RUBROS = TABLA.with_name("rubros.csv")
 
 # Códigos de BYMA que no coinciden con el de la bolsa de origen.
 OTRO_CODIGO = {
@@ -52,6 +53,7 @@ class Cedear:
     mercado: str
     cedears: int
     acciones: int
+    rubro: str = ""
 
     @property
     def ratio(self) -> float:
@@ -97,17 +99,26 @@ class Cedear:
         return f"{self.cedears} CEDEARs equivalen a {self.acciones} acciones."
 
 
+def _filas(tabla: Path) -> list[dict]:
+    with tabla.open(encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(r for r in f if not r.startswith("#")))
+
+
 @cache
 def todos() -> dict[str, Cedear]:
     """Todos los CEDEARs, por código de BYMA."""
-    with TABLA.open(encoding="utf-8", newline="") as f:
-        filas = csv.DictReader(r for r in f if not r.startswith("#"))
-        return {
-            r["simbolo"]: Cedear(
-                r["simbolo"], r["nombre"], r["mercado"], int(r["cedears"]), int(r["acciones"])
-            )
-            for r in filas
-        }
+    rubros = {r["simbolo"]: r["rubro"] for r in _filas(RUBROS)}
+    return {
+        r["simbolo"]: Cedear(
+            r["simbolo"],
+            r["nombre"],
+            r["mercado"],
+            int(r["cedears"]),
+            int(r["acciones"]),
+            rubros.get(r["simbolo"], ""),
+        )
+        for r in _filas(TABLA)
+    }
 
 
 def fecha_lista() -> str:

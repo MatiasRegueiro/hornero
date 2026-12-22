@@ -25,13 +25,18 @@ DEFAULTS: dict = {
         # Qué rinde la plata sin invertir (ver `efectivo.py`): «fondo»,
         # «plazo_fijo» (solo pesos), «tasa» (la fija de abajo) o «nada».
         "efectivo_ars": "fondo",
-        "fondo_ars": "PRCPPEB",
+        "fondo_ars": "PRFAHOB",
         "efectivo_usd": "fondo",
-        "fondo_usd": "ADCUSAD",
+        "fondo_usd": "ADCGLOA",
         "rendimiento_efectivo_ars_tna": 0.0,
         "rendimiento_efectivo_usd_tna": 0.0,
     },
-    "datos": {"carpeta": "datos", "mercado": "BCBA", "fuente": "iol"},
+    "datos": {
+        "carpeta": "datos",
+        "mercado": "BCBA",
+        "fuente": "iol",
+        "especies": [],  # las que agregaste además de las de las estrategias
+    },
     "mep": {"bono_pesos": "AL30", "bono_dolares": "AL30D"},
     "costos": {
         "nivel": "gold",
@@ -165,7 +170,8 @@ class Config(dict):
         escribir(self.path, json.dumps(self, indent=1, ensure_ascii=False))
 
     def _validar_efectivo(self) -> None:
-        from .efectivo import DESTINOS, FONDOS
+        from .efectivo import DESTINOS
+        from .fondos import FONDOS
 
         for moneda in ("ARS", "USD"):
             clave = moneda.lower()
@@ -191,7 +197,7 @@ class Config(dict):
                 node = node[k]
             try:
                 v = float(node)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 raise ValueError(f"{label}: escribí un número") from None
             if not lo <= v <= hi:
                 raise ValueError(

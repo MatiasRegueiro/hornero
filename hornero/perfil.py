@@ -279,5 +279,5 @@ def cargar(folder: Path) -> dict | None:
     """Resultado guardado del test del inversor, o None."""
     try:
         return json.loads((folder / "perfil.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None

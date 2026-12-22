@@ -1,10 +1,4 @@
-import json
 import sys
-import threading
-import time
-import urllib.error
-import urllib.request
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import numpy as np
@@ -77,11 +71,14 @@ def pytest_configure(config):
     config.addinivalue_line("filterwarnings", "ignore::DeprecationWarning:keras.*")
 
 
-# servidor de la aplicación con datos de prueba (lo usan varias pruebas)
+# un taller con datos de prueba: seis acciones, el par del MEP y series
 @pytest.fixture(scope="module")
-def web(tmp_path_factory):
-    root = tmp_path_factory.mktemp("programa")
-    store = BarStore(root / "datos", "BCBA")
+def taller(tmp_path_factory):
+    from hornero.taller import Taller
+
+    raiz = tmp_path_factory.mktemp("datos_de_prueba")
+    t = Taller(raiz)
+    store = BarStore(raiz / "datos", "BCBA")
     for i, s in enumerate(["GGAL", "YPFD", "PAMP", "BMA", "TXAR", "CEPU"]):
         store.merge(s, make_bars(start="2023-01-02", n=500, s0=1000 + 50 * i, seed=i, vol=5e6))
     fx = make_bars(start="2023-01-02", n=500, s0=300.0, seed=9, sigma=0.006)["close"]
@@ -90,45 +87,10 @@ def web(tmp_path_factory):
     a = d.mul(fx, axis=0)
     a["volume"] = 1e8
     store.merge("AL30", a)
-    from hornero.web import server as srv
-
-    srv.Handler.app = app = srv.App(root)
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.Handler)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{httpd.server_address[1]}"
-
-    def call(method, path, body=None, token=app.token, host=None):
-        req = urllib.request.Request(
-            base + path,
-            method=method,
-            data=json.dumps(body).encode() if body is not None else None,
-        )
-        if token:
-            req.add_header("X-Token", token)
-        if body is not None:
-            req.add_header("Content-Type", "application/json")
-        if host:
-            req.add_header("Host", host)
-        try:
-            with urllib.request.urlopen(req, timeout=30) as r:
-                raw = r.read()
-                return r.status, (
-                    json.loads(raw) if r.headers.get_content_type() == "application/json" else raw
-                )
-        except urllib.error.HTTPError as e:
-            return e.code, json.loads(e.read() or b"{}")
-
-    call.base = base
-
-    def job(path, body):
-        code, j = call("POST", path, body)
-        assert code == 200, j
-        for _ in range(600):
-            code, j = call("GET", f"/api/tareas/{j['id']}")
-            if j["estado"] != "corriendo":
-                return j
-            time.sleep(0.1)
-        raise AssertionError("la tarea no terminó")
-
-    yield call, job, root
-    httpd.shutdown()
+    macro = t.macro()
+    macro.save("dolar_mep", fx)
+    macro.save("dolar_ccl", fx * 1.02)
+    dias = pd.date_range("2022-06-01", fx.index[-1])
+    macro.save("fondo_premier_ahorro", pd.Series(1.001 ** np.arange(len(dias)), index=dias))
+    macro.save("tasa_plazo_fijo", pd.Series(30.0, index=dias))
+    return t

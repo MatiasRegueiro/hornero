@@ -367,7 +367,7 @@ class BarStore:
         """
         try:
             return json.loads(self._checked_path().read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return {}
 
     def _mark_checked(self, symbol: str, start: date) -> None:

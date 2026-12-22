@@ -436,7 +436,7 @@ ESTRATEGIAS: dict[str, dict] = {
         "como": [
             "Junta los titulares del día sobre cada empresa y les pone un puntaje de −1 (malas) "
             "a +1 (buenas) "
-            "con un modelo de lenguaje (o usa el tono de GDELT).",
+            "con un modelo de lenguaje.",
             "Si el puntaje supera el umbral, compra y mantiene unos días.",
             "Sale antes si llegan noticias claramente malas.",
         ],
@@ -454,10 +454,7 @@ ESTRATEGIAS: dict[str, dict] = {
             "dan las últimas."
         ),
         "parametros": {
-            "senal": "«ia» usa titulares guardados; «gdelt» usa el tono histórico de GDELT "
-            "(desde 2017).",
             "umbral": "Puntaje mínimo para comprar. Más alto: menos compras, en teoría mejores.",
-            "umbral_gdelt": "Tono mínimo, en desvíos respecto del último año.",
             "min_noticias": (
                 "Titulares mínimos del día para confiar en el puntaje. Más: ignora días con una "
                 "sola nota "

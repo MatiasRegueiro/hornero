@@ -75,7 +75,7 @@ class Strategy:
             label = _param_info(cls, k, cls.params[k])["etiqueta"]
             try:
                 self.params[k] = _cast(v, cls.params[k])
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 raise ValueError(f"«{label}»: escribí un número") from None
             lo, hi = (
                 (cls.param_info.get(k) or (None, None, None))[1:3]
@@ -482,7 +482,7 @@ class Context:
         v = rapido[1][pos - 1]
         try:
             return None if v != v or v is None else v
-        except (TypeError, ValueError):  # un valor que no es número (no debería pasar)
+        except TypeError, ValueError:  # un valor que no es número (no debería pasar)
             return v
 
     def ruedas(self, symbol: str) -> int:

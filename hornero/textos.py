@@ -3,6 +3,14 @@
 Coma decimal y punto de miles, como en Argentina.
 """
 
+import unicodedata
+
+
+def sin_tildes(texto: str) -> str:
+    """«Dólar» -> «dolar», para comparar textos."""
+    t = unicodedata.normalize("NFKD", texto.lower())
+    return "".join(c for c in t if not unicodedata.combining(c))
+
 
 def num(x: float, d: int = 2) -> str:
     """1234.5 -> '1.234,50'."""

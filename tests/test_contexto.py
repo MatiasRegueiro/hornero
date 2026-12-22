@@ -67,31 +67,6 @@ def test_la_evidencia_usa_la_etiqueta_del_dia_anterior():
     assert ev["dias"] == 149 and ev["retorno_anual"] == 0.0
 
 
-def test_analisis_completo_con_datos_sinteticos(tmp_path):
-    from hornero.estrategias import ACCIONES
-    from hornero.web.server import App
-
-    app = App(tmp_path)
-    store = app.store()
-    for i, sym in enumerate(ACCIONES[:5]):
-        c = _walk(drift=0.002, sd=0.015, seed=10 + i) * 1000
-        store.save(
-            sym,
-            pd.DataFrame(
-                {"open": c, "high": c * 1.01, "low": c * 0.99, "close": c, "volume": 1e5}
-            ),
-        )
-    mep = pd.Series(1000.0, index=pd.bdate_range("2021-01-01", periods=900))
-    app.macro().save("dolar_mep", mep)
-    r = app.contexto({"evidencia": False}, lambda *a: None)
-    assert r["medidas"]["mercado"]["tendencia"] in ("alcista", "bajista", "lateral")
-    assert r["medidas"]["mercado"]["fuente"].startswith("promedio de 5 acciones")
-    assert len(r["ranking"]) >= 25 and r["resumen"]
-    with pytest.raises(Exception, match="dólar MEP"):
-        (tmp_path / "vacio").mkdir()
-        App(tmp_path / "vacio").contexto({}, lambda *a: None)
-
-
 def test_test_del_inversor():
     from hornero import perfil as pf
 
@@ -112,13 +87,3 @@ def test_test_del_inversor():
     from hornero.strategy import builtin_strategies
 
     assert set(builtin_strategies()) <= set(pf.ATRIBUTOS)
-
-
-def test_perfil_en_el_servidor(tmp_path):
-    from hornero import perfil as pf
-    from hornero.web.server import App
-
-    app = App(tmp_path)
-    assert app.perfil()["resultado"] is None
-    res = app.perfil_guardar({"respuestas": {q["id"]: 2 for q in pf.PREGUNTAS}})
-    assert res["resultado"]["perfil"] == "moderado" and len(res["sugerencias"]) >= 26

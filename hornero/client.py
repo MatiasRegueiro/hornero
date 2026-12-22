@@ -386,7 +386,7 @@ def _num(x):
         x = x.get("value", x.get("amount"))
     try:
         return float(x)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 

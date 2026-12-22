@@ -32,7 +32,7 @@ RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
 
 
 # ---- fuentes públicas ------------------------------------------------
-def test_argentinadatos_bcra_y_fred(monkeypatch, tmp_path):
+def test_argentinadatos_y_bcra(monkeypatch, tmp_path):
     calls = []
 
     def fake(url, params=None, timeout=30, kind="json", retries=3):
@@ -77,16 +77,12 @@ def test_argentinadatos_bcra_y_fred(monkeypatch, tmp_path):
                     }
                 ]
             }
-        if "fred" in url:
-            return "observation_date,DGS10\n2026-11-25,4.1\n2026-11-26,.\n2026-11-27,4.2\n"
         raise AssertionError(url)
 
     monkeypatch.setattr(fuentes, "http_get", fake)
     s = fuentes.argentinadatos("cotizaciones/dolares/bolsa", "venta")
     assert s.iloc[-1] == 1650 and s.index[-1] == pd.Timestamp("2026-11-27")
     assert fuentes.bcra_serie(1, datetime(2026, 1, 1).date()).iloc[-1] == 40100
-    f = fuentes.fred("DGS10")
-    assert len(f) == 2 and f.iloc[-1] == 4.2  # el «.» (sin dato) se descarta
     store = fuentes.MacroStore(tmp_path)
     store.update("inflacion_mensual")
     raw, known = store.load("inflacion_mensual", known=False), store.load("inflacion_mensual")
@@ -217,27 +213,6 @@ def test_etiquetas_del_modelo_de_lenguaje(monkeypatch):
     assert out[0]["sentimiento"] == pytest.approx(0.6) and out[0]["neutral"] == pytest.approx(0.2)
 
 
-def test_timeline_de_gdelt():
-    js = {
-        "timeline": [
-            {
-                "series": "Average Tone",
-                "data": [
-                    {"date": "20261126T000000Z", "value": -1.5},
-                    {"date": "20261127T000000Z", "value": 0.5},
-                ],
-            }
-        ]
-    }
-    s = nw._parse_timeline(js, "tono")
-    assert list(s.index.date.astype(str)) == ["2026-11-26", "2026-11-27"] and s.iloc[-1] == 0.5
-    assert nw._parse_timeline({}, "tono").empty
-    assert (
-        nw.gdelt_query(["banco galicia", "ggal"])
-        == '("banco galicia" OR ggal) sourcecountry:argentina'
-    )
-
-
 # ---- modelos ---------------------------------------------------------
 def _con_senal(n=1600, seed=0):
     """Precios con algo para aprender.
@@ -293,42 +268,3 @@ def test_redes_keras_guardan_y_cargan_sin_h5py(tmp_path, kind):
     sm = modelos.SavedModel(m["id"])
     p = sm.proba_last(modelos.features_for_symbol(data["S0"], ["tecnicos"]))
     assert 0 < p < 1 and not (tmp_path / "modelos" / m["id"] / "modelo.h5").exists()
-
-
-def test_gdelt_espera_ante_429_y_corta_sin_conexion(monkeypatch):
-    import requests as rq
-
-    from hornero import noticias as nw
-    from hornero.fuentes import FuenteError
-
-    class R:
-        def __init__(self, code, body='{"timeline": []}'):
-            self.status_code, self.text = code, body
-
-        def json(self):
-            import json
-
-            return json.loads(self.text)
-
-    seq = [R(429, "Please limit requests to one every 5 seconds"), R(200)]
-    waits = []
-
-    class S:
-        def get(self, *a, **k):
-            return seq.pop(0)
-
-    monkeypatch.setattr(nw, "session", lambda: S())
-    monkeypatch.setattr(nw, "GDELT_GAP", 0.0)
-    monkeypatch.setattr(nw, "_gdelt_blocked_until", [0.0])
-    monkeypatch.setattr(nw.time, "sleep", lambda s: waits.append(s))
-    assert nw._gdelt_get({}) == {"timeline": []} and 65 in waits
-
-    class Offline:
-        def get(self, *a, **k):
-            raise rq.ConnectionError("sin red")
-
-    monkeypatch.setattr(nw, "session", lambda: Offline())
-    waits.clear()
-    with pytest.raises(FuenteError, match="conectarme"):
-        nw._gdelt_get({})
-    assert max(waits) < 10  # no espera minutos si no hay conexión

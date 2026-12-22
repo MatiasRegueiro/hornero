@@ -39,12 +39,10 @@ class MomentumNoticias(Strategy):
         "malas. Necesita noticias guardadas (página Noticias)."
     )
     rules = [
-        "Señal «ia»: sentimiento medio de los titulares del día según el modelo de lenguaje (de "
-        "−1 a +1).",
-        "Señal «gdelt»: tono de las notas del día en GDELT, en desvíos respecto del último año.",
-        "Compra si la señal supera el umbral (`umbral` con ia, `umbral_gdelt` con gdelt) y hubo "
-        "al menos "
-        "`min_noticias` titulares sobre la empresa.",
+        "Señal: sentimiento medio de los titulares del día según el modelo de lenguaje (de −1 a "
+        "+1).",
+        "Compra si la señal supera el `umbral` y hubo al menos `min_noticias` titulares sobre la "
+        "empresa.",
         "Con `con_tendencia` = sí, solo compra si el precio en dólares está sobre su media de 50 "
         "ruedas.",
         "Mantiene `dias` ruedas; sale antes si la señal cae por debajo del umbral negativo.",
@@ -59,40 +57,30 @@ class MomentumNoticias(Strategy):
     universe = ACCIONES[:6]
     benchmark = "GGAL"
     params = {
-        "senal": "ia",
         "umbral": 0.4,
-        "umbral_gdelt": 1.5,
         "min_noticias": 1,
         "dias": 5,
         "con_tendencia": True,
         "peso": 0.2,
     }
     param_info = {
-        "senal": ("Señal: «ia» (titulares) o «gdelt» (tono histórico)", None, None),
-        "umbral": ("Sentimiento mínimo para comprar (ia)", 0.05, 0.95),
-        "umbral_gdelt": ("Tono mínimo en desvíos (gdelt)", 0.5, 4.0),
+        "umbral": ("Sentimiento mínimo para comprar", 0.05, 0.95),
         "min_noticias": ("Titulares mínimos en el día", 1, 20),
         "dias": ("Ruedas que mantiene la compra", 1, 40),
         "con_tendencia": ("Solo comprar con tendencia alcista", None, None),
         "peso": ("Peso por especie", 0.02, 1.0),
     }
 
-    def _fields(self) -> list[str]:
-        return ["sentimiento", "n_noticias"] if self.params["senal"] == "ia" else ["tono_z"]
-
     @override
     def series_needed(self) -> list[str]:
-        if self.params["senal"] not in ("ia", "gdelt"):
-            raise ValueError("La señal tiene que ser «ia» o «gdelt»")
-        return [f"noticias:{s.upper()}:{f}" for s in self.universe for f in self._fields()]
+        campos = ("sentimiento", "n_noticias")
+        return [f"noticias:{s.upper()}:{c}" for s in self.universe for c in campos]
 
-    def _signal(self, ctx, s) -> tuple[float, float]:
-        if self.params["senal"] == "ia":
-            n = _today(ctx, f"noticias:{s.upper()}:n_noticias")
-            if not n or n != n or n < self.params["min_noticias"]:
-                return float("nan"), self.params["umbral"]
-            return _today(ctx, f"noticias:{s.upper()}:sentimiento"), self.params["umbral"]
-        return _today(ctx, f"noticias:{s.upper()}:tono_z"), self.params["umbral_gdelt"]
+    def _signal(self, ctx, s) -> float:
+        n = _today(ctx, f"noticias:{s.upper()}:n_noticias")
+        if not n or n != n or n < self.params["min_noticias"]:
+            return float("nan")
+        return _today(ctx, f"noticias:{s.upper()}:sentimiento")
 
     @override
     def on_close(self, ctx):
@@ -101,7 +89,7 @@ class MomentumNoticias(Strategy):
         for s in self.universe:
             if ctx.ruedas(s) < 60:
                 continue
-            sig, thr = self._signal(ctx, s)
+            sig, thr = self._signal(ctx, s), p["umbral"]
             if ctx.position(s) > 0:
                 held[s] = held.get(s, 0) + 1
                 if held[s] >= p["dias"] or (sig == sig and sig <= -thr):

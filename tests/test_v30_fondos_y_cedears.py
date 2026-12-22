@@ -139,3 +139,39 @@ def test_dolar_implicito_de_un_cedear():
     # 20 CEDEARs de $ 20.000 son una acción de US$ 250: dólar a 1.600
     assert cedears.dolar_implicito(20_000, 250, "AAPL") == pytest.approx(1600)
     assert cedears.dolar_implicito(20_000, 0, "AAPL") is None
+
+
+# ---- limpieza de los datos de la CNV ---------------------------------
+def respuesta(filas):
+    return {"historico": [{"nombre": n, "fecha": f, "valorCuotaparte": v} for n, f, v in filas]}
+
+
+def test_un_fondo_renombrado_empieza_con_el_nombre_nuevo(monkeypatch):
+    from hornero import fuentes
+
+    filas = [
+        ("Wise Capital - Clase A", "2026-03-03", 500),
+        ("Wise Capital - Clase A", "2026-03-04", 900),
+        ("IOL Cash Management - Clase A", "2026-03-06", 1000),
+        ("IOL Cash Management - Clase A", "2026-03-09", 1001),
+    ]
+    monkeypatch.setattr(fuentes, "http_get", lambda *a, **k: respuesta(filas))
+    assert fuentes.argentinadatos_fondo("x").tolist() == [1000, 1001]
+
+
+def test_una_tilde_no_es_otro_fondo(monkeypatch):
+    from hornero import fuentes
+
+    filas = [("Adcap Renta Dolar", "2025-02-12", 10), ("Adcap Renta Dólar", "2025-02-13", 10.1)]
+    monkeypatch.setattr(fuentes, "http_get", lambda *a, **k: respuesta(filas))
+    assert len(fuentes.argentinadatos_fondo("x")) == 2
+
+
+def test_saca_el_error_de_un_dia_y_deja_los_saltos_reales():
+    from hornero.fuentes import _sin_dias_sueltos
+
+    dias = pd.bdate_range("2024-09-16", periods=6)
+    con_error = pd.Series([1190, 1192, 3111, 1194, 1195, 1196.0], index=dias)
+    assert _sin_dias_sueltos(con_error).max() < 1200
+    devaluacion = pd.Series([100, 101, 125, 126, 127, 128.0], index=dias)
+    assert len(_sin_dias_sueltos(devaluacion)) == 6

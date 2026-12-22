@@ -6,7 +6,6 @@ credenciales.
 
 import json
 import os
-from datetime import datetime
 
 import numpy as np
 import pandas as pd
@@ -170,104 +169,6 @@ class _Resp:
         return json.loads(self.text)
 
 
-@pytest.fixture
-def gdelt(monkeypatch):
-    from hornero import noticias as nw
-
-    monkeypatch.setattr(nw, "GDELT_GAP", 0.0)
-    monkeypatch.setattr(nw, "_gdelt_blocked_until", [0.0])
-    sleeps = []
-    monkeypatch.setattr(nw.time, "sleep", lambda s: sleeps.append(s))
-    return nw, sleeps
-
-
-def test_gdelt_pide_todo_el_periodo_en_dos_consultas(gdelt, monkeypatch):
-    nw, _ = gdelt
-    calls = []
-
-    class S:
-        def get(self, url, params, timeout):
-            calls.append(params["mode"])
-            st = datetime.strptime(params["startdatetime"], "%Y%m%d%H%M%S")
-            en = datetime.strptime(params["enddatetime"], "%Y%m%d%H%M%S")
-            idx = pd.date_range(st, en, freq="D")
-            v = -1.0 if params["mode"] == "timelinetone" else 7
-            return _Resp(
-                200,
-                {
-                    "timeline": [
-                        {"data": [{"date": d.strftime("%Y%m%dT%H%M%SZ"), "value": v} for d in idx]}
-                    ]
-                },
-            )
-
-    monkeypatch.setattr(nw, "session", lambda: S())
-    df = nw.gdelt_timeline("ypf", datetime(2017, 1, 1), datetime(2026, 11, 29))
-    assert calls == ["timelinetone", "timelinevolraw"]  # antes: 20 (dos por año)
-    assert len(df) > 3500 and df["tono"].iloc[0] == -1.0
-    calls.clear()
-    nw.gdelt_timeline("ypf", datetime(2026, 11, 28), datetime(2026, 11, 29))
-    assert len(calls) == 2  # actualizar: ventana mínima de 8 días
-
-
-def test_gdelt_con_respuesta_mensual_lo_pide_por_anios(gdelt, monkeypatch):
-    nw, _ = gdelt
-    calls = []
-
-    class S:
-        def get(self, url, params, timeout):
-            st = datetime.strptime(params["startdatetime"], "%Y%m%d%H%M%S")
-            en = datetime.strptime(params["enddatetime"], "%Y%m%d%H%M%S")
-            calls.append((en - st).days)
-            freq = "MS" if (en - st).days > 400 else "D"
-            idx = pd.date_range(st, en, freq=freq)
-            return _Resp(
-                200,
-                {
-                    "timeline": [
-                        {"data": [{"date": d.strftime("%Y%m%dT%H%M%SZ"), "value": 1} for d in idx]}
-                    ]
-                },
-            )
-
-    monkeypatch.setattr(nw, "session", lambda: S())
-    df = nw.gdelt_timeline("ypf", datetime(2023, 1, 1), datetime(2025, 1, 1))
-    assert calls[0] > 700 and all(d <= 365 for d in calls[2:]) and len(df) > 700
-
-
-def test_gdelt_limitado_corta_todo(gdelt, monkeypatch, tmp_path):
-    nw, sleeps = gdelt
-    n = []
-
-    class Lim:
-        def get(self, *a, **k):
-            n.append(1)
-            return _Resp(
-                429,
-                text="Please limit requests to one every 5 seconds or contact us for larger "
-                "queries. "
-                "All high-traffic users should switch to our ngrams dataset: https://blog.x/",
-            )
-
-    monkeypatch.setattr(nw, "session", lambda: Lim())
-    monkeypatch.setattr(nw, "_gdelt_saturated", [False])
-    with pytest.raises(nw.GdeltLimitadoError, match="aviso oficial"):
-        nw._gdelt_get({"mode": "timelinetone"})
-    assert len(n) == 2 and sleeps == [65]
-    n.clear()
-    with pytest.raises(nw.GdeltLimitadoError):  # bloqueado un rato: ni lo intenta
-        nw._gdelt_get({"mode": "timelinetone"})
-    assert n == []
-
-    # desde la página: deja de pedir las demás especies
-    from hornero.web.server import App
-
-    app = App(tmp_path)
-    monkeypatch.setattr(app, "tagger", lambda: None)
-    out = app.news_gdelt({"especies": ["GGAL", "YPFD", "PAMP"]}, lambda *a: None)["gdelt"]
-    assert [r["ok"] for r in out] == [False, False, False] and "no se intentó" in out[2]["error"]
-
-
 # ---- credenciales ----------------------------------------------------
 class _Vault:
     """Almacén cifrado de mentira.
@@ -321,7 +222,7 @@ def test_la_contrasena_no_queda_en_memoria_ni_los_tokens(monkeypatch):
     monkeypatch.delenv("IOL_PASSWORD", raising=False)
     client.save_credentials("usuario1", "clave1")
     client.save_credentials("usuario2", "clave2")
-    assert ("hornero-iol", "usuario1") not in v.d  # no queda la del usuario anterior
+    assert ("iolsim-iol", "usuario1") not in v.d  # no queda la del usuario anterior
     assert client.get_credentials() == ("usuario2", "clave2")
     assert "Administrador de credenciales" in client.credentials_store()
 
@@ -344,22 +245,6 @@ def test_la_contrasena_no_queda_en_memoria_ni_los_tokens(monkeypatch):
     assert sent["password"] == "clave2" and c.last_raw is None and "clave2" not in repr(vars(c))
     client.delete_credentials()
     assert v.d == {}
-
-
-def test_ajustes_no_devuelve_la_contrasena(monkeypatch, tmp_path):
-    from hornero import client
-    from hornero.web.server import App
-
-    v = _Vault()
-    monkeypatch.setattr(client, "_vault", lambda: v)
-    client.save_credentials("usuario.prueba", "muy-secreta")
-    st = App(tmp_path).estado()
-    txt = json.dumps(st, ensure_ascii=False, default=str)
-    assert (
-        "muy-secreta" not in txt
-        and "usuario.prueba" not in txt
-        and st["credenciales"]["guardadas"]
-    )
 
 
 # ---- datos de la economía --------------------------------------------

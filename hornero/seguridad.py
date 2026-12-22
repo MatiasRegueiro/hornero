@@ -41,6 +41,19 @@ def safe_child(base: Path, name: str | None) -> Path:
     return child
 
 
+def certificados_del_sistema() -> bool:
+    """Valida TLS con los certificados del sistema operativo.
+
+    Hace falta en Windows si el antivirus revisa las conexiones.
+    """
+    try:
+        import truststore
+    except ImportError:  # es opcional
+        return False
+    truststore.inject_into_ssl()
+    return True
+
+
 def system_exe(name: str) -> str:
     """Ruta completa de un programa de Windows.
 
@@ -101,7 +114,7 @@ def check_fingerprints(folder: Path, adopt: bool = True) -> None:
         raise ValueError("El modelo no tiene huellas de seguridad")
     try:
         saved = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         raise ValueError("El archivo de huellas del modelo está dañado") from None
     now = {p.name: sha256_file(p) for p in _files(folder)}
     if now != saved:

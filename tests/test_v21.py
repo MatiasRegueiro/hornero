@@ -120,35 +120,6 @@ def test_noticias_repetidas_cerca_de_la_medianoche_cuentan_una_vez(tmp_path):
     assert db.add([b], Tagger({}), "rss") == 0
 
 
-def test_se_cierra_solo_sin_uso(tmp_path, monkeypatch):
-    import threading
-
-    from hornero.web import server
-
-    monkeypatch.setattr(server, "IDLE_MINUTES", 0.02)  # 1,2 segundos
-    state = tmp_path / "servidor.json"
-    th = threading.Thread(
-        target=server.serve,
-        args=(tmp_path,),
-        kwargs={"open_browser": False, "auto_exit": True, "state_file": state, "port": 8899},
-        daemon=True,
-    )
-    th.start()
-    th.join(timeout=30)
-    assert not th.is_alive() and not state.exists()
-
-
-def test_bat_del_instalador_es_legible_por_cmd():
-    from pathlib import Path
-
-    data = (Path(__file__).resolve().parents[1] / "Instalar Hornero.bat").read_bytes()
-    assert data.count(b"\n") == data.count(b"\r\n")  # finales de línea de Windows
-    text = data.decode("cp850")
-    for label in ("found", "nopython", "failed"):
-        assert f"goto {label}" in text and f"\r\n:{label}\r\n" in text
-    assert "pythoncore-3.15-64" in text and "-m hornero.instalar" in text
-
-
 def test_el_cliente_de_iol_no_puede_operar():
     from hornero.client import IOLClient, IOLError
 

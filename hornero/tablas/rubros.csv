@@ -1,0 +1,455 @@
+# Rubro de cada CEDEAR: FinanceDatabase (licencia MIT); los ETF, a mano
+simbolo,rubro
+AABA,Finanzas
+AAL,Industria
+AAP,Consumo no básico
+AAPL,Tecnología
+ABBV,Salud
+ABEV,Consumo básico
+ABEV3,Consumo básico
+ABNB,Consumo no básico
+ABT,Salud
+ACN,Tecnología
+ACWI,Índice internacional
+ADBE,Tecnología
+ADGO,Consumo básico
+ADI,Tecnología
+ADP,Industria
+ADS,Consumo no básico
+AEG,Finanzas
+AEM,Materiales
+AI,Tecnología
+AIG,Finanzas
+AKO.B,Consumo básico
+ALAB,Tecnología
+AMAT,Tecnología
+AMD,Tecnología
+AMGN,Salud
+AMX,Comunicaciones
+AMZN,Consumo no básico
+ANET,Tecnología
+ANF,Consumo no básico
+ANT,Tecnología
+AOCA,Materiales
+ARCO,Consumo no básico
+ARKK,Tecnología
+ARM,Tecnología
+ASML,Tecnología
+ASR,Industria
+ASTS,Comunicaciones
+ATAD,Energía
+AUY,Materiales
+AVGO,Tecnología
+AVY,Materiales
+AXP,Finanzas
+AZN,Salud
+B,Materiales
+BA,Industria
+BA.C,Finanzas
+BABA,Consumo no básico
+BAK,Materiales
+BAS,Materiales
+BAYN,Salud
+BB,Tecnología
+BBAS3,Finanzas
+BBAX,Índice internacional
+BBCA,Índice internacional
+BBD,Finanzas
+BBDC3,Finanzas
+BBV,Finanzas
+BCS,Finanzas
+BHP,Materiales
+BIDU,Comunicaciones
+BIIB,Salud
+BIOX,Materiales
+BK,Finanzas
+BKNG,Consumo no básico
+BKR,Energía
+BMNR,Finanzas
+BMY,Salud
+BNG,Consumo básico
+BP,Energía
+BPA11,Finanzas
+BRFS,Consumo básico
+BRKB,Finanzas
+BSBR,Finanzas
+BSN,Consumo básico
+BX,Finanzas
+C,Finanzas
+CAAP,Industria
+CAH,Salud
+CAJ,Tecnología
+CAR,Industria
+CAT,Industria
+CBRD,Consumo básico
+CCJ,Energía
+CCL,Consumo no básico
+CDE,Materiales
+CEG,Servicios públicos
+CIBR,Tecnología
+CL,Consumo básico
+CLS,Tecnología
+COIN,Finanzas
+COP,Energía
+COPX,Oro y metales
+COST,Consumo básico
+CQQQ,Índice internacional
+CRM,Tecnología
+CRWD,Tecnología
+CRWV,Tecnología
+CS,Finanzas
+CSCO,Tecnología
+CSNA3,Materiales
+CVS,Salud
+CVX,Energía
+CX,Materiales
+DAL,Industria
+DBA,Materias primas
+DBB,Oro y metales
+DD,Materiales
+DE,Industria
+DECK,Consumo no básico
+DELL,Tecnología
+DEO,Consumo básico
+DHR,Salud
+DIA,Índice de EE. UU.
+DISN,Comunicaciones
+DOCU,Tecnología
+DOW,Materiales
+DTEA,Comunicaciones
+E,Energía
+EA,Comunicaciones
+EBAY,Consumo no básico
+EBR,Servicios públicos
+ECL,Materiales
+EEM,Índice internacional
+EFA,Índice internacional
+EFX,Industria
+ELP,Servicios públicos
+EOAN,Servicios públicos
+EQNR,Energía
+ERIC,Tecnología
+ERJ,Industria
+ESGU,Índice de EE. UU.
+ETHA,Cripto
+ETSY,Consumo no básico
+EWJ,Índice internacional
+EWY,Índice internacional
+EWZ,Índice internacional
+F,Consumo no básico
+FCX,Materiales
+FDX,Industria
+FISV,Finanzas
+FMCC,Finanzas
+FMX,Consumo básico
+FNMA,Finanzas
+FSLR,Tecnología
+FXI,Índice internacional
+GDX,Oro y metales
+GE,Industria
+GEV,Industria
+GFI,Materiales
+GGB,Materiales
+GILD,Salud
+GLD,Oro y metales
+GLNG,Energía
+GLOB,Tecnología
+GLW,Tecnología
+GM,Consumo no básico
+GOOGL,Comunicaciones
+GPRK,Energía
+GRMN,Tecnología
+GS,Finanzas
+GSK,Salud
+GT,Consumo no básico
+HAL,Energía
+HAPV3,Salud
+HD,Consumo no básico
+HDB,Finanzas
+HHPD,Tecnología
+HIMS,Salud
+HL,Materiales
+HMC,Consumo no básico
+HMY,Materiales
+HNPIY,Servicios públicos
+HOG,Consumo no básico
+HON,Industria
+HOOD,Finanzas
+HPQ,Tecnología
+HSBC,Finanzas
+HSY,Consumo básico
+HUT,Tecnología
+HWM,Industria
+IBB,Salud
+IBIT,Cripto
+IBKR,Finanzas
+IBM,Tecnología
+IBN,Finanzas
+ICLN,Energía
+IEMG,Índice internacional
+IEUR,Índice internacional
+IFF,Materiales
+IGPT,Tecnología
+IJH,Índice de EE. UU.
+ILF,Índice internacional
+ILIT,Oro y metales
+INDA,Índice internacional
+INFY,Tecnología
+ING,Finanzas
+INTC,Tecnología
+IP,Materiales
+IREN,Tecnología
+ISRG,Salud
+ITA,Industria
+ITUB,Finanzas
+ITUB3,Finanzas
+IVE,Índice de EE. UU.
+IVV,Índice de EE. UU.
+IVW,Índice de EE. UU.
+IWM,Índice de EE. UU.
+JCI,Industria
+JD,Consumo no básico
+JMIA,Consumo no básico
+JMOM,Índice de EE. UU.
+JNJ,Salud
+JOYY,Comunicaciones
+JPM,Finanzas
+KB,Finanzas
+KEEL,Tecnología
+KEP,Servicios públicos
+KGC,Materiales
+KLAC,Tecnología
+KMB,Consumo básico
+KO,Consumo básico
+KOFM,Consumo básico
+LAC,Materiales
+LAR,Materiales
+LFC,Finanzas
+LIN,Materiales
+LKOD,Energía
+LLY,Salud
+LMT,Industria
+LND,Consumo básico
+LRCX,Tecnología
+LREN3,Consumo no básico
+LVS,Consumo no básico
+LYG,Finanzas
+MA,Finanzas
+MBG,Consumo no básico
+MBT,Comunicaciones
+MCD,Consumo no básico
+MDLZ,Consumo básico
+MDT,Salud
+MELI,Consumo no básico
+META,Comunicaciones
+MFG,Finanzas
+MGLU3,Consumo no básico
+MMC,Finanzas
+MMM,Industria
+MO,Consumo básico
+MOS,Materiales
+MP,Materiales
+MRK,Salud
+MRNA,Salud
+MRVL,Tecnología
+MS,Finanzas
+MSFT,Tecnología
+MSI,Tecnología
+MSTR,Tecnología
+MU,Tecnología
+MUFG,Finanzas
+MUX,Materiales
+NATU3,Consumo básico
+NBIS,Tecnología
+NEC1,Tecnología
+NEE,Servicios públicos
+NEM,Materiales
+NFLX,Comunicaciones
+NG,Materiales
+NGG,Servicios públicos
+NIO,Consumo no básico
+NKE,Consumo no básico
+NLM,Materiales
+NMR,Finanzas
+NOKA,Tecnología
+NOW,Tecnología
+NSAN,Consumo no básico
+NTES,Comunicaciones
+NTRA,Salud
+NU,Finanzas
+NUE,Materiales
+NVDA,Tecnología
+NVO,Salud
+NVS,Salud
+NXE,Energía
+O,Inmuebles
+OGZD,Energía
+OKLO,Servicios públicos
+ONDS,Tecnología
+ORAN,Comunicaciones
+ORCL,Tecnología
+ORLY,Consumo no básico
+OXY,Energía
+PAAS,Materiales
+PAC,Industria
+PAGS,Tecnología
+PANW,Tecnología
+PATH,Tecnología
+PBI,Industria
+PBR,Energía
+PCAR,Industria
+PCRF,Tecnología
+PDD,Consumo no básico
+PEP,Consumo básico
+PETR3,Energía
+PFE,Salud
+PG,Consumo básico
+PHG,Salud
+PINS,Comunicaciones
+PKS,Materiales
+PLD,Inmuebles
+PLTR,Tecnología
+PM,Consumo básico
+PRIO3,Energía
+PSO,Consumo no básico
+PSQ,Inverso o apalancado
+PSX,Energía
+PTR,Energía
+PYPL,Finanzas
+QCOM,Tecnología
+QQQ,Índice de EE. UU.
+RACE,Consumo no básico
+RBLX,Comunicaciones
+RCTB4,Comunicaciones
+REMX,Oro y metales
+RENT3,Industria
+RGTI,Tecnología
+RIO,Materiales
+RIOT,Tecnología
+RKLB,Industria
+ROKU,Comunicaciones
+ROST,Consumo no básico
+RSP,Índice de EE. UU.
+RTX,Industria
+SAN,Finanzas
+SAP,Tecnología
+SATL,Tecnología
+SBS,Servicios públicos
+SBSP3,Servicios públicos
+SBUX,Consumo no básico
+SCCO,Materiales
+SCHW,Finanzas
+SDA,Finanzas
+SE,Comunicaciones
+SH,Inverso o apalancado
+SHEL,Energía
+SHOP,Tecnología
+SHPW,Tecnología
+SHW,Materiales
+SI,Finanzas
+SID,Materiales
+SIEGY,Industria
+SKHY,Tecnología
+SLB,Energía
+SLV,Oro y metales
+SMH,Tecnología
+SMSN,Tecnología
+SNA,Industria
+SNAP,Comunicaciones
+SNDK,Tecnología
+SNOW,Tecnología
+SNP,Energía
+SONY,Consumo no básico
+SPCE,Industria
+SPCX,Industria
+SPGI,Finanzas
+SPHQ,Índice de EE. UU.
+SPOT,Comunicaciones
+SPXL,Inverso o apalancado
+SPY,Índice de EE. UU.
+STLA,Consumo no básico
+STNE,Tecnología
+SUZ,Materiales
+SUZB3,Materiales
+SWKS,Tecnología
+SYY,Consumo básico
+T,Comunicaciones
+TCOM,Consumo no básico
+TEAM,Tecnología
+TEM,Salud
+TEN,Energía
+TGT,Consumo no básico
+TIIAY,Comunicaciones
+TIMB,Comunicaciones
+TIMS3,Comunicaciones
+TJX,Consumo no básico
+TLN,Servicios públicos
+TM,Consumo no básico
+TMO,Salud
+TMUS,Comunicaciones
+TQQQ,Inverso o apalancado
+TRIP,Consumo no básico
+TRVV,Finanzas
+TSLA,Consumo no básico
+TSM,Tecnología
+TTE,Energía
+TTM,Consumo no básico
+TV,Comunicaciones
+TWLO,Tecnología
+TWTR,Comunicaciones
+TXN,Tecnología
+TXR,Materiales
+UAL,Industria
+UBER,Tecnología
+UGP,Energía
+UL,Consumo básico
+UNH,Salud
+UNP,Industria
+UPST,Finanzas
+URA,Oro y metales
+URBN,Consumo no básico
+USB,Finanzas
+USO,Materias primas
+V,Finanzas
+VALE,Materiales
+VALE3,Materiales
+VEA,Índice internacional
+VIG,Índice de EE. UU.
+VIST,Energía
+VIV,Comunicaciones
+VIVT3,Comunicaciones
+VOD,Comunicaciones
+VRSN,Tecnología
+VRTX,Salud
+VST,Servicios públicos
+VXX,Inverso o apalancado
+VZ,Comunicaciones
+WBA,Salud
+WBO,Comunicaciones
+WDC,Tecnología
+WEAT,Materias primas
+WEGE3,Industria
+WELL,Inmuebles
+WFC,Finanzas
+WMT,Consumo básico
+XLB,Materiales
+XLC,Comunicaciones
+XLE,Energía
+XLF,Finanzas
+XLI,Industria
+XLK,Tecnología
+XLP,Consumo básico
+XLRE,Inmuebles
+XLU,Servicios públicos
+XLV,Salud
+XLY,Consumo no básico
+XME,Oro y metales
+XOM,Energía
+XP,Finanzas
+XPEV,Consumo no básico
+XROX,Tecnología
+XSMO,Índice de EE. UU.
+XYZ,Finanzas
+YELP,Comunicaciones
+YZCA,Energía
+ZM,Tecnología

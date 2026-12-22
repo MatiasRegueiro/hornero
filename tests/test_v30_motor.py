@@ -85,11 +85,11 @@ def test_los_pesos_rinden_lo_que_rindio_el_fondo():
     data = mercado()
     cal = data["AAA"].index
     valor = fondo(pd.date_range("2022-12-01", cal[-1], freq="D"))
-    r = correr(Quieta(), data, series={"fondo_premier_pesos": valor})
+    r = correr(Quieta(), data, series={"fondo_premier_ahorro": valor})
     e = r.equity["equity_ars"]
     dias = e.index.to_series().diff().dt.days.dropna()
     np.testing.assert_allclose((e / e.shift(1)).dropna(), 1.001**dias, rtol=1e-12)
-    assert any("Premier Renta Corto Plazo en Pesos" in w for w in r.warnings)
+    assert any("Premier Renta Fija Ahorro" in w for w in r.warnings)
 
 
 def test_el_fondo_no_usa_la_cuotaparte_del_mismo_dia():
@@ -97,7 +97,7 @@ def test_el_fondo_no_usa_la_cuotaparte_del_mismo_dia():
     cal = data["AAA"].index
     valor = pd.Series(1000.0, index=pd.date_range("2022-12-01", cal[-1], freq="D"))
     valor.loc[cal[20] :] = 2000.0
-    e = correr(Quieta(), data, series={"fondo_premier_pesos": valor}).equity["equity_ars"]
+    e = correr(Quieta(), data, series={"fondo_premier_ahorro": valor}).equity["equity_ars"]
     assert e.iloc[20] == e.iloc[0] and e.iloc[21] == pytest.approx(2 * e.iloc[0])
 
 
@@ -105,7 +105,7 @@ def test_antes_del_fondo_se_usa_el_plazo_fijo():
     data = mercado(n=120)
     cal = data["AAA"].index
     series = {
-        "fondo_premier_pesos": fondo(cal[60:], 0.0),
+        "fondo_premier_ahorro": fondo(cal[60:], 0.0),
         "tasa_plazo_fijo": pd.Series(36.5, index=cal),
     }
     r = correr(Quieta(), data, series=series)
@@ -120,7 +120,7 @@ def test_el_plazo_fijo_es_solo_para_las_que_operan_una_vez_por_mes():
     data = mercado(n=120)
     cal = data["AAA"].index
     series = {
-        "fondo_premier_pesos": fondo(pd.date_range("2022-12-01", cal[-1]), 0.0),
+        "fondo_premier_ahorro": fondo(pd.date_range("2022-12-01", cal[-1]), 0.0),
         "tasa_plazo_fijo": pd.Series(36.5, index=pd.date_range("2022-12-01", cal[-1])),
     }
     cuenta = {"efectivo_ars": "plazo_fijo"}
@@ -148,7 +148,7 @@ def test_los_dolares_tambien_van_a_un_fondo():
     data = mercado(n=60)
     valor = fondo(pd.date_range("2022-12-01", data["AAA"].index[-1]), 0.0001)
     cuenta = {"capital_inicial_ars": 0, "capital_inicial_usd": 1000, "efectivo_ars": "nada"}
-    r = correr(Quieta(), data, cuenta, {"fondo_adcap_dolares": valor})
+    r = correr(Quieta(), data, cuenta, {"fondo_adcap_renta_dolar": valor})
     dias = (data["AAA"].index[-1] - data["AAA"].index[0]).days
     assert r.equity["equity_usd"].iloc[-1] == pytest.approx(1000 * 1.0001**dias)
 
@@ -460,16 +460,6 @@ def test_comparar_contra_una_on_cuenta_los_cupones():
     assert cupones.con_reinversion("GGAL", precio) is precio
 
 
-# ---- 12. cuándo se conoce cada dato ----------------------------------
-def test_las_monedas_de_fred_se_publican_una_vez_por_semana():
-    spec = fuentes.SERIES["real_brasil"]
-    dias = pd.bdate_range("2026-11-16", "2026-11-27")
-    known = fuentes.dia_conocido(dias, spec)
-    vistos = dias[known <= pd.Timestamp("2026-12-02")]
-    assert vistos[-1] == pd.Timestamp("2026-11-23")  # lo que había en FRED ese miércoles
-    assert (known.day_of_week == 1).all() and ((known - dias).days >= 8).all()
-
-
 def test_el_bcra_se_cuenta_en_ruedas():
     jueves = pd.DatetimeIndex(["2026-12-17"])
     reservas = fuentes.dia_conocido(jueves, fuentes.SERIES["reservas_bcra"])
@@ -619,7 +609,7 @@ def test_no_se_compra_lo_que_no_opera():
 def test_series_necesarias_para_el_efectivo():
     assert efectivo.series_necesarias(Config.from_dict()) == [
         "tasa_plazo_fijo",
-        "fondo_premier_pesos",
-        "fondo_adcap_dolares",
+        "fondo_premier_ahorro",
+        "fondo_adcap_renta_dolar",
     ]
     assert all(f.serie in fuentes.SERIES for f in efectivo.FONDOS.values())

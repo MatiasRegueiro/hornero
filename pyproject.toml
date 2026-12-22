@@ -1,54 +1,59 @@
-# Metadatos del proyecto (PEP 621) y cómo se construye (PEP 517 y 518).
-# El programa se instala con «Instalar Hornero.bat»; este archivo sirve para las herramientas de
-# control de estilo y de seguridad (ruff, bandit) y para describir el paquete.
-[build-system]
-requires = ["setuptools>=80"]
-build-backend = "setuptools.build_meta"
-
+# Hornero: el motor (paquete hornero/), sus pruebas y las herramientas.
+# Las versiones exactas, con su huella, están en uv.lock.
 [project]
 name = "hornero"
-version = "2.5.0"
-description = "Hornero: practicá antes de invertir. Backtests y paper trading con datos de IOL; nunca envía órdenes reales."
-readme = "LEEME.md"
-requires-python = ">=3.15"
-classifiers = [
-    "Programming Language :: Python :: 3.15",
-    "Natural Language :: Spanish",
-    "Operating System :: Microsoft :: Windows",
-    "Topic :: Office/Business :: Financial :: Investment",
-]
+version = "3.0.0"
+description = "Practicá antes de invertir: estrategias para la bolsa argentina. Nunca envía órdenes."
+readme = "README.md"
+# el navegador trae Python 3.14 (Pyodide); GitHub y la PC usan 3.15
+requires-python = ">=3.14"
 dependencies = [
-    "requests>=2.34.2",
-    "pandas>=3.1.1",
-    "numpy>=2.5.5",
-    "scipy>=1.18.1",
-    "scikit-learn>=1.9.1",
-    "joblib>=1.6.0",
-    "keyring>=25.7.0",
-    "truststore>=0.10.5",
-    "yfinance>=1.8.0",
-    "feedparser>=6.0.14",
+    "numpy>=2.4",
+    "pandas>=3.0",
+    "scipy>=1.18",
 ]
 
-[project.optional-dependencies]
-# inteligencia artificial (redes y modelos de lenguaje); Keras se instala aparte, sin dependencias
-ia = ["torch>=2.15.0", "transformers>=5.24.1"]
-pruebas = ["pytest>=9.2.0"]
+[dependency-groups]
+# lo que corre en GitHub todos los días
+datos = ["feedparser>=6.0.14", "requests>=2.34", "scikit-learn>=1.8", "yfinance>=1.8"]
+# el tono de las noticias (dos modelos de lenguaje chicos)
+ia = ["torch>=2.14", "transformers>=5.20"]
+# lo único que se instala en tu PC: leer IOL
+pc = ["keyring>=25.7", "requests>=2.34", "truststore>=0.10"]
+dev = [
+    "bandit>=1.9",
+    "hypothesis>=6.170",
+    "pdfplumber>=0.11",
+    "pip-audit>=2.10",
+    "playwright>=1.60",
+    "pytest>=9.2",
+    "pytest-cov>=7",
+    "pytest-xdist>=3.8",
+    "ruff>=0.15",
+    "ty>=1.4",
+    "zizmor>=1.30",
+]
 
-[project.scripts]
-hornero = "hornero.__main__:main"
+[tool.uv]
+package = false
+default-groups = ["datos", "pc", "dev"]
+# Una versión publicada con código malicioso suele detectarse en pocos días.
+exclude-newer = "7 days"
 
-[tool.setuptools]
-packages = ["hornero", "hornero.estrategias", "hornero.web"]
+# torch sin soporte de placas de video: 200 MB en lugar de 5 GB
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
-[tool.setuptools.package-data]
-"hornero.web" = ["static/*"]
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
 
 # ---- estilo: PEP 8 (código hasta 99 caracteres, comentarios y docstrings hasta 72) y PEP 257 ----
 [tool.ruff]
 line-length = 99
-target-version = "py313"            # sintaxis compatible con las herramientas; el programa usa 3.15
-extend-exclude = ["hornero/web/static"]
+target-version = "py314"
+extend-exclude = ["docs", "node_modules", "sitio"]
 
 [tool.ruff.lint]
 select = [
@@ -79,12 +84,11 @@ convention = "pep257"
 [tool.ruff.lint.per-file-ignores]
 # las pruebas se explican con el nombre de cada función
 "tests/*" = ["D100", "D101", "D102", "D103", "D107", "S101", "S105", "S106", "S310", "N802", "N806"]
-"mis_estrategias/*" = ["D"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 filterwarnings = ["error::DeprecationWarning", "error::FutureWarning"]
 
 [tool.bandit]
-exclude_dirs = ["tests", "hornero/web/static"]
+exclude_dirs = ["tests"]
 skips = ["B404", "B603"]

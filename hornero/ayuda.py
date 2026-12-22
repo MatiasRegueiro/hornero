@@ -147,8 +147,7 @@ CONCEPTOS = {
     ),
     "monedas": _e(
         "Monedas",
-        "Cuántos reales vale un dólar y cuántos dólares vale un euro (Reserva Federal de "
-        "EE. UU., vía FRED).",
+        "Cuántos reales vale un dólar y cuántos dólares vale un euro.",
         "Un real débil abarata lo que vende Brasil, el principal socio comercial; "
         "un euro fuerte suele ir con un dólar global débil.",
     ),
@@ -339,20 +338,6 @@ CONCEPTOS = {
         "financieras: FinBERT para inglés y un BERT financiero para castellano.",
         "Es una estimación: se equivoca con ironías, titulares ambiguos o noticias que ya se "
         "sabían.",
-    ),
-    "gdelt": _e(
-        "GDELT",
-        "Un archivo abierto que registra noticias de todo el mundo desde 2017 y mide el tono "
-        "(positivo o negativo) y la cantidad de notas por día.",
-        "Da historia larga para backtests; los titulares de los diarios solo cubren las últimas "
-        "semanas.",
-    ),
-    "tono_z": _e(
-        "Tono en desvíos",
-        "Qué tan distinto fue el tono de las noticias de hoy respecto del último año, "
-        "en desvíos estándar.",
-        "Más de +1,5 es un día de noticias inusualmente buenas; menos de −1,5, "
-        "inusualmente malas.",
     ),
     "estudio_eventos": _e(
         "Estudio de eventos",
@@ -859,7 +844,8 @@ AJUSTES = {
     "noticias.dias": _e(
         "Días de noticias por búsqueda",
         "Cuántos días hacia atrás pide cada búsqueda de titulares.",
-        "Las búsquedas devuelven como mucho unas 100 notas; para historia larga se usa GDELT.",
+        "Las búsquedas devuelven como mucho unas 100 notas: la historia se arma guardándolas "
+        "todos los días.",
     ),
     "noticias.analizar_con_ia": CONCEPTOS["sentimiento"],
 }
@@ -1083,17 +1069,6 @@ PARAMS = {
         "El código de un modelo entrenado en la página Inteligencia artificial "
         "(vacío = entrenar dentro del backtest).",
         "Solo opera después de la fecha hasta la que se entrenó: antes estaría usando el futuro.",
-    ),
-    "senal": _e(
-        "Señal de noticias",
-        "«ia»: el sentimiento de los titulares según el modelo de lenguaje (cubre las "
-        "semanas en que bajaste noticias). «gdelt»: el tono histórico de GDELT (desde 2017).",
-        "Para un backtest largo usá gdelt; para el paper, ia.",
-    ),
-    "umbral_gdelt": _e(
-        "Tono mínimo",
-        "Cuántos desvíos por encima de lo normal tiene que estar el tono del día.",
-        "Más alto: solo días de noticias excepcionalmente buenas.",
     ),
     "min_noticias": _e(
         "Titulares mínimos",

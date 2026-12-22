@@ -6,7 +6,7 @@ El paquete se sigue llamando hornero. Nunca envía órdenes reales.
 """
 
 __all__ = ["Strategy", "Context"]
-__version__ = "2.5.0"
+__version__ = "3.0.0"
 
 
 def __getattr__(name):

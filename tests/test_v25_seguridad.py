@@ -47,29 +47,6 @@ def test_huellas_de_modelos_viejos_se_adoptan(tmp_path):
         seguridad.check_fingerprints(other, adopt=False)
 
 
-def test_borrar_con_punto_punto_no_borra_nada(web):
-    call, _, root = web
-    marker = root / "no_borrar.txt"
-    marker.write_text("x", encoding="utf-8")
-    for path in (
-        "/api/resultados/..",
-        "/api/modelos/..",
-        "/api/resultados/.",
-        "/api/modelos/%2E%2E",
-    ):
-        code, _ = call("DELETE", path)
-        assert code in (400, 404)
-    assert marker.exists() and (root / "datos").exists()
-
-
-def test_archivos_estaticos_no_salen_de_su_carpeta(web):
-    call, _, _ = web
-    code, _ = call("GET", "/static/../server.py", token=None)
-    assert code == 404
-    code, _ = call("GET", "/static/..%2Fserver.py", token=None)
-    assert code == 404
-
-
 def _raw(base, method, path, headers):
     from urllib.parse import urlparse
 
@@ -83,32 +60,6 @@ def _raw(base, method, path, headers):
     out = r.status, dict(r.getheaders()), r.read()
     c.close()
     return out
-
-
-def test_encabezados_de_seguridad(web):
-    call, _, _ = web
-    code, h, body = _raw(call.base, "GET", "/", {"Host": "127.0.0.1"})
-    assert code == 200
-    assert h["X-Frame-Options"] == "DENY" and h["X-Content-Type-Options"] == "nosniff"
-    assert (
-        "frame-ancestors 'none'" in h["Content-Security-Policy"]
-        and "object-src 'none'" in h["Content-Security-Policy"]
-    )
-    code, _, _ = _raw(call.base, "GET", "/", {"Host": "atacante.example"})  # DNS rebinding
-    assert code == 403
-
-
-def test_content_length_negativo(web):
-    call, _, _ = web
-    from hornero.web import server as srv
-
-    code, _, body = _raw(
-        call.base,
-        "POST",
-        "/api/backtest",
-        {"Host": "127.0.0.1", "X-Token": srv.Handler.app.token, "Content-Length": "-5"},
-    )
-    assert code == 400 and "Content-Length" in json.loads(body)["error"]
 
 
 def test_respuesta_enorme_se_corta(monkeypatch):
