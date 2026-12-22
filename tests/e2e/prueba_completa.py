@@ -55,7 +55,10 @@ class Recorrido:
         """Abre una pestaña con el GitHub de mentira."""
         self.direccion = direccion
         self.contexto = navegador.new_context(
-            locale="es-AR", timezone_id="America/Argentina/Buenos_Aires", **contexto
+            locale="es-AR",
+            timezone_id="America/Argentina/Buenos_Aires",
+            reduced_motion="reduce",  # mirar a mitad de una animación da mal el contraste
+            **contexto,
         )
         self.contexto.route("https://api.github.com/**", github)
         self.contexto.route("https://dolarapi.com/**", falsos.dolar)

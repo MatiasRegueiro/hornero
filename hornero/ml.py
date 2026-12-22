@@ -261,7 +261,7 @@ def make_model(kind: str = "gradiente"):
         return make_pipeline(
             SimpleImputer(strategy="median"),
             StandardScaler(),
-            LogisticRegression(C=0.3, max_iter=1000, class_weight="balanced"),
+            LogisticRegression(alpha=1 / 0.3, max_iter=1000, class_weight="balanced"),
         )
     if kind == "bosque":
         from sklearn.ensemble import RandomForestClassifier

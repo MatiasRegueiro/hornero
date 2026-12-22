@@ -15,7 +15,7 @@ dependencies = [
 
 [dependency-groups]
 # lo que corre en GitHub todos los días
-datos = ["feedparser>=6.0.14", "requests>=2.34", "scikit-learn>=1.8", "yfinance>=1.8"]
+datos = ["feedparser>=6.0.14", "requests>=2.34", "scikit-learn>=1.10", "yfinance>=1.8"]
 # el tono de las noticias (dos modelos de lenguaje chicos)
 ia = ["torch>=2.14", "transformers>=5.20"]
 # lo único que se instala en tu PC: leer IOL

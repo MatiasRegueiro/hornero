@@ -20,7 +20,7 @@ const UNIDADES = {
   M$: (v) => (Math.abs(v) >= 1e6 ? `$ ${numero(v / 1e6, 1)} billones` : `$ ${numero(v / 1e3, 0)} mil millones`),
   índice: (v) => numero(v, 2),
 };
-const TIPOS = { accion: "Acción", cedear: "CEDEAR", bono: "Bono", on: "ON", letra: "Letra", indice: "Índice" };
+const TIPOS = { accion: "Acciones", cedear: "CEDEARs", bono: "Bonos", on: "Obligaciones negociables", letra: "Letras", indice: "Índices" };
 
 export const escribirSerie = (s) => UNIDADES[s.unidad] ?? justo;
 
@@ -139,7 +139,7 @@ function precios(especies, cedears, t, ajustes, alAgregar) {
     ));
   poner(
     caja,
-    [...Map.groupBy(especies, (e) => e.tipo)].map(([tipo, es]) => h("div.grupo", h("h2", `${TIPOS[tipo] ?? tipo}${tipo === "accion" ? "es" : tipo === "on" ? "" : "s"}`.replace("Bonos", "Bonos").replace("ONs", "ON")), h("div.filas", lista(es)))),
+    [...Map.groupBy(especies, (e) => e.tipo)].map(([tipo, es]) => h("div.grupo", h("h2", TIPOS[tipo] ?? tipo), h("div.filas", lista(es)))),
     h(
       "form.columna",
       {
