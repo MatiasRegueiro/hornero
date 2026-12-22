@@ -202,3 +202,31 @@ def test_lo_guardado_se_reclasifica_una_sola_vez(tmp_path):
     db.add([nota], Vieja(), "rss")
     assert db.reclasificar(nw.Tagger()) is True and db.query("GGAL").empty
     assert db.reclasificar(nw.Tagger()) is False
+
+
+def test_lo_viejo_ocupa_menos_y_lo_nuevo_queda_igual(tmp_path):
+    db = nw.NewsDB(tmp_path / "n.sqlite")
+    hoy = datetime(2026, 12, 1, tzinfo=nw.UTC)
+
+    def nota(titulo, dias):
+        cuando = hoy - timedelta(days=dias)
+        return {
+            "titulo": titulo,
+            "enlace": f"https://e/{titulo}/{dias}",
+            "resumen": "x",
+            "publicado": cuando,
+        }
+
+    db.add([nota("Banco Macro sube", d) for d in (200, 100)], nw.Tagger(), "rss")
+    db.add([nota("Ganó Boca", d) for d in (200, 100)], nw.Tagger(), "rss")
+    db.add([nota("Perspectivas del mes", 200)], nw.Tagger(), "iol")
+    db.aligerar(hoy)
+    queda = {(r.titulo, bool(r.enlace), bool(r.resumen)) for r in db.query().itertuples()}
+    assert queda == {
+        ("Banco Macro sube", False, False),
+        ("Banco Macro sube", True, True),
+        ("Ganó Boca", True, True),
+        ("Perspectivas del mes", True, True),
+    }
+    assert len(db.query("BMA")) == 2  # para medir siguen estando las dos
+    assert db.add([nota("Banco Macro sube", 200)], nw.Tagger(), "rss") == 0

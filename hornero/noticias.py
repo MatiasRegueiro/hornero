@@ -623,6 +623,27 @@ class NewsDB:
         self.retag(tagger)
         return True
 
+    def aligerar(self, hoy: datetime) -> None:
+        """Saca lo que ya no se usa de las noticias de más de 6 meses.
+
+        De las que hablan de alguna especie quedan el titular y el tono,
+        que hacen falta para medir. GitHub no acepta archivos de más de
+        100 MB. Los reportes de IOL no se tocan.
+        """
+        limite = [(hoy - timedelta(days=180)).astimezone(UTC).strftime(_ISO)]
+        with self._lock, self._conn() as c:
+            c.execute(
+                "DELETE FROM noticias WHERE especies = '' AND origen <> 'iol' AND publicado < ?",
+                limite,
+            )
+            c.execute(
+                "UPDATE noticias SET enlace = '', resumen = '' "
+                "WHERE origen <> 'iol' AND publicado < ?",
+                limite,
+            )
+        with self._conn() as c:
+            c.execute("VACUUM")
+
     def retag(self, tagger: Tagger) -> None:
         """Vuelve a buscar las especies de cada titular."""
         with self._lock, self._conn() as c:

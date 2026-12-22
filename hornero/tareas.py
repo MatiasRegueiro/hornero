@@ -163,6 +163,7 @@ class Jornada:
         db, tagger = nw.NewsDB(self.taller.datos / "noticias.sqlite"), nw.Tagger(alias)
         db.reclasificar(tagger)
         res = nw.collect(db, tagger, fuentes, self.especies_con_noticias(), alias, int(n["dias"]))
+        db.aligerar(self.ahora)
         mal = [r for r in res if not r["ok"]]
         if len(mal) == len(res):
             raise FuenteError("No respondió ningún diario")
