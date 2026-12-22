@@ -50,7 +50,7 @@ CRONOGRAMAS: dict[str, dict] = {
         "nombre": "Telecom 9,5 % 2031",
         "tasa": 0.095,
         "emision": "2024-07-18",
-        "amortiza": {"2031-07-18": 100},
+        "amortiza": {"2029-07-18": 33, "2030-07-18": 33, "2031-07-18": 34},  # del prospecto
     },
     "TSC3O": {
         "nombre": "TGS 8,5 % 2031",
