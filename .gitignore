@@ -2,8 +2,14 @@ node_modules/
 .venv/
 __pycache__/
 .ruff_cache/
+.pytest_cache/
 sitio/
+capturas/
 # nunca datos personales en este repositorio
 datos/
 *.csv
+*.pdf
+*.xlsx
 .env*
+hornero-kit*.json
+hornero-datos*.json

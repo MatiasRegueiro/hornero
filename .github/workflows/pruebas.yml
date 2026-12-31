@@ -1,0 +1,111 @@
+# Revisa la página con cada cambio, en Chrome, Firefox y Safari.
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["*.md"]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pagina:
+    name: Cálculos, cifrado, tipos y estilo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Instalar las herramientas
+        run: npm ci --ignore-scripts
+
+      - name: Estilo, tipos y pruebas unitarias
+        run: npm run lint && npm run tipos && npm test
+
+      - name: Vulnerabilidades conocidas
+        run: npm audit
+
+  navegador:
+    name: Uso completo (${{ matrix.navegador }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - navegador: Chrome
+            motor: chromium
+          - navegador: Firefox
+            motor: firefox
+          - navegador: Safari # Su motor, WebKit, en Linux.
+            motor: webkit
+    env:
+      MOTOR: ${{ matrix.motor }}
+      UV_LOCKED: "1" # Usa exactamente las versiones de uv.lock.
+      CAPTURAS: ${{ github.workspace }}/capturas
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
+
+      - name: Instalar las herramientas
+        run: uv sync
+
+      - name: Estilo y tipos de las pruebas
+        run: uv run ruff check --output-format=github pruebas && uv run ruff format --check pruebas && uv run ty check
+
+      - name: Seguridad de los flujos de Actions
+        run: uv run zizmor --no-online-audits .github
+
+      - name: Instalar Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Construir la página
+        run: npm ci --ignore-scripts && npm run construir
+
+      - name: Instalar el navegador
+        run: uv run playwright install --with-deps "$MOTOR"
+
+      - name: Usar la página como una persona
+        timeout-minutes: 10
+        run: uv run pytest -n auto
+
+      - name: Sacar capturas, con datos inventados
+        if: ${{ !cancelled() }}
+        run: uv run python pruebas/navegador/capturas.py "$CAPTURAS"
+
+      - name: Guardar las capturas
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: capturas-${{ matrix.motor }}
+          path: ${{ github.workspace }}/capturas
+          if-no-files-found: ignore
+          retention-days: 7

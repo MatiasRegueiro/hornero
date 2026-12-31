@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <!-- Solo se cargan archivos propios. Los pedidos salen a GitHub y a dos fuentes públicas; nada más. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://api.github.com https://dolarapi.com https://api.argentinadatos.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types hornero">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#134a5f">
+  <title>Hornero</title>
+  <link rel="icon" href="icono.svg" type="image/svg+xml">
+  <link rel="preload" href="fuentes/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/estilos.css">
+  <script src="js/inicio.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+<svg class="oculto" aria-hidden="true" focusable="false">
+  <symbol id="logo" viewBox="0 0 64 64"><clipPath id="lm"><rect width="64" height="64" rx="14"/></clipPath><clipPath id="ln"><path d="M5 64V41C5 23 17 12 32 12s27 11 27 29v23Z"/></clipPath><g clip-path="url(#lm)"><rect width="64" height="64" fill="#2f8199"/><g clip-path="url(#ln)"><rect width="64" height="64" fill="#EDB37C"/><path d="M0 40C14 37 24 33 34 29S54 22 64 18V64H0Z" fill="#D08A50"/><path d="M0 54C16 51 26 48 36 45S54 39 64 35V64H0Z" fill="#A9612F"/></g><path d="M30 64V46c0-9 5-14 11.500-14S53 37 53 46v18Z" fill="#32180E"/></g></symbol>
+  <symbol id="eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500Z"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.500" width="14" height="9.500" rx="2"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/></symbol>
+  <symbol id="ref" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.500-3.500M4 4v4h4M4 13a8 8 0 0 0 14.500 3.500M20 20v-4h-4"/></symbol>
+  <symbol id="che" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 7 7-7 7"/></symbol>
+  <symbol id="grip" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></symbol>
+  <symbol id="dots" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></symbol>
+</svg>
+
+<p class="ajena">Esta no es la dirección de Hornero. Entrá a <a href="https://hornero.dev.ar/">hornero.dev.ar</a> y no escribas tu frase en ningún otro lado.</p>
+<noscript><p class="sin-js">Hornero necesita JavaScript.</p></noscript>
+
+<header class="sky">
+  <div class="top">
+    <a class="brand" href="#resumen"><svg aria-hidden="true"><use href="#logo"/></svg>Hornero</a>
+    <nav class="tabs solo-adentro" id="secciones" aria-label="Secciones"><a href="#resumen">Resumen</a><a href="#ajustes">Ajustes<b id="aviso-ajustes" hidden aria-label="Hay algo para revisar"></b></a><i></i></nav>
+    <div class="tools">
+      <button class="ib solo-adentro" id="actualizar" type="button" aria-expanded="false" aria-controls="avance" title="Actualizar ahora"><svg aria-hidden="true"><use href="#ref"/></svg><span class="hide-s">Actualizar ahora</span></button>
+      <button class="ib solo-adentro" id="ocultar" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#eye"/></svg></button>
+      <button class="ib" id="tema" type="button" aria-label="Cambiar entre claro y oscuro" title="Claro u oscuro"><svg aria-hidden="true"><use href="#moon"/></svg></button>
+      <button class="ib solo-adentro" id="bloquear" type="button" aria-label="Bloquear" title="Bloquear"><svg aria-hidden="true"><use href="#lock"/></svg></button>
+    </div>
+  </div>
+  <div class="pop" id="avance" role="status"></div>
+
+  <section class="acceso" id="acceso" hidden></section>
+
+  <section class="page ans" data-p="resumen">
+    <div class="hero r" data-cartera hidden>
+      <div><div class="ctl"><h1 class="rotulo">Tu cartera en IOL</h1><div class="seg sm" id="moneda" role="group" aria-label="Moneda"></div></div><p class="big" id="total"></p><p class="sub"><span id="dia"></span> <span id="otra"></span></p></div>
+      <div><table class="rt" id="rendimientos"></table><p class="sub" id="ganancia"></p></div>
+    </div>
+    <div class="plot" id="grafico" data-cartera hidden>
+      <div class="ph rg"><div class="ph"><b>Valor</b><span class="ky kc">Tu cartera</span><span class="ky d kr">Saldo inicial más aportes</span></div><div class="seg" id="periodo" role="group" aria-label="Período"></div></div>
+      <svg id="panel-valor" tabindex="0" role="img" aria-label="Valor de la cartera y saldo inicial más aportes, en el período elegido. Con las flechas se recorre día por día."></svg>
+      <div class="ph segundo"><b>Rendimiento, sin contar aportes</b><span class="ky kc">Tu cartera</span><label class="ky d kr">Comparar con <select id="comparar"></select></label></div>
+      <svg id="panel-rendimiento" tabindex="0" role="img" aria-label="Rendimiento de la cartera y de la comparación elegida, en el mismo período. Con las flechas se recorre día por día."></svg>
+      <div class="tip" id="cartel"></div>
+    </div>
+    <div class="pad" id="sin-cartera" hidden><h1>Todavía no hay una lectura de tu cartera.</h1><p class="sub">Tocá «Actualizar ahora» para pedir la primera.</p></div>
+  </section>
+
+  <section class="page ans pad" data-p="ajustes"><div><h1 id="ajustes-titulo"></h1><p class="sub" id="ajustes-detalle"></p></div></section>
+</header>
+
+<main class="solo-adentro">
+  <div class="page" data-p="resumen"><div class="ground" data-cartera hidden>
+    <div class="two">
+      <section><div class="hd"><h2>Cómo está repartida</h2><div class="seg" id="agrupar" role="group" aria-label="Agrupar por"></div></div>
+        <div class="pie" id="reparto"><svg viewBox="0 0 264 264" id="torta" role="img" aria-label="Reparto de la cartera. El detalle está en la tabla de al lado."></svg><table id="torta-tabla"></table></div></section>
+      <section><div class="hd"><h2>Todo mi dinero</h2><button class="btn q m" id="agregar-dinero" type="button">Agregar</button></div><p class="s conversion" id="conversion"></p><p class="note" id="importar" hidden></p><div id="dinero"></div><div id="dinero-total"></div></section>
+    </div>
+    <section><div class="hd"><h2>Tenencias</h2><div class="seg" id="filtro" role="group" aria-label="Filtrar tenencias"></div></div><p class="s" id="tenencias-total"></p><div class="scroll" id="tenencias-caja" data-reserva><table class="hold c" id="tenencias"></table></div></section>
+  </div></div>
+
+  <div class="page" data-p="ajustes"><div class="ground">
+    <div class="two">
+      <div class="pila">
+        <section><div class="hd"><h2>Apariencia</h2></div>
+          <div class="set"><p>Tema</p><div class="seg" id="temas" role="group" aria-label="Tema"></div></div>
+          <div class="set"><p>Ocultar los montos al abrir</p><label class="ck"><input type="checkbox" id="ocultar-al-abrir"> Activado</label></div></section>
+        <section><div class="hd"><h2>Seguridad</h2></div><div id="seguridad"></div></section>
+        <section><div class="hd"><h2>Descargas</h2></div><div class="set"><p>Copia de tus datos<small class="bloque">Un archivo sin cifrar, para guardar o revisar</small></p><button class="btn q m" id="bajar-datos" type="button">Bajar</button></div></section>
+      </div>
+      <div class="pila">
+        <section><div class="hd"><h2>Estado de las fuentes</h2><button class="lk" id="probar" type="button">Probar todas</button></div><div class="scroll"><table class="c" id="fuentes"></table></div></section>
+        <section><div class="hd"><h2>Controles de los números</h2></div><div id="controles"></div></section>
+        <section><div class="hd"><h2>Diagnóstico</h2><button class="lk" id="copiar-informe" type="button">Copiar informe</button></div><ul class="log" id="registro"></ul></section>
+      </div>
+    </div>
+  </div></div>
+</main>
+
+<div id="menu" popover role="menu"></div>
+<div id="fechas" popover><label class="fl">Desde<input class="f" type="date" id="desde"></label><label class="fl">Hasta<input class="f" type="date" id="hasta"></label></div>
+<dialog id="dialogo" aria-labelledby="dialogo-titulo"></dialog>
+<div class="toast" id="aviso" role="status"></div>
+</body>
+</html>

@@ -1,0 +1,42 @@
+# Solo para desarrollar: la página no usa Python. Reúne lo que necesitan las
+# pruebas en los navegadores (pruebas/navegador) y la revisión de los flujos.
+[project]
+name = "hornero-pagina"
+version = "0.1.0"
+description = "Herramientas para probar la página de Hornero."
+requires-python = ">=3.12"
+dependencies = []
+
+# PEP 735. Se instalan con: uv sync --locked
+[dependency-groups]
+dev = [
+    "cryptography>=46",
+    "playwright>=1.60",
+    "pytest>=9",
+    "pytest-xdist>=3.8",
+    "ruff>=0.15",
+    "ty>=0.0.1",
+    "zizmor>=1.20",
+]
+
+[tool.uv]
+package = false
+# Una versión publicada con código malicioso suele detectarse en pocos días.
+exclude-newer = "7 days"
+
+[tool.pytest.ini_options]
+testpaths = ["pruebas/navegador"]
+pythonpath = ["pruebas/navegador"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["docs", "node_modules"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "D", "UP", "ANN", "B", "SIM", "C4", "RET", "PTH", "PL", "RUF"]
+ignore = ["D203", "D213", "D102", "D103", "PLR0911", "PLR0913", "PLR2004", "RUF001", "RUF002", "RUF003", "ANN401"]
+
+[tool.ty.src]
+include = ["pruebas/navegador"]

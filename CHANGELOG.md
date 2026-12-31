@@ -2,7 +2,40 @@
 
 Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agregó, qué se corrigió, qué está probado y qué limitaciones se conocen.
 
-## Sin publicar
+## 0.1.0 (31/12/2026)
+
+Primera versión de la página real, en `hornero.dev.ar`. Etapa 2 del plan, con buena parte de la 3.
+
+### Agregado
+- **Acceso** con una frase de 20 caracteres o más y una clave de dispositivo. La página puede generar la frase con seis palabras al azar.
+- **Kit de recuperación** para entrar desde otra compu.
+- **Windows Hello** opcional, con PIN, huella o cara.
+- **Bloqueo** a mano y automático, a los 5, 10 o 30 minutos.
+- **Resumen** con datos de IOL: total en dólar MEP, CCL y pesos, rendimiento con y sin aportes, gráfico de un año, reparto, todo mi dinero y tenencias.
+- **Comparación** con SPY, plazo fijo, dólar MEP e inflación.
+- **Ajustes**: tema, seguridad, estado de las fuentes, controles de los números, diagnóstico y descargas.
+- **Actualizar ahora**: pide el dólar en el momento y la cartera con un pedido en `hornero-datos`.
+- La página se niega a funcionar en otra dirección o dentro de otra página.
+
+### Cambiado
+- El acceso cifrado ya no se publica. Queda en el navegador y en el kit, así nadie puede bajarlo para probar frases.
+- La región de cada ETF es la del mandato del fondo, sin porcentajes por país.
+- La línea punteada del gráfico es el saldo inicial más los aportes del período.
+
+### Probado
+- 20 pruebas de cálculos y cifrado, y 45 de uso en Chrome con un GitHub simulado: configurar, entrar, bloquear, recuperar con el kit, Windows Hello simulado, cambiar la frase, cargar, ordenar y borrar montos, actualizar, y qué pasa si GitHub o una fuente fallan.
+- Con datos reales, sin subirlos: el total coincide con IOL en las tres monedas, y el rendimiento en pesos y en dólares también.
+- Que no quede ningún monto, frase ni permiso sin cifrar en el navegador ni en GitHub.
+- Que nada se mueva al filtrar, ordenar o agrupar.
+- Capturas de todas las pantallas en claro y oscuro, a 1090 y 1440 px. Sin desbordes desde 400 px.
+- Accesibilidad con axe, en claro y oscuro, sin fallas.
+
+### Sin probar
+- Windows Hello en una compu real.
+- El botón «Actualizar ahora» con la tarea real de Claude.
+- La columna «Hoy» con el mercado abierto. El 31/12 IOL informa 0% en todo.
+
+## Antes de la primera publicación
 
 ### Agregado
 - Plan de la página, reglas de trabajo y registro de notas.
@@ -51,10 +84,7 @@ Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agr
 - Tarea programada: una corrida completa. Lo guardado se abre con la clave de prueba y coincide con IOL, y ningún monto queda sin cifrar.
 
 ### Limitaciones conocidas
-- No hay página publicada todavía: la maqueta no usa datos reales ni tiene acceso con contraseña.
 - La maqueta, en sus cuatro versiones, no se probó en Firefox ni en Safari.
-- La tarea programada no tiene horario todavía y usa una clave de prueba.
-- El botón «Actualizar ahora» está **sin probar**.
 - Leer resúmenes de tarjetas desde una carpeta está **sin probar**.
 - En la maqueta, lo que se agrega o se edita se pierde al recargar.
-- La maqueta usa `innerHTML`; la página real no lo va a usar.
+- La maqueta usa `innerHTML`; la página real no.

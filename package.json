@@ -1,0 +1,26 @@
+{
+  "name": "hornero",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Panel personal de inversiones. Solo muestra información, nunca opera.",
+  "type": "module",
+  "scripts": {
+    "construir": "node herramientas/construir.mjs",
+    "test": "node --test \"pruebas/*.test.js\"",
+    "lint": "eslint docs herramientas pruebas",
+    "tipos": "tsc --project jsconfig.json"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.8",
+    "axe-core": "4.14.1",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "typescript": "7.1.2"
+  },
+  "dependencies": {
+    "@scure/bip39": "2.5.0",
+    "hash-wasm": "4.13.0"
+  }
+}
