@@ -69,15 +69,13 @@ class GitHubFalso:
         return self.leer("tarea/clave-publica.json")["publica"]
 
     def correr_tarea(self, **cambios: Any) -> None:
-        """Hace lo mismo que la tarea de Claude: cifra una lectura y cierra el pedido."""
+        """Hace lo mismo que la tarea de Claude: cifra una lectura y la guarda."""
         paquete = inventados.paquete() | cambios
         contexto = f"cartera/{paquete['leido'][:10]}"
         self.poner(f"{contexto}.json", inventados.sellar(self.publica, paquete, contexto))
         controles = {"IOL en solo lectura": True}
         estado = {"ultima_corrida": paquete["leido"], "resultado": "bien", "controles": controles}
         self.poner("estado.json", estado)
-        for pedido in self.pedidos:
-            pedido["state"] = "closed"
 
     def atender(self, ruta: Route) -> None:
         """Contesta un pedido de la página."""
@@ -130,8 +128,10 @@ class GitHubFalso:
             if self.tarea_automatica:
                 self.correr_tarea()
             return 201, self.pedidos[-1]
-        if resto.startswith("/issues/"):
-            return 200, self.pedidos[int(resto.rpartition("/")[2]) - 1]
+        if resto.startswith("/issues/") and metodo == "PATCH":
+            pedido = self.pedidos[int(resto.rpartition("/")[2]) - 1]
+            pedido |= cuerpo
+            return 200, pedido
         return 404, {"message": "Not Found"}
 
     def guardar(self, ruta: str, cuerpo: dict[str, Any]) -> tuple[int, Any]:

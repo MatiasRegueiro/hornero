@@ -146,14 +146,14 @@ export class GitHub {
   /** @returns {Promise<{ numero: number, creado: string }>} */
   async pedirCartera() {
     const datos = await this.#pedir("POST", `${BASE}/issues`, {
-      cuerpo: { title: TITULO_DEL_PEDIDO, body: "Lo abrió el botón «Actualizar ahora» de Hornero. La tarea lo cierra al terminar." },
+      cuerpo: { title: TITULO_DEL_PEDIDO, body: "Lo abrió el botón «Actualizar ahora» de Hornero. Se cierra solo cuando llegan los datos." },
     });
     return { numero: datos.number, creado: datos.created_at };
   }
 
-  /** @param {number} numero @returns {Promise<boolean>} */
-  async pedidoCerrado(numero) {
-    return (await this.#pedir("GET", `${BASE}/issues/${Number(numero)}`))?.state === "closed";
+  /** @param {number} numero */
+  async cerrarPedido(numero) {
+    await this.#pedir("PATCH", `${BASE}/issues/${Number(numero)}`, { cuerpo: { state: "closed" } });
   }
 }
 

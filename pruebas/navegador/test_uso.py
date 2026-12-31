@@ -258,7 +258,7 @@ def test_actualizar_ahora(persona: Persona, github: GitHubFalso) -> None:
     persona.page.clock.run_for(15_000)
     expect(persona.page.locator("#total")).to_contain_text("USD")
     expect(persona.page.locator("#avance")).to_contain_text("Leída el")
-    assert [p["title"] for p in github.pedidos] == ["Actualizar cartera"]
+    assert [(p["title"], p["state"]) for p in github.pedidos] == [("Actualizar cartera", "closed")]
     # Antes de los diez minutos no se vuelve a pedir.
     persona.page.keyboard.press("Escape")
     persona.boton("Actualizar ahora").click()
@@ -276,6 +276,32 @@ def test_la_tarea_no_responde(persona: Persona, github: GitHubFalso) -> None:
         persona.page.clock.run_for(12_000)
         persona.page.wait_for_timeout(20)
     expect(persona.page.locator("#avance")).to_contain_text("todavía no respondió")
+
+
+def test_la_tarea_termina_con_errores(persona: Persona, github: GitHubFalso) -> None:
+    github.tarea_automatica = False
+    persona.page.clock.install()
+    persona.configurar()
+    persona.boton("Actualizar ahora").click()
+    expect(persona.page.locator("#avance")).to_contain_text("Claude está leyendo IOL")
+    estado = {"ultima_corrida": inventados.hoy().isoformat(), "resultado": "con errores"}
+    github.poner("estado.json", estado | {"controles": {"IOL en solo lectura": False}})
+    persona.page.clock.run_for(15_000)
+    expect(persona.page.locator("#avance")).to_contain_text("terminó con errores")
+    assert github.pedidos[0]["state"] == "closed"
+    persona.page.get_by_role("link", name="Ajustes").click()
+    expect(persona.page.locator("#controles")).to_contain_text("No cierra")
+
+
+def test_un_pedido_viejo_se_reemplaza(persona: Persona, github: GitHubFalso) -> None:
+    viejo = (inventados.hoy() - timedelta(hours=3)).isoformat()
+    github.pedidos.append(
+        {"number": 1, "title": "Actualizar cartera", "state": "open", "created_at": viejo}
+    )
+    persona.configurar()
+    persona.boton("Actualizar ahora").click()
+    expect(persona.page.locator("#total")).to_contain_text("USD", timeout=25_000)
+    assert [p["state"] for p in github.pedidos] == ["closed", "closed"]
 
 
 def test_github_caido_muestra_lo_ultimo(adentro: Persona, github: GitHubFalso) -> None:
