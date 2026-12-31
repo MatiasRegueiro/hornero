@@ -288,7 +288,7 @@ dd { margin: 0 }
   .ib { min-width: 36px; padding: 0 8px }
   .pie, dialog .row { grid-template-columns: minmax(0, 1fr) }
   .pie svg { max-width: 240px; margin: auto }
-  .rt { table-layout: auto }
+  .rt { table-layout: auto; width: 100% }
   .rt col { width: auto !important }
   .rt th, .rt td { padding-left: 8px }
   .rt th { white-space: normal; vertical-align: bottom }

@@ -325,6 +325,7 @@ def test_un_pedido_viejo_se_reemplaza(persona: Persona, github: GitHubFalso) -> 
     persona.configurar()
     persona.boton("Actualizar ahora").click()
     expect(persona.page.locator("#total")).to_contain_text("USD", timeout=25_000)
+    expect(persona.page.locator("#avance")).to_contain_text("Leída el")
     assert [p["state"] for p in github.pedidos] == ["closed", "closed"]
 
 
