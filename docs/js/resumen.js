@@ -221,7 +221,12 @@ function dos({ pesos, dolares }) {
   return app.moneda === "ars" ? [escritos[1], escritos[0]] : escritos;
 }
 
+let quedoSinPintar = false;
+
 function pintarDinero() {
+  // Si llegan datos nuevos mientras se arrastra, se espera a que termine.
+  quedoSinPintar = Boolean($("#dinero .dg"));
+  if (quedoSinPintar) return;
   const hoy = diaDe();
   const c = cambios();
   const lista = datos.personal.dinero.map((d) => (d.id === "iol"
@@ -459,6 +464,7 @@ export function prepararResumen() {
     ]);
   });
   ordenable($("#dinero"), ".it", ordenarDinero);
+  $("#dinero").addEventListener("suelto", () => { if (quedoSinPintar) pintarDinero(); });
   selector($("#filtro"), FILTROS.map(([clave, nombre]) => [clave, nombre]), filtro, (v) => {
     filtro = v;
     pintarTenencias();

@@ -148,6 +148,7 @@ export function ordenable(caja, sel, mover) {
       lista.forEach((x) => { x.style.transform = ""; });
       item?.classList.remove("dg");
       if (e.type === "pointerup" && hasta !== desde) mover(desde, hasta);
+      caja.dispatchEvent(new Event("suelto"));
     };
     agarre.addEventListener("pointermove", seguir);
     agarre.addEventListener("pointerup", soltar);

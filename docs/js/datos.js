@@ -81,7 +81,10 @@ class Datos extends EventTarget {
       await this.#leerTodo(lista, false);
       await almacen.guardar("copia", "archivos", lista);
       this.revisado = Date.now();
-      this.error = "";
+      if (this.error) {
+        this.error = "";
+        this.avisar();
+      }
     } catch (error) {
       this.error = error instanceof Error ? error.message : String(error);
       this.avisar();
@@ -100,8 +103,14 @@ class Datos extends EventTarget {
     return contenido;
   }
 
+  /** Cambia solo cuando hay algo distinto para mostrar. */
+  #firma() {
+    return JSON.stringify([this.cartera?.leido, this.#shaPersonal, this.personalListo, this.tarea?.ultima_corrida, this.importados.map((i) => i.id), this.clavePropia]);
+  }
+
   /** @param {{ path: string, sha: string }[]} archivos @param {boolean} soloCopia */
   async #leerTodo(archivos, soloCopia) {
+    const antes = this.#firma();
     const privada = /** @type {CryptoKey} */ (this.#privada);
     const uno = (/** @type {string} */ ruta) => archivos.find((a) => a.path === ruta);
 
@@ -141,7 +150,7 @@ class Datos extends EventTarget {
       if (Array.isArray(contenido.dinero)) importados.push({ id: `${archivo.path}@${archivo.sha.slice(0, 8)}`, ...contenido });
     }
     this.importados = importados;
-    this.avisar();
+    if (this.#firma() !== antes) this.avisar();
   }
 
   // --- Lo que se carga a mano ------------------------------------------------------------
@@ -171,6 +180,7 @@ class Datos extends EventTarget {
   async guardarPersonal() {
     if (!this.#pendientes.length || !this.github || !this.#privada || this.guardado === "guardando") return;
     this.guardado = "guardando";
+    let releido = false;
     for (let intento = 0; intento < 3; intento += 1) {
       const cuantos = this.#pendientes.length;
       try {
@@ -189,6 +199,7 @@ class Datos extends EventTarget {
             this.personal = { ...personalVacio(), ...(await abrirPropio(this.#privada, this.#publica, sobre, "personal")) };
             this.#shaPersonal = archivo.sha;
             for (const cambio of this.#pendientes) cambio(this.personal);
+            releido = true;
           }
           continue;
         }
@@ -199,7 +210,8 @@ class Datos extends EventTarget {
       }
     }
     if (this.guardado === "guardando") this.guardado = "error";
-    this.avisar();
+    // Si salió bien, en la pantalla ya está lo que se guardó.
+    if (this.guardado === "error" || releido) this.avisar();
   }
 
   /** Deja en la copia lo que se acaba de guardar, para verlo al instante la próxima vez. @param {string} path @param {string} sha @param {unknown} contenido */

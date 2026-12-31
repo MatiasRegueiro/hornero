@@ -17,6 +17,11 @@ CAJAS = "() => [...document.querySelectorAll('h2, #filtro, #tenencias-caja, #agr
 TABLAS_ENTERAS = (
     "() => [...document.querySelectorAll('.scroll')].every((e) => e.scrollWidth <= e.clientWidth)"
 )
+SALIDOS = """() => [innerWidth, document.body.clientWidth, document.body.scrollWidth,
+  ...[...document.querySelectorAll('body *')].filter((e) => !e.closest('.scroll table'))
+    .map((e) => [`${e.tagName}#${e.id}.${e.getAttribute('class')}`, e.getBoundingClientRect()])
+    .filter(([, r]) => r.width && r.right > document.body.clientWidth + 0.5)
+    .map(([n, r]) => `${n} ${Math.round(r.left)}-${Math.round(r.right)}`)].slice(0, 20)"""
 DESBORDE = "document.body.scrollWidth <= document.body.clientWidth"
 
 
@@ -195,6 +200,25 @@ def test_todo_mi_dinero(adentro: Persona, github: GitHubFalso) -> None:
     assert adentro.errores == []
 
 
+def test_un_guardado_no_corta_el_arrastre(adentro: Persona, github: GitHubFalso) -> None:
+    page = adentro.page
+    agregar(adentro, "Billetera", "1000")
+    agregar(adentro, "Casa", "60000")
+    page.locator("#dinero-total").scroll_into_view_if_needed()
+    manija = page.get_by_role("button", name="Mover Casa").bounding_box()
+    destino = page.locator("#dinero .ln").first.bounding_box()
+    assert manija
+    assert destino
+    page.mouse.move(manija["x"] + 8, manija["y"] + 8)
+    page.mouse.down()
+    page.mouse.move(manija["x"] + 8, destino["y"] + 4, steps=8)
+    github.correr_tarea()
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    page.wait_for_timeout(1500)  # Mientras tanto se guarda lo anterior.
+    page.mouse.up()
+    assert nombres(adentro) == ["Casa", "IOL", "Billetera"]
+
+
 def test_lo_guardado_desde_otro_lado_no_se_pierde(adentro: Persona, github: GitHubFalso) -> None:
     agregar(adentro, "Primero", "100")
     adentro.page.wait_for_timeout(1200)
@@ -352,7 +376,7 @@ def test_no_desborda(adentro: Persona, ancho: int) -> None:
     for seccion in ("Ajustes", "Resumen"):
         adentro.page.get_by_role("link", name=seccion).first.click()
         adentro.page.wait_for_timeout(200)
-        assert adentro.page.evaluate(DESBORDE), f"{seccion} a {ancho}"
+        assert adentro.page.evaluate(DESBORDE), adentro.page.evaluate(SALIDOS)
         if ancho >= 1090:
             assert adentro.page.evaluate(TABLAS_ENTERAS), f"una tabla cortada en {seccion}"
 
