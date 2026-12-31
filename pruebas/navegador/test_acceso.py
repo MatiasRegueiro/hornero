@@ -11,7 +11,7 @@ from conftest import FRASE, PERMISO, SITIO, GitHubFalso, Persona
 from playwright.sync_api import Browser, Route, expect
 
 VOLCAR = """async () => {
-  const base = await new Promise((ok) => { const p = indexedDB.open("hornero", 1); p.onsuccess = () => ok(p.result); });
+  const base = await new Promise((ok) => { const p = indexedDB.open("hornero-acceso", 1); p.onsuccess = () => ok(p.result); });
   const salida = [JSON.stringify(localStorage), JSON.stringify(sessionStorage)];
   for (const nombre of base.objectStoreNames) {
     const todo = await new Promise((ok) => { const p = base.transaction(nombre).objectStore(nombre).getAll(); p.onsuccess = () => ok(p.result); });
@@ -36,6 +36,21 @@ def test_configurar_entrar_y_bloquear(persona: Persona, github: GitHubFalso) -> 
     expect(persona.page.get_by_text("La frase no es correcta.")).to_be_visible()
     persona.entrar(f"  {FRASE.replace(' ', '  ')} ")
     assert persona.errores == []
+
+
+def test_otra_base_con_nombre_parecido_no_molesta(persona: Persona) -> None:
+    persona.page.context.route(
+        "**/vacia.html", lambda r: r.fulfill(body="", content_type="text/html")
+    )
+    persona.abrir("vacia.html")
+    persona.page.evaluate(
+        """() => new Promise((ok) => {
+          const pedido = indexedDB.open("hornero", 1);
+          pedido.onupgradeneeded = () => pedido.result.createObjectStore("claves");
+          pedido.onsuccess = () => { pedido.result.close(); ok(); };
+        })"""
+    )
+    persona.configurar()
 
 
 def test_nada_privado_queda_sin_cifrar_en_el_navegador(

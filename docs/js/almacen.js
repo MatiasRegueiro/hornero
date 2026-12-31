@@ -4,7 +4,7 @@
 //            permiso de GitHub cifrado y, si se activó, lo de Windows Hello
 //   copia    los archivos de hornero-datos tal como vienen, ya cifrados
 
-const BASE = "hornero";
+const BASE = "hornero-acceso";
 const ALMACENES = ["acceso", "copia"];
 
 /** @template T @param {IDBRequest<T>} pedido @returns {Promise<T>} */
