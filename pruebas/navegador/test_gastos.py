@@ -114,6 +114,10 @@ def test_las_explicaciones(gastos: Persona) -> None:
     page.keyboard.press("Shift+Tab")
     page.keyboard.press("Tab")
     expect(ayuda).to_contain_text("En pesos de")
+    # Si la página se desplaza sola al llegar con el teclado, no se cierra.
+    page.evaluate("scrollBy(0, 40)")
+    page.wait_for_timeout(200)
+    expect(ayuda).to_contain_text("En pesos de")
     page.keyboard.press("Escape")
     expect(ayuda).not_to_be_visible()
 

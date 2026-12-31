@@ -10,11 +10,14 @@ Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agr
 ### Cambiado
 - El sueldo que falte se carga en Mis ingresos, ya no en Mis gastos.
 
+### Corregido
+- Las explicaciones abiertas con el teclado se cerraban si la página se desplazaba.
+
 ### Limitaciones
 - Las inversiones son las de IOL y tienen un año de historia.
 
 ### Probado
-- 30 pruebas de cálculos y cifrado, y 75 de uso en Chrome.
+- 30 pruebas de cálculos y cifrado, y 75 de uso en Chrome, Firefox y Safari. En estos dos no corren las de Windows Hello.
 - Que los aportes y las ganancias de los meses expliquen todo el cambio de la cartera.
 
 ## 0.2.0 (31/12/2026)

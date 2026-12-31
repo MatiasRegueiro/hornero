@@ -76,5 +76,9 @@ export function prepararAyudas() {
     if (elemento?.matches(".inf")) mostrar(elemento, null);
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") esconder(); });
-  addEventListener("scroll", () => { if (duenio) esconder(); }, { passive: true, capture: true });
+  // Al llegar con el teclado la página puede desplazarse sola: ahí la caja acompaña.
+  addEventListener("scroll", () => {
+    if (duenio && duenio === document.activeElement) ubicar($("#ayuda"), duenio, null);
+    else if (duenio) esconder();
+  }, { passive: true, capture: true });
 }
