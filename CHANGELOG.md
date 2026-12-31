@@ -17,7 +17,8 @@ Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agr
 - Las inversiones son las de IOL y tienen un año de historia.
 
 ### Probado
-- 30 pruebas de cálculos y cifrado, y 75 de uso en Chrome, Firefox y Safari. En estos dos no corren las de Windows Hello.
+- 30 pruebas de cálculos y cifrado, y 75 de uso en Chrome y Firefox. En Firefox no corren las de Windows Hello.
+- Safari: pasan todas menos la de explicaciones con el teclado. Está corregida y falta confirmarla ahí.
 - Que los aportes y las ganancias de los meses expliquen todo el cambio de la cartera.
 
 ## 0.2.0 (31/12/2026)
