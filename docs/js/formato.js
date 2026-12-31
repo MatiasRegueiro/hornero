@@ -19,7 +19,7 @@ export function plata(valor, moneda, decimales = 0) {
 
 /** Un precio con los decimales que hacen falta. @param {number} valor @param {Moneda} moneda */
 export function precio(valor, moneda) {
-  const decimales = valor >= 1000 ? 0 : valor >= 1 ? 2 : valor >= 0.1 ? 4 : 6;
+  const decimales = valor >= 1000 ? 0 : valor >= 1 ? 2 : valor >= 0.1 ? 4 : valor >= 0.01 ? 5 : 6;
   return `${moneda === "ars" ? "$" : "USD "}${numero(valor, decimales)}`;
 }
 

@@ -1,6 +1,7 @@
 // Las piezas que se repiten en toda la página: selector, menú de tres puntos,
 // ventana para cargar datos, orden arrastrando y columnas alineadas.
 
+import { explicar } from "./ayuda.js";
 import { $, $$, h, icono, llenar } from "./dom.js";
 import { leerNumero, numero } from "./util.js";
 
@@ -17,7 +18,10 @@ export function avisar(texto) {
 }
 
 /** El botón de información: el texto aparece al pasar el mouse o con el teclado. @param {string} texto */
-export const info = (texto) => h("button", { class: "inf", type: "button", "aria-label": texto, "data-inf": texto }, "i");
+export const info = (texto) => explicar(h("button", { class: "inf", type: "button", "aria-label": texto }, "i"), texto);
+
+/** Una palabra con su explicación, subrayada con puntos. @param {string} texto @param {import("./ayuda.js").Contenido} explicacion */
+export const palabra = (texto, explicacion) => explicar(h("span", { class: "ay", tabindex: 0 }, texto), explicacion);
 
 /**
  * Un grupo de botones donde siempre hay uno elegido.
@@ -156,6 +160,15 @@ export function ordenable(caja, sel, mover) {
   });
 }
 
+/** En pantallas anchas hay dos mitades: la franja azul y, al lado, lo que se mira junto con ella. */
+export const ancha = () => matchMedia("(min-width: 1800px)");
+/** Pone una sección al lado de la franja azul o abajo, según el ancho. @param {string} seccion @param {string} lado @param {string} abajo */
+export function aLaPar(seccion, lado, abajo) {
+  const acomodar = () => $(ancha().matches ? lado : abajo).append($(seccion));
+  acomodar();
+  ancha().addEventListener("change", acomodar);
+}
+
 // --- Tablas ----------------------------------------------------------------------------
 
 /** Centra cada columna y deja los números alineados entre sí. @param {HTMLTableElement} tabla */
@@ -163,10 +176,13 @@ export function alinear(tabla) {
   if (!tabla.offsetWidth) return;
   /** @type {HTMLElement[][]} */
   const columnas = [];
-  for (const fila of tabla.tBodies[0]?.rows ?? []) {
+  for (const fila of [...(tabla.tBodies[0]?.rows ?? []), ...(tabla.tFoot?.rows ?? [])]) {
     if (fila.classList.contains("x")) continue;
-    [...fila.cells].forEach((celda, i) => {
-      if (!i || celda.colSpan > 1 || celda.classList.contains("t")) return;
+    let siguiente = 0;
+    [...fila.cells].forEach((celda) => {
+      const i = siguiente;
+      siguiente += celda.colSpan;
+      if (!i || celda.colSpan > 1 || celda.classList.contains("t") || !celda.childNodes.length) return;
       let caja = /** @type {HTMLElement | null} */ (celda.firstElementChild);
       if (!caja?.classList.contains("n")) {
         caja = /** @type {HTMLElement} */ (h("span", { class: "n" }));
@@ -243,9 +259,11 @@ export function monto(texto) {
   return valor;
 }
 
-/** Baja un archivo a la compu. @param {string} nombre @param {unknown} contenido */
+/** Baja un archivo a la compu: un texto tal cual, o lo demás como JSON. @param {string} nombre @param {unknown} contenido */
 export function descargar(nombre, contenido) {
-  const enlace = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(contenido, null, 1)], { type: "application/json" })), download: nombre });
+  const esTexto = typeof contenido === "string";
+  const archivo = new Blob([esTexto ? contenido : JSON.stringify(contenido, null, 1)], { type: esTexto ? "text/csv" : "application/json" });
+  const enlace = h("a", { href: URL.createObjectURL(archivo), download: nombre });
   document.body.append(enlace);
   enlace.click();
   enlace.remove();

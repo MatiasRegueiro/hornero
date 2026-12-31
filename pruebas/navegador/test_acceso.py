@@ -93,10 +93,21 @@ def test_nada_privado_queda_sin_cifrar_en_el_navegador(
     persona.con_datos()
     volcado = persona.page.evaluate(VOLCAR)
     total = conftest.inventados.cartera(1)["total_valuation"]
-    for secreto in (FRASE, PERMISO, '"EWZ"', "PRPLPEB", "Cedear", str(round(total)), "pkcs8"):
+    for secreto in (
+        "Bodegón",
+        "Visa Norte",
+        FRASE,
+        PERMISO,
+        '"EWZ"',
+        "PRPLPEB",
+        "Cedear",
+        str(round(total)),
+        "pkcs8",
+    ):
         assert secreto not in volcado, secreto
     for ruta, contenido in github.archivos.items():
         assert b"PRPLPEB" not in contenido, ruta
+        assert b"Visa Norte" not in contenido, ruta
 
 
 @pytest.mark.parametrize(

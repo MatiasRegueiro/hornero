@@ -7,8 +7,12 @@ import { fechaCorta, numero, porcentaje } from "./util.js";
 
 const PUNTOS = 200;
 const DURACION = 180;
-/** Alto de cada panel: en pantallas anchas crecen, para que las líneas no queden chatas. @param {number} ancho */
-const altos = (ancho) => (ancho >= 1400 ? { valor: 270, rendimiento: 236 } : { valor: 214, rendimiento: 196 });
+/** Alto de cada panel. En pantallas anchas crecen, para que las líneas no queden chatas. @param {number} ancho @param {number} pedido Alto de los dos juntos, si hay que emparejarlos con algo. */
+function altos(ancho, pedido) {
+  const total = pedido || (ancho >= 1300 ? 506 : 410);
+  const valor = Math.round(total * 0.53);
+  return { valor, rendimiento: total - valor };
+}
 const MARGEN = 66;
 const CARTERA = "#f7bd88";
 const REFERENCIA = "#a9dcec";
@@ -58,6 +62,8 @@ export class Grafico {
   /** @type {any} */ #ultimo = null;
   /** @type {any} */ #geo = null;
   #cuadro = 0;
+  /** Alto de los dos paneles juntos; 0 es el de siempre. */
+  alto = 0;
 
   /** @param {{ caja: HTMLElement, valor: any, rendimiento: any, cartel: HTMLElement }} partes */
   constructor({ caja, valor, rendimiento, cartel }) {
@@ -78,7 +84,7 @@ export class Grafico {
     const ancho = this.#pa.clientWidth;
     if (!ancho) return;
     const fin = ancho - MARGEN;
-    const alto = altos(ancho);
+    const alto = altos(ancho, this.alto);
     this.#pa.style.height = `${alto.valor}px`;
     this.#pb.style.height = `${alto.rendimiento}px`;
     const X = (/** @type {number} */ k) => (fin * k) / (PUNTOS - 1);
@@ -105,8 +111,8 @@ export class Grafico {
       valor: linea(CARTERA),
       comparacion: linea(REFERENCIA, true),
       rendimiento: linea(CARTERA),
-      finValor: s("circle", { cx: fin, r: 5, fill: CARTERA, stroke: "#2b7890", "stroke-width": 2 }),
-      finRendimiento: s("circle", { cx: fin, r: 5, fill: CARTERA, stroke: "#2b7890", "stroke-width": 2 }),
+      finValor: s("circle", { cx: fin, r: 5, fill: CARTERA, stroke: "#226a80", "stroke-width": 2 }),
+      finRendimiento: s("circle", { cx: fin, r: 5, fill: CARTERA, stroke: "#226a80", "stroke-width": 2 }),
       cursorA: s("g"),
       cursorB: s("g"),
     };

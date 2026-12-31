@@ -59,6 +59,7 @@ def main(destino: Path) -> None:
                 alguien.configurar(foto)
                 foto("2-sin-cartera")
                 github.correr_tarea()
+                github.leer_gastos()
                 publica = github.publica
                 dinero = {
                     "origen": "Tu planilla",
@@ -79,8 +80,16 @@ def main(destino: Path) -> None:
                 page.get_by_role("button", name="Sumar todo").click()
                 page.locator("tr.h").first.click()
                 foto("6-resumen")
+                page.locator("#agrupar").get_by_role("button", name="Activo").click()
+                page.locator("#torta-tabla tr").nth(1).hover()
+                page.wait_for_timeout(400)
+                page.screenshot(path=destino / f"6-ayuda-{tema}-{ancho}.png")
+                page.get_by_role("link", name="Mis gastos").click()
+                foto("7-gastos")
+                page.locator("#gastos-rango").get_by_role("button", name="Todo").click()
+                foto("7-gastos-todo")
                 page.get_by_role("link", name="Ajustes").click()
-                foto("7-ajustes")
+                foto("8-ajustes")
                 contexto.close()
         navegador.close()
 

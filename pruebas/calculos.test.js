@@ -124,6 +124,9 @@ test("mi dinero, con tu parte y la moneda de cada monto", () => {
 });
 
 test("clasificación por defecto", () => {
+  // Un CEDEAR es del exterior; una acción, de la bolsa argentina.
+  assert.deepEqual(clasificar({ simbolo: "ZZZ", tipo: "CEDEARS", moneda: "ARS" }), { clase: "cedears", region: "otra" });
+  assert.deepEqual(clasificar({ simbolo: "ZZZ", tipo: "Acciones", moneda: "ARS" }), { clase: "acciones", region: "argentina" });
   assert.deepEqual(clasificar({ simbolo: "GLD", tipo: "CEDEARS", moneda: "ARS" }), { clase: "oro", region: "otra" });
   assert.deepEqual(clasificar({ simbolo: "ZZZ", tipo: "Obligaciones Negociables ON", moneda: "USD" }), { clase: "fijaDolares", region: "argentina" });
   assert.equal(clasificar({ simbolo: "ZZZ", tipo: "Fondo Común de Inversión", moneda: "ARS" }).clase, "otra");

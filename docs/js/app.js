@@ -1,17 +1,20 @@
 // El arranque: acceso, secciones, tema, montos ocultos y actualización sola.
 
 import * as acceso from "./acceso.js";
+import { prepararAyudas } from "./ayuda.js";
 import { prepararActualizar, traerFuentes } from "./actualizar.js";
 import { pintarAjustes, prepararAjustes } from "./ajustes.js";
 import { datos } from "./datos.js";
 import { $, $$ } from "./dom.js";
 import { app } from "./estado.js";
+import { pintarGastos, prepararGastos } from "./gastos.js";
 import { avisar, prepararMenus, soltarReservas } from "./piezas.js";
 import { guardarPreferencia } from "./preferencias.js";
 import { anotarErrores } from "./registro.js";
 import { pintarResumen, prepararResumen } from "./resumen.js";
 
-const SECCIONES = ["resumen", "ajustes"];
+const SECCIONES = ["resumen", "gastos", "ajustes"];
+const TITULOS = { resumen: "", gastos: "Mis gastos, ", ajustes: "Ajustes, " };
 const CADA = 5 * 60_000;
 let seccion = "resumen";
 let primera = true;
@@ -19,6 +22,7 @@ let primera = true;
 function pintar(animar = false) {
   if (!datos.abierto) return;
   if (seccion === "resumen") pintarResumen(animar);
+  else if (seccion === "gastos") pintarGastos();
   else pintarAjustes();
 }
 
@@ -31,7 +35,7 @@ function mostrarSeccion() {
     if (actual) enlace.setAttribute("aria-current", "page");
     else enlace.removeAttribute("aria-current");
   }
-  document.title = `${seccion === "ajustes" ? "Ajustes, " : ""}Hornero`;
+  document.title = `${TITULOS[/** @type {keyof typeof TITULOS} */ (seccion)]}Hornero`;
   subrayar();
   scrollTo(0, 0);
   pintar();
@@ -80,7 +84,9 @@ function preparar() {
   anotarErrores();
   if ("ajena" in document.documentElement.dataset) return; // Se ve solo el aviso con la dirección correcta.
   prepararMenus();
+  prepararAyudas();
   prepararResumen();
+  prepararGastos();
   prepararAjustes(() => pintar());
   prepararActualizar(() => pintar());
   pintarOcultos();

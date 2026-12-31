@@ -2,6 +2,36 @@
 
 Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agregó, qué se corrigió, qué está probado y qué limitaciones se conocen.
 
+## 0.2.0 (31/12/2026)
+
+### Agregado
+- **Mis gastos**: cuánto se fue cada mes y qué parte de los ingresos es, con el detalle de cada consumo. Barras por mes desde 2024, en pesos de cada mes o de hoy. Vencimientos, cuotas pendientes, cuotas ya comprometidas, rubros y la planilla mes a mes.
+- Los gastos llegan cifrados desde las planillas de Drive. Lo leído queda guardado en `hornero-datos`, y cada lectura nueva reemplaza a la anterior. Los ingresos que falten se cargan en la página.
+- **Descarga para Excel** de todos los gastos e ingresos.
+- **Explicaciones** al pasar el mouse, o con el teclado, en títulos, porciones, barras y palabras subrayadas con puntos.
+- El reparto por activo muestra todos los activos, y cada porción dice qué tiene adentro.
+
+### Cambiado
+- En pantallas de 1800 px o más, el gráfico ocupa la mitad izquierda y las tenencias la derecha.
+- Los CEDEARs y las acciones argentinas son dos clases distintas, también en los filtros.
+- El total lleva centavos. «Precio» pasa a llamarse «Precio actual», y «Precio promedio», «Precio de compra».
+- Los textos de más de un renglón van justificados.
+- Animaciones cortas al cambiar de sección, de mes y de período.
+
+### Corregido
+- En claro, los números de abajo del gráfico tenían poco contraste con el fondo.
+
+### Probado
+- 28 pruebas de cálculos y cifrado, y 72 de uso en Chrome, con dos planillas inventadas.
+- El contraste de cada texto, en claro y oscuro, también sobre los degradés.
+- El lector de planillas con las reales de 2024 a 2027, sin subirlas: el total de cada tarjeta coincide todos los meses.
+- Capturas de todas las pantallas en claro y oscuro, a 1090, 1440 y 1920 px.
+
+### Sin probar
+- La lectura automática de Drive. Por ahora están los datos del 31/12/2026.
+- Windows Hello con el sitio excluido en Bitwarden.
+- El botón «Actualizar ahora» con la tarea real de Claude.
+
 ## 0.1.2 (31/12/2026)
 
 ### Cambiado

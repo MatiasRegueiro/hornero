@@ -28,6 +28,7 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 ## De dónde salen los datos
 
 - **Cartera y movimientos:** tarea programada de Claude con el conector de IOL (solo lectura). Cifra con la clave pública y sube a `hornero-datos`.
+- **Gastos:** GitHub Actions baja de Drive las planillas (solo lectura, sin guardar claves). `tarea/gastos.py` toma lo de Matías y cifra un archivo por año. Los números de otras personas no se leen.
 - **Dólar, BCRA e índices:** la página los pide en el momento y un robot de GitHub Actions guarda el valor de cada día.
 - Toda cifra tiene su fuente y su hora, en un botón de información o en Ajustes. Si una fuente falla, se muestra el último valor con su fecha, nunca un cero ni un valor inventado.
 
@@ -47,10 +48,11 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 | Archivo | Quién escribe | Cómo está cifrado |
 |---|---|---|
 | `cartera/AAAA-MM-DD.json` | la tarea | sellado con la clave pública |
+| `gastos/AAAA.json` | GitHub Actions, con `tarea/gastos.py` | sellado con la clave pública |
 | `importado/*.json` | Claude, con `tarea/sellar.py` | sellado con la clave pública; la página pregunta antes de sumarlo |
 | `personal.json` | la página | con una clave que sale de la privada |
 | `tarea/clave-publica.json` | la página, al crear el acceso | es pública |
-| `estado.json` | la tarea | sin cifrar y sin montos |
+| `estado.json`, `estado-gastos.json` | las tareas | sin cifrar y sin montos |
 
 ## Código
 
@@ -79,6 +81,10 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 - Todo monto convertido aclara qué dólar usa, su valor y su fecha.
 - Gráficos: nunca dos ejes superpuestos. Si hay dos medidas, dos paneles con la misma línea de tiempo.
 - Cada norma citada lleva enlace oficial y fecha de revisión.
+- Desde 1800 px, la franja azul tiene dos mitades: a la izquierda la respuesta y el gráfico, a la derecha la tabla que se mira junto con él.
+- Todo término que no se entienda solo lleva una explicación al pasar el mouse (`palabra` o `explicar`). También se abre con el teclado.
+- Textos de más de un renglón, justificados.
+- Contraste: 4,5 a 1 en textos y 3 a 1 en formas, en los dos temas. Lo mide `pruebas/navegador/contraste.js`.
 - Animaciones de 120 a 200 ms, solo como respuesta a una acción. Ninguna si el sistema pide menos movimiento.
 
 ## Pruebas

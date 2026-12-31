@@ -20,6 +20,11 @@ export default [
     languageOptions: { ecmaVersion: 2024, sourceType: "module", globals: { ...globals.node } },
   },
   {
+    files: ["pruebas/navegador/*.js"], // Corre dentro de la página.
+    languageOptions: { globals: globals.browser },
+    rules: { "no-unused-expressions": "off" },
+  },
+  {
     rules: {
       eqeqeq: "error",
       "no-implied-eval": "error",

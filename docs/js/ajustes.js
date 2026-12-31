@@ -2,6 +2,7 @@
 
 import * as acceso from "./acceso.js";
 import { traerFuentes } from "./actualizar.js";
+import { paraExcel } from "./cuentas-gastos.js";
 import { datos } from "./datos.js";
 import { $, h, llenar } from "./dom.js";
 import { problemaDeFrase } from "./frase.js";
@@ -29,6 +30,7 @@ export function problemas() {
     if (datos.cartera.controles.some((c) => !c.bien)) lista.push("Un control de los números no cierra.");
   }
   if (datos.tarea && datos.tarea.resultado !== "bien") lista.push("La última corrida de la tarea terminó con errores.");
+  if (datos.tareaGastos && datos.tareaGastos.resultado !== "bien") lista.push("La última lectura de tus planillas de gastos no cerró. Se ve lo anterior.");
   for (const [cual, { nombre }] of Object.entries(FUENTES)) {
     if (ultimaLectura(/** @type {any} */ (cual))?.bien === false) lista.push(`${nombre}: se usa el último dato guardado.`);
   }
@@ -120,11 +122,12 @@ function desvincular() {
 }
 
 function pintarFuentes() {
-  const { cartera, tarea } = datos;
+  const { cartera, tarea, tareaGastos } = datos;
   /** @type {[string, string, string, boolean | null][]} */
   const filas = [
     ["Cartera", "IOL", cartera ? momento(cartera.leido) : "Sin datos", cartera ? true : null],
     ["Tarea de IOL", "Claude", tarea ? momento(tarea.ultima_corrida) : "Sin datos", tarea ? tarea.resultado === "bien" : null],
+    ["Tus gastos", "Drive", tareaGastos ? momento(tareaGastos.ultima_corrida) : "Sin datos", tareaGastos ? tareaGastos.resultado === "bien" : null],
     ["Tus datos", "GitHub", datos.revisado ? momento(datos.revisado) : "Sin revisar", datos.error ? false : datos.revisado ? true : null],
     ...Object.entries(FUENTES).map(([cual, { nombre, origen, ultimo }]) => {
       const lectura = ultimaLectura(/** @type {any} */ (cual));
@@ -139,10 +142,12 @@ function pintarFuentes() {
 }
 
 function pintarControles() {
-  const { tarea, cartera, clavePropia } = datos;
+  const { tarea, tareaGastos, cartera, clavePropia } = datos;
+  /** @type {{ nombre: string, bien: boolean, detalle?: string }[]} */
   const lista = [
     ...(tarea ? [{ nombre: "IOL en solo lectura", bien: tarea.controles["IOL en solo lectura"] === true, detalle: "Si no lo está, la tarea no lee ni guarda nada." }] : []),
     ...(cartera?.controles ?? []),
+    ...Object.entries(tareaGastos?.controles ?? {}).map(([nombre, bien]) => ({ nombre: `Gastos: ${nombre}`, bien })),
     ...(clavePropia === null ? [] : [{ nombre: "La tarea cifra con tu clave", bien: clavePropia }]),
   ];
   llenar($("#controles"), ...(lista.length
@@ -197,12 +202,20 @@ export function prepararAjustes(alCambiar) {
       avisar("El navegador no dejó copiar.");
     }
   });
+  $("#bajar-planilla").addEventListener("click", () => preguntar({
+    titulo: "Bajar tus gastos e ingresos", ok: "Bajar", campos: [[PEDIR_FRASE]],
+    texto: "Se abre con Excel. Queda sin cifrar en tu compu: guardalo en un lugar seguro o borralo después de usarlo.",
+    async guardar({ frase }) {
+      await acceso.comprobarFrase(frase);
+      descargar(`hornero-gastos-${diaDe()}.csv`, paraExcel(datos.gastos, { ...datos.recibos, ...datos.personal.ingresos }));
+    },
+  }));
   $("#bajar-datos").addEventListener("click", () => preguntar({
     titulo: "Bajar una copia de tus datos", ok: "Bajar", campos: [[PEDIR_FRASE]],
     texto: "El archivo queda sin cifrar en tu compu. Guardalo en un lugar seguro o borralo después de usarlo.",
     async guardar({ frase }) {
       await acceso.comprobarFrase(frase);
-      descargar(`hornero-datos-${diaDe()}.json`, { bajado: new Date().toISOString(), propio: datos.personal, cartera: datos.cartera });
+      descargar(`hornero-datos-${diaDe()}.json`, { bajado: new Date().toISOString(), propio: datos.personal, cartera: datos.cartera, gastos: datos.gastos, ingresos: datos.recibos });
     },
   }));
 

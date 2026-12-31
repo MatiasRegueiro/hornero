@@ -1,6 +1,7 @@
 // La sección Resumen: cuánto tengo y cómo viene.
 
 import { completarDias, enPesos, hayQueRevisar, indiceDeInflacion, indiceDePlazoFijo, PERIODOS, resumir, tramo, ultimoCambio } from "./calculos.js";
+import { explicar } from "./ayuda.js";
 import { atadoAlDolar, CLASES, clasificar, REGIONES, tipoCorto } from "./catalogo.js";
 import { datos } from "./datos.js";
 import { $, $$, h, icono, llenar, s } from "./dom.js";
@@ -8,7 +9,7 @@ import { app, ponerMoneda } from "./estado.js";
 import { color, colorCielo, NOMBRE_DEL_DOLAR, plata, precio, tapar } from "./formato.js";
 import { ultimaLectura } from "./fuentes.js";
 import { abreviar, Grafico } from "./grafico.js";
-import { abrirMenu, alinear, cambiarLugar, info, manija, monto, ordenable, preguntar, puntitos, reservarAlto, selector, ubicar } from "./piezas.js";
+import { abrirMenu, aLaPar, alinear, ancha, cambiarLugar, info, manija, monto, ordenable, palabra, preguntar, puntitos, reservarAlto, selector, ubicar } from "./piezas.js";
 import { aBase64, alAzar, diaDe, fechaCorta, fechaLarga, momento, numero, porcentaje, sumar } from "./util.js";
 
 /** @typedef {import("./calculos.js").Moneda} Moneda */
@@ -38,7 +39,9 @@ const dolar = () => (app.moneda === "ccl" ? carteraEn("ccl").cambio : carteraEn(
 function pintarTotal() {
   const { total } = actual();
   const { moneda } = app;
-  $("#total").textContent = plata(total, moneda);
+  // Los centavos van más chicos, para que se lea primero lo grande.
+  const [entero, centavos] = plata(total, moneda, 2).split(",");
+  llenar($("#total"), entero, centavos && h("span", { class: "cent" }, `,${centavos}`));
   const cambio = ultimoCambio(cartera().serie, moneda);
   llenar($("#dia"), ...(cambio
     ? [h("b", { class: colorCielo(cambio.variacion) }, porcentaje(cambio.variacion, 2)),
@@ -110,13 +113,14 @@ function pintarPeriodo(animar = true) {
   const pesos = resumir(serie, "ars", a, b);
   const precios = inflacion ? inflacion.indice[b] / inflacion.indice[a] : null;
   const celda = (/** @type {number | null} */ v) => (v === null ? h("td", null, "–") : h("td", { class: colorCielo(v) }, porcentaje(v, Math.abs(v) >= 10 ? 0 : 1)));
-  const fila = (/** @type {string} */ nombre, /** @type {"rendimiento" | "saldo"} */ clave) =>
-    h("tr", null, h("td", null, nombre), celda(enDolares[clave]), celda(pesos[clave]), celda(precios === null ? null : (1 + pesos[clave]) / precios - 1));
+  const fila = (/** @type {string} */ nombre, /** @type {string} */ aclaracion, /** @type {"rendimiento" | "saldo"} */ clave, /** @type {string} */ ayuda) =>
+    h("tr", null, h("td", null, palabra(nombre, ayuda), h("small", null, aclaracion)), celda(enDolares[clave]), celda(pesos[clave]), celda(precios === null ? null : (1 + pesos[clave]) / precios - 1));
   const titulo = TITULOS[app.periodo] || `Del ${fechaLarga(serie.dias[a])} al ${fechaLarga(serie.dias[b])}`;
   llenar($("#rendimientos"),
     h("colgroup", null, h("col"), h("col", { class: "c104" }), h("col", { class: "c104" }), h("col", { class: "c122" })),
-    h("thead", null, h("tr", null, h("th", null, titulo), h("th", null, moneda === "ccl" ? "En CCL" : "En MEP"), h("th", null, "En pesos"), h("th", null, "Sobre inflación"))),
-    h("tbody", null, fila("Rendimiento, sin contar aportes", "rendimiento"), fila("Saldo, contando aportes", "saldo")));
+    h("thead", null, h("tr", null, h("th", null, titulo), h("th", null, moneda === "ccl" ? "En CCL" : "En MEP"), h("th", null, "En pesos"), h("th", null, palabra("Sobre inflación", "Cuánto le ganaste o perdiste a los precios de Argentina en el mismo período, en pesos.")))),
+    h("tbody", null, fila("Rendimiento", "sin contar aportes", "rendimiento", "Lo que rindieron tus inversiones. No importa cuánta plata pusiste ni cuándo, así se puede comparar con otra inversión."),
+      fila("Saldo", "contando aportes", "saldo", "Cuánto creció el total de la cuenta, con la plata que fuiste agregando.")));
   const r = resumir(serie, moneda, a, b);
   llenar($("#ganancia"),
     `${r.aportes < 0 ? "Retiraste" : "Aportaste"} ${plata(Math.abs(r.aportes), moneda)} y ${r.ganancia < 0 ? "perdiste" : "ganaste"} ${plata(Math.abs(r.ganancia), moneda)}.`,
@@ -129,46 +133,78 @@ const mesLargo = (mes) => new Date(`${mes}-15T12:00:00Z`).toLocaleDateString("es
 
 // --- Reparto ---------------------------------------------------------------------------
 
-/** @param {import("./calculos.js").Posicion} posicion */
-const clasificacion = (posicion) => datos.personal.clases[posicion.simbolo] ?? clasificar(posicion);
+/** @param {import("./calculos.js").Posicion} posicion @returns {import("./catalogo.js").Clasificacion} */
+function clasificacion(posicion) {
+  const propia = datos.personal.clases[posicion.simbolo];
+  // Antes los CEDEARs y las acciones argentinas eran una sola clase.
+  if (propia?.clase === "acciones" && tipoCorto(posicion.tipo) === "CEDEAR") return { ...propia, clase: "cedears" };
+  return propia ?? clasificar(posicion);
+}
 
-/** @param {string} como @returns {{ nombre: string, color: string, valor: number }[]} */
+/** @typedef {{ nombre: string, color: string, valor: number, posiciones: import("./calculos.js").Posicion[], explicacion?: string }} Porcion */
+
+/** Un tono distinto para cada activo de la misma clase, sin perder contraste con el fondo. @param {string} c @param {number} i @param {number} cuantos */
+const tono = (c, i, cuantos) => (cuantos < 2 ? `var(${c})` : `oklch(from var(${c}) calc(l + var(--tono) * ${(i / (cuantos - 1)).toFixed(3)}) c h)`);
+
+/** @param {string} como @returns {Porcion[]} */
 function porciones(como) {
   const { posiciones, efectivo, total } = actual();
+  const hayEfectivo = efectivo > total * 0.0005;
   if (como === "activo") {
     const lista = [...posiciones].sort((a, b) => b.valor - a.valor);
-    const visibles = lista.slice(0, 7);
-    const resto = sumar(lista.slice(7).map((p) => p.valor)) + Math.max(0, efectivo);
     /** @type {Record<string, number>} */
     const vistos = {};
-    const salida = visibles.map((p) => {
+    const deLaClase = (/** @type {string} */ clase) => lista.filter((p) => clasificacion(p).clase === clase).length;
+    const salida = lista.map((p) => {
       const { clase } = clasificacion(p);
-      vistos[clase] = (vistos[clase] ?? 0) + 1;
-      return { nombre: p.simbolo, color: `color-mix(in oklab, var(${CLASES[clase][1]}) ${100 - (vistos[clase] - 1) * 24}%, var(--bg))`, valor: p.valor };
+      const i = vistos[clase] ?? 0;
+      vistos[clase] = i + 1;
+      return { nombre: p.simbolo, color: tono(CLASES[clase][1], i, deLaClase(clase)), valor: p.valor, posiciones: [p] };
     });
-    return resto > total * 0.0005 ? [...salida, { nombre: "Los demás", color: "var(--c6)", valor: resto }] : salida;
+    return hayEfectivo ? [...salida, { nombre: "Efectivo", color: "var(--c6)", valor: efectivo, posiciones: [] }] : salida;
   }
-  /** @type {Map<string, { nombre: string, color: string, valor: number }>} */
+  /** @type {Map<string, Porcion>} */
   const grupos = new Map();
-  const sumarA = (/** @type {string} */ clave, /** @type {string} */ nombre, /** @type {string} */ c, /** @type {number} */ valor) => {
-    const grupo = grupos.get(clave) ?? { nombre, color: `var(${c})`, valor: 0 };
+  const sumarA = (/** @type {string} */ clave, /** @type {string} */ nombre, /** @type {string} */ c, /** @type {number} */ valor, /** @type {Porcion["posiciones"]} */ ...p) => {
+    const grupo = grupos.get(clave) ?? { nombre, color: `var(${c})`, valor: 0, posiciones: [], explicacion: como === "clase" ? CLASES[/** @type {keyof typeof CLASES} */ (clave)][2] : "" };
     grupo.valor += valor;
+    grupo.posiciones.push(...p);
     grupos.set(clave, grupo);
   };
   for (const p of posiciones) {
     const { clase, region } = clasificacion(p);
-    if (como === "clase") sumarA(clase, CLASES[clase][0], CLASES[clase][1], p.valor);
-    else if (como === "region") sumarA(region, REGIONES[region][0], REGIONES[region][1], p.valor);
-    else if (atadoAlDolar(clase)) sumarA("d", "Atado al dólar", "--c1", p.valor);
-    else if (clase === "otra" || clase === "mixta") sumarA("o", "Mixto o sin clasificar", "--c6", p.valor);
-    else sumarA("p", "En pesos", "--c4", p.valor);
+    if (como === "clase") sumarA(clase, CLASES[clase][0], CLASES[clase][1], p.valor, p);
+    else if (como === "region") sumarA(region, REGIONES[region][0], REGIONES[region][1], p.valor, p);
+    else if (atadoAlDolar(clase)) sumarA("d", "Atado al dólar", "--c1", p.valor, p);
+    else if (clase === "otra" || clase === "mixta") sumarA("o", "Mixto o sin clasificar", "--c6", p.valor, p);
+    else sumarA("p", "En pesos", "--c4", p.valor, p);
   }
-  if (efectivo > total * 0.0005) {
+  if (hayEfectivo) {
     if (como === "clase") sumarA("efectivo", "Efectivo", "--c6", efectivo);
     else if (como === "region") sumarA("argentina", REGIONES.argentina[0], REGIONES.argentina[1], efectivo);
     else sumarA("p", "En pesos", "--c4", efectivo);
   }
   return [...grupos.values()].sort((a, b) => b.valor - a.valor);
+}
+
+/** Lo que se ve al pasar el mouse por una porción. @param {Porcion} porcion @param {number} total @returns {any[]} */
+function detalleDe({ nombre, valor, posiciones, explicacion }, total) {
+  const { moneda } = app;
+  const parte = (/** @type {number} */ v) => `${numero((v / total) * 100, 1)}%`;
+  const fila = (/** @type {string} */ a, /** @type {string} */ b, /** @type {string} */ c = "") => h("tr", null, h("td", null, a), h("td", null, b), h("td", null, c));
+  const [p] = posiciones;
+  if (agrupar === "activo" && p) {
+    const { clase, region } = clasificacion(p);
+    return [h("b", null, p.simbolo), h("small", null, `${p.nombre}. ${CLASES[clase][0]}, ${REGIONES[region][0]}.`), h("table", null, h("tbody", null,
+      fila("Valor", plata(valor, moneda), parte(valor)),
+      fila("Invertiste", plata(p.valor - p.ganancia, moneda)),
+      fila(p.ganancia < 0 ? "Perdiste" : "Ganaste", plata(Math.abs(p.ganancia), moneda), porcentaje(rinde(p)))))];
+  }
+  if (!posiciones.length) return [h("b", null, nombre), h("small", null, `${plata(valor, moneda)}, el ${parte(valor)}. Pesos sin invertir en IOL.`)];
+  const lista = [...posiciones].sort((a, b) => b.valor - a.valor);
+  const resto = valor - sumar(lista.map((x) => x.valor));
+  return [h("b", null, nombre), explicacion && h("small", null, explicacion), h("table", null, h("tbody", null, ...lista.map((x) => fila(x.simbolo, plata(x.valor, moneda), parte(x.valor))),
+    resto > total * 0.0005 && fila("Efectivo", plata(resto, moneda), parte(resto))))];
 }
 
 function pintarReparto() {
@@ -187,15 +223,15 @@ function pintarReparto() {
     const hasta = angulo + vuelta;
     angulo = hasta;
     const grande = vuelta > Math.PI ? 1 : 0;
-    return s("path", {
+    return explicar(s("path", {
       "data-i": i, estilo: { fill: p.color },
-      d: `M${punto(130, desde)}A130 130 0 ${grande} 1 ${punto(130, hasta)}L${punto(82, hasta)}A82 82 0 ${grande} 0 ${punto(82, desde)}Z`,
-    });
+      d: `M${punto(126, desde)}A126 126 0 ${grande} 1 ${punto(126, hasta)}L${punto(82, hasta)}A82 82 0 ${grande} 0 ${punto(82, desde)}Z`,
+    }), () => detalleDe(p, total));
   });
   llenar($("#torta"), ...arcos, nombre, cifra);
-  llenar($("#torta-tabla"), h("tbody", null, ...lista.map((p, i) => h("tr", { "data-i": i },
-    h("td", null, h("div", { class: "nm" }, h("span", { class: "dot", estilo: { "--k": p.color } }), p.nombre)),
-    h("td", null, plata(p.valor, app.moneda)), h("td", { class: "b" }, `${numero((p.valor / total) * 100, 1)}%`)))));
+  llenar($("#torta-tabla"), h("tbody", null, ...lista.map((p, i) => explicar(h("tr", { "data-i": i },
+    h("td", null, h("div", { class: "nm" }, h("span", { class: "dot", estilo: { "--k": p.color } }), palabra(p.nombre, () => detalleDe(p, total)))),
+    h("td", null, plata(p.valor, app.moneda)), h("td", { class: "b" }, `${numero((p.valor / total) * 100, 1)}%`)), () => detalleDe(p, total)))));
   const caja = $("#reparto");
   const resaltar = (/** @type {number | null} */ i) => {
     caja.classList.toggle("hv", i !== null);
@@ -204,8 +240,11 @@ function pintarReparto() {
     cifra.textContent = i === null ? plata(actual().total, app.moneda) : `${numero((lista[i].valor / total) * 100, 1)}%`;
   };
   resaltar(null);
-  caja.onpointerover = (/** @type {any} */ e) => resaltar(e.target.closest("[data-i]") ? Number(e.target.closest("[data-i]").dataset.i) : null);
+  const cual = (/** @type {any} */ e) => (e.target.closest("[data-i]") ? Number(e.target.closest("[data-i]").dataset.i) : null);
+  caja.onpointerover = (/** @type {any} */ e) => resaltar(cual(e));
   caja.onpointerleave = () => resaltar(null);
+  caja.onfocusin = (/** @type {any} */ e) => resaltar(cual(e));
+  caja.onfocusout = () => resaltar(null);
 }
 
 // --- Todo mi dinero --------------------------------------------------------------------
@@ -248,12 +287,14 @@ function pintarDinero() {
     const elegidos = lista.filter(cuales);
     return { pesos: sumar(elegidos.map((d) => d.pesos)), dolares: sumar(elegidos.map((d) => d.dolares)) };
   };
-  const cifras = /** @type {[string, (d: { tipo: string }) => boolean][]} */ ([
-    ["Invertido", (d) => d.tipo === "invertido"], ["Sin propiedades", (d) => d.tipo !== "propiedad"], ["Total", () => true],
+  const cifras = /** @type {[string, (d: { tipo: string }) => boolean, string][]} */ ([
+    ["Invertido", (d) => d.tipo === "invertido", "IOL más lo que marcaste como invertido."],
+    ["Sin propiedades", (d) => d.tipo !== "propiedad", "Lo invertido más el efectivo y lo que está sin invertir."],
+    ["Total", () => true, "Todo, con tu parte de las propiedades."],
   ]);
-  llenar($("#dinero-total"), ...cifras.map(([nombre, cuales]) => {
+  llenar($("#dinero-total"), ...cifras.map(([nombre, cuales, ayuda]) => {
     const [a, b] = dos(total(cuales));
-    return h("div", null, h("span", { class: "s" }, nombre), h("b", null, a), h("small", null, b));
+    return h("div", null, h("span", { class: "s" }, palabra(nombre, ayuda)), h("b", null, a), h("small", null, b));
   }));
   $("#conversion").textContent = `Con el dólar ${NOMBRE_DEL_DOLAR[app.moneda]} a $${numero(dolar(), 2)} del ${diaDelPrecio()}.`;
   $("#agregar-dinero").disabled = !datos.personalListo;
@@ -332,13 +373,20 @@ function borrarDinero(id) {
 const FILTROS = /** @type {[string, string, (tipo: string) => boolean][]} */ ([
   ["todos", "Todos", () => true],
   ["cedear", "CEDEARs", (t) => t === "CEDEAR"],
+  ["accion", "Acciones", (t) => t === "Acción"],
   ["fondo", "Fondos", (t) => t === "Fondo"],
   ["fija", "Renta fija", (t) => ["ON", "Bono", "Letra", "Caución"].includes(t)],
 ]);
-const COLUMNAS = /** @type {[string, string, (p: import("./calculos.js").Posicion) => string | number][]} */ ([
-  ["simbolo", "Activo", (p) => p.simbolo], ["cantidad", "Cantidad", (p) => p.cantidad], ["precio", "Precio", (p) => p.precio],
-  ["promedio", "Precio promedio", (p) => p.promedio], ["hoy", "Hoy", (p) => p.hoy], ["rinde", "Rendimiento", (p) => rinde(p)],
-  ["ganancia", "Ganancia", (p) => p.ganancia], ["valor", "Valor", (p) => p.valor], ["peso", "Peso", (p) => p.valor],
+const COLUMNAS = /** @type {[string, string, (p: import("./calculos.js").Posicion) => string | number, string][]} */ ([
+  ["simbolo", "Activo", (p) => p.simbolo, "El código con el que se opera y el nombre. El color es el de su clase."],
+  ["cantidad", "Cantidad", (p) => p.cantidad, "Cuántas unidades tenés: CEDEARs, cuotapartes o nominales."],
+  ["precio", "Precio actual", (p) => p.precio, "El último precio de una unidad que informó IOL. Con el mercado abierto es el de hoy; si no, el del último cierre. El día y la hora están en el detalle."],
+  ["promedio", "Precio de compra", (p) => p.promedio, "El promedio de lo que pagaste por cada unidad, según IOL. Si compraste varias veces, pesa más la compra más grande."],
+  ["hoy", "Hoy", (p) => p.hoy, "Cuánto cambió el precio en la última rueda."],
+  ["rinde", "Rendimiento", (p) => rinde(p), "La ganancia dividida por lo que invertiste."],
+  ["ganancia", "Ganancia", (p) => p.ganancia, "Lo que vale hoy menos lo que invertiste. Es lo que ganarías si vendieras, antes de comisiones."],
+  ["valor", "Valor", (p) => p.valor, "Cantidad por precio."],
+  ["peso", "Peso", (p) => p.valor, "Qué parte de tu cartera en IOL es este activo."],
 ]);
 /** @param {import("./calculos.js").Posicion} p */
 const rinde = (p) => (p.valor - p.ganancia > 0 ? p.ganancia / (p.valor - p.ganancia) : 0);
@@ -361,18 +409,18 @@ function pintarTenencias() {
     ? [`Invertiste ${plata(invertido, moneda)}, hoy vale ${plata(vale, moneda)}. `,
       h("span", { class: color(ganancia) }, `${ganancia < 0 ? "Pérdida" : "Ganancia"} de ${plata(Math.abs(ganancia), moneda)}, ${porcentaje(invertido > 0 ? ganancia / invertido : 0)}`)]
     : ["No tenés de este tipo."]));
-  const encabezado = h("thead", null, h("tr", null, ...COLUMNAS.map(([clave, nombre]) =>
-    h("th", { "aria-sort": orden[0] === clave ? (orden[1] > 0 ? "ascending" : "descending") : null }, h("button", { type: "button", "data-s": clave }, nombre)))));
+  const encabezado = h("thead", null, h("tr", null, ...COLUMNAS.map(([clave, nombre, , ayuda]) =>
+    h("th", { "aria-sort": orden[0] === clave ? (orden[1] > 0 ? "ascending" : "descending") : null }, explicar(h("button", { type: "button", "data-s": clave }, nombre), `${ayuda} Tocá para ordenar.`)))));
   const pesos = new Map(carteraEn("ars").posiciones.map((p) => [p.simbolo, p]));
   const mep = new Map(carteraEn("mep").posiciones.map((p) => [p.simbolo, p]));
   const filas = lista.flatMap((p) => {
     const abierta = abiertas.has(p.simbolo);
     const c = clasificacion(p);
-    const detalle = /** @type {[string, any][]} */ ([
+    const detalle = /** @type {[string, any, string?][]} */ ([
       ["Tipo", tipoCorto(p.tipo)], ["Clase", CLASES[c.clase][0]], ["Región", REGIONES[c.region][0]],
-      ["Invertido", plata(p.valor - p.ganancia, moneda)],
+      ["Invertido", plata(p.valor - p.ganancia, moneda), "Cantidad por precio de compra."],
       ...(tipoCorto(p.tipo) === "CEDEAR" && mep.get(p.simbolo)?.precio
-        ? [["Dólar implícito", `$${numero((pesos.get(p.simbolo)?.precio ?? 0) / (mep.get(p.simbolo)?.precio ?? 1), 2)}`]] : []),
+        ? [["Dólar implícito", `$${numero((pesos.get(p.simbolo)?.precio ?? 0) / (mep.get(p.simbolo)?.precio ?? 1), 2)}`, "El precio en pesos dividido por el precio en dólares. Muestra a qué dólar se opera hoy este CEDEAR."]] : []),
       ...(p.vence ? [["Vence", fechaLarga(p.vence)]] : []),
       ...(p.cotizado ? [["Precio del", momento(p.cotizado)]] : []),
     ]);
@@ -385,7 +433,7 @@ function pintarTenencias() {
         h("td", { class: color(p.ganancia) }, tapar(`${p.ganancia > 0 ? "+" : ""}${plata(p.ganancia, moneda)}`)),
         h("td", { class: "b" }, plata(p.valor, moneda)), h("td", null, `${numero((p.valor / total) * 100, 1)}%`)),
       h("tr", { class: abierta ? "x on" : "x" }, h("td", { colspan: COLUMNAS.length }, h("div", { class: "w" }, h("div", { class: "i" }, h("div", { class: "detalle" },
-        h("dl", { class: "dl" }, ...detalle.map(([a, b]) => h("div", null, h("dt", null, a), h("dd", null, b)))),
+        h("dl", { class: "dl" }, ...detalle.map(([a, b, ayuda]) => h("div", null, h("dt", null, ayuda ? palabra(a, ayuda) : a), h("dd", null, b)))),
         h("button", { class: "lk", type: "button", "data-c": p.simbolo, tabindex: abierta ? 0 : -1 }, "Cambiar clase o región")))))),
     ];
   });
@@ -393,6 +441,15 @@ function pintarTenencias() {
   llenar(tabla, h("colgroup", null, ...["activo", ...COLUMNAS.slice(1).map(([clave]) => clave)].map((c) => h("col", { class: c }))), encabezado, h("tbody", null, ...filas));
   alinear(tabla);
   reservarAlto($("#tenencias-caja"));
+}
+
+/** El alto que les queda a los gráficos para terminar a la par de las tenencias. */
+function altoDelGrafico() {
+  if (!ancha().matches) return 0;
+  const abiertasPx = sumar($$("#tenencias tr.x").map((fila) => fila.offsetHeight));
+  const paneles = $("#panel-valor").clientHeight + $("#panel-rendimiento").clientHeight;
+  const derecha = $("#seccion-tenencias").offsetHeight - abiertasPx + 36;
+  return Math.max(430, Math.min(760, Math.round(derecha - ($("#resumen-lado").offsetHeight - paneles))));
 }
 
 /** @param {any} fila */
@@ -426,6 +483,8 @@ function reclasificar(simbolo) {
 
 export function prepararResumen() {
   grafico = new Grafico({ caja: $("#grafico"), valor: $("#panel-valor"), rendimiento: $("#panel-rendimiento"), cartel: $("#cartel") });
+  aLaPar("#seccion-tenencias", "#al-lado", "#abajo");
+  explicar($("#que-es-aportado"), "Lo que tendrías si la plata no hubiera rendido nada: el saldo del primer día más lo que fuiste agregando. La distancia con tu cartera es la ganancia.");
   selector($("#moneda"), [["mep", "Dólar MEP"], ["ccl", "CCL"], ["ars", "Pesos"]], app.moneda, (v) => {
     ponerMoneda(/** @type {Moneda} */ (v));
     pintarResumen();
@@ -505,9 +564,10 @@ export function pintarResumen(animar = true) {
   inflacion = mensual ? indiceDeInflacion(mensual, cartera().serie.dias) : null;
   pintarTotal();
   pintarComparar();
+  pintarTenencias();
+  if (grafico) grafico.alto = altoDelGrafico();
   pintarPeriodo(animar);
   pintarReparto();
   pintarDinero();
-  pintarTenencias();
 }
 

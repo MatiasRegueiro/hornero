@@ -40,6 +40,10 @@ POSICIONES = [
         0.02,
     ),
     ("YMCXO", "ON Ypf 2031", "Obligaciones Negociables ON", "USD", 2500, 1716.0, 1683.0, 0.0),
+    ("TECO2", "Telecom Argentina Sa", "Acciones", "ARS", 260, 3150.0, 2980.0, 0.12),
+    ("ABEV", "Cedear Ambev Sa", "CEDEARS", "ARS", 310, 1312.5, 1395.0, -1.02),
+    ("TXR", "Cedear Ternium Sa", "CEDEARS", "ARS", 12, 15240.0, 13980.0, 1.35),
+    ("AL35", "Bono Argentina 2035 Ley Arg", "Títulos Públicos", "USD", 900, 1243.0, 1102.0, 0.4),
 ]
 
 
@@ -140,6 +144,81 @@ def paquete(*, dias: int = 365) -> dict[str, Any]:
     }
 
 
+COMERCIOS = [
+    ("Bodegón del Puente", "Comida", 21000),
+    ("Kiosco Lunar", "Helado", 6400),
+    ("Micros del Sur", "Pasajes", 88000),
+    ("Sala Aurora", "Cine", 9800),
+    ("Óptica Prisma", "Anteojos", 31000),
+    ("Telefónica Azul", "Chip", 8700),
+    ("Taxi", "Auto", 12600),
+]
+CUOTAS = [
+    ("Muebles Roble", "Escritorio", "Visa Norte", 14, 12, 27500.0),
+    ("Bicicletería", "Casco", "Master Sur", 2, 6, 9100.5),
+    ("Agencia Faro", "Viaje", "Master Sur", 3, 9, 41200.0),
+]
+
+
+def mes_de(atras: int) -> str:
+    """El mes de hace tantos meses, «2026-05»."""
+    ahora = hoy()
+    posicion = ahora.year * 12 + ahora.month - 1 - atras
+    return f"{posicion // 12}-{posicion % 12 + 1:02}"
+
+
+def gastos(cuantos: int = 26) -> dict[str, dict[str, Any]]:
+    """Las planillas de gastos ya leídas, por año, con un mes por delante."""
+    azar = random.Random(11)
+    anios: dict[str, dict[str, Any]] = {}
+    for atras in range(cuantos - 2, -2, -1):
+        mes = mes_de(atras)
+        tarjetas: dict[str, list[dict[str, Any]]] = {"Master Sur": [], "Visa Norte": []}
+        for concepto, detalle, base in azar.sample(COMERCIOS, 5 if atras >= 0 else 1):
+            monto = round(base * azar.uniform(0.7, 1.4) * 0.985**atras, 2)
+            consumo = {"concepto": concepto, "detalle": detalle, "monto": monto}
+            tarjetas[azar.choice(list(tarjetas))].append(consumo)
+        for concepto, detalle, tarjeta, desde, de, monto in CUOTAS:
+            cuota = desde - atras + 1
+            if 1 <= cuota <= de:
+                tarjetas[tarjeta].append(
+                    {
+                        "concepto": concepto,
+                        "detalle": detalle,
+                        "monto": monto,
+                        "cuota": cuota,
+                        "de": de,
+                    }
+                )
+        compras = [{"concepto": "Supermercado", "monto": 5300.4}] if atras % 3 == 1 else []
+        anios.setdefault(mes[:4], {"leido": hoy().isoformat(), "meses": []})["meses"].append(
+            {
+                "mes": mes,
+                "casa": round(210000 * 0.985**atras / 50) * 50,
+                "compras": compras,
+                "tarjetas": [
+                    {
+                        "nombre": nombre,
+                        "vence": f"{mes}-{dia:02}",
+                        "cierra": f"{mes}-24" if nombre == "Master Sur" else None,
+                        "pagada": atras >= 0 or nombre == "Master Sur",
+                        "consumos": consumos,
+                    }
+                    for dia, (nombre, consumos) in zip((5, 8), tarjetas.items(), strict=True)
+                    if consumos
+                ],
+            }
+        )
+    return anios
+
+
+def ingresos(cuantos: int = 26) -> dict[str, Any]:
+    meses = [
+        {"mes": mes_de(i), "monto": round(980000 * 0.985**i)} for i in range(cuantos - 2, -1, -1)
+    ]
+    return {"origen": "Recibos inventados", "meses": meses}
+
+
 def sellar(publica: str, objeto: Any, contexto: str) -> dict[str, Any]:
     """El mismo cifrado que usa la tarea de hornero-datos."""
     punto = b64decode(publica)
@@ -169,7 +248,7 @@ def fuentes() -> dict[str, Any]:
     casas = {"oficial": 1655, "blue": 1680, "bolsa": MEP, "contadoconliqui": CCL}
     meses = []
     fin = ahora.date().replace(day=1) - timedelta(days=1)
-    for _ in range(15):
+    for _ in range(60):
         meses.append({"fecha": str(fin), "valor": 1.8})
         fin = fin.replace(day=1) - timedelta(days=1)
     return {

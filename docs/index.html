@@ -34,7 +34,7 @@
 <header class="sky">
   <div class="top">
     <a class="brand" href="#resumen"><svg aria-hidden="true"><use href="#logo"/></svg>Hornero</a>
-    <nav class="tabs solo-adentro" id="secciones" aria-label="Secciones"><a href="#resumen">Resumen</a><a href="#ajustes">Ajustes<b id="aviso-ajustes" hidden aria-label="Hay algo para revisar"></b></a><i></i></nav>
+    <nav class="tabs solo-adentro" id="secciones" aria-label="Secciones"><a href="#resumen">Resumen</a><a href="#gastos">Mis gastos</a><a href="#ajustes">Ajustes<b id="aviso-ajustes" hidden aria-label="Hay algo para revisar"></b></a><i></i></nav>
     <div class="tools">
       <button class="ib solo-adentro" id="actualizar" type="button" aria-expanded="false" aria-controls="avance" title="Actualizar ahora"><svg aria-hidden="true"><use href="#ref"/></svg><span class="hide-s">Actualizar ahora</span></button>
       <button class="ib solo-adentro" id="ocultar" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#eye"/></svg></button>
@@ -46,19 +46,34 @@
 
   <section class="acceso" id="acceso" hidden></section>
 
-  <section class="page ans" data-p="resumen">
+  <section class="page ans par" data-p="resumen">
+    <div class="lado" id="resumen-lado">
     <div class="hero r" data-cartera hidden>
       <div><div class="ctl"><h1 class="rotulo">Tu cartera en IOL</h1><div class="seg sm" id="moneda" role="group" aria-label="Moneda"></div></div><p class="big" id="total"></p><p class="sub"><span id="dia"></span> <span id="otra"></span></p></div>
       <div><table class="rt" id="rendimientos"></table><p class="sub" id="ganancia"></p></div>
     </div>
     <div class="plot" id="grafico" data-cartera hidden>
-      <div class="ph rg"><div class="ph"><b>Valor</b><span class="ky kc">Tu cartera</span><span class="ky d kr">Saldo inicial más aportes</span></div><div class="seg" id="periodo" role="group" aria-label="Período"></div></div>
+      <div class="ph rg"><div class="ph"><b>Valor</b><span class="ky kc">Tu cartera</span><span class="ky d kr" id="que-es-aportado">Saldo inicial más aportes</span></div><div class="seg" id="periodo" role="group" aria-label="Período"></div></div>
       <svg id="panel-valor" tabindex="0" role="img" aria-label="Valor de la cartera y saldo inicial más aportes, en el período elegido. Con las flechas se recorre día por día."></svg>
       <div class="ph segundo"><b>Rendimiento, sin contar aportes</b><span class="ky kc">Tu cartera</span><label class="ky d kr">Comparar con <select id="comparar"></select></label></div>
       <svg id="panel-rendimiento" tabindex="0" role="img" aria-label="Rendimiento de la cartera y de la comparación elegida, en el mismo período. Con las flechas se recorre día por día."></svg>
       <div class="tip" id="cartel"></div>
     </div>
+    </div>
+    <div class="tarjeta" id="al-lado" data-cartera hidden></div>
     <div class="pad" id="sin-cartera" hidden><h1>Todavía no hay una lectura de tu cartera.</h1><p class="sub">Tocá «Actualizar ahora» para pedir la primera.</p></div>
+  </section>
+
+  <section class="page ans par" data-p="gastos">
+    <div class="lado llena" data-gastos hidden>
+      <div><h1 id="gastos-titulo"></h1><p class="sub" id="gastos-detalle"></p><p class="sub" id="gastos-vence"></p></div>
+      <div class="plot barras-caja">
+        <div class="ph rg"><div class="ph"><b>Por mes</b><span class="kb kc">Tarjetas</span><span class="kb kr" id="que-es-casa">Aporte a la casa</span><span class="kb kn" id="que-es-compras">Compras por la casa</span></div><div class="ctl"><div class="seg sm" id="gastos-pesos" role="group" aria-label="Pesos"></div><div class="seg sm" id="gastos-rango" role="group" aria-label="Período"></div></div></div>
+        <div class="barras" id="barras"></div>
+      </div>
+    </div>
+    <div class="tarjeta" id="gastos-al-lado" data-gastos hidden></div>
+    <div class="pad" id="sin-gastos" hidden><h1>Todavía no hay gastos para mostrar.</h1><p class="sub">Se leen una vez por día de tus planillas de Drive.</p></div>
   </section>
 
   <section class="page ans pad" data-p="ajustes"><div><h1 id="ajustes-titulo"></h1><p class="sub" id="ajustes-detalle"></p></div></section>
@@ -71,7 +86,19 @@
         <div class="pie" id="reparto"><svg viewBox="0 0 264 264" id="torta" role="img" aria-label="Reparto de la cartera. El detalle está en la tabla de al lado."></svg><table id="torta-tabla"></table></div></section>
       <section><div class="hd"><h2>Todo mi dinero</h2><button class="btn q m" id="agregar-dinero" type="button">Agregar</button></div><p class="s conversion" id="conversion"></p><p class="note" id="importar" hidden></p><div id="dinero"></div><div id="dinero-total"></div></section>
     </div>
-    <section><div class="hd"><h2>Tenencias</h2><div class="seg" id="filtro" role="group" aria-label="Filtrar tenencias"></div></div><p class="s" id="tenencias-total"></p><div class="scroll" id="tenencias-caja" data-reserva><table class="hold c" id="tenencias"></table></div></section>
+    <div id="abajo"><section id="seccion-tenencias"><div class="hd"><h2>Tenencias</h2><div class="seg" id="filtro" role="group" aria-label="Filtrar tenencias"></div></div><p class="s" id="tenencias-total"></p><div class="scroll" id="tenencias-caja" data-reserva><table class="hold c" id="tenencias"></table></div></section></div>
+  </div></div>
+
+  <div class="page" data-p="gastos"><div class="ground" data-gastos hidden>
+    <div id="gastos-abajo"><section id="seccion-mes"><div class="hd"><h2 id="mes-titulo"></h2><div class="ctl"><button class="ar" id="mes-antes" type="button" aria-label="Mes anterior">‹</button><button class="ar" id="mes-despues" type="button" aria-label="Mes siguiente">›</button></div></div>
+      <div class="lista-mes" tabindex="0" role="region" aria-labelledby="mes-titulo"><table class="c" id="mes-tabla"></table></div></section></div>
+    <div class="two mitad">
+      <section><div class="hd"><h2 id="vence-titulo"></h2></div><div class="scroll"><table class="c" id="vence-tabla"></table></div>
+        <div class="hd aparte"><h2>Cuotas pendientes</h2></div><div class="scroll"><table class="c" id="cuotas-tabla"></table></div></section>
+      <section><div class="hd"><h2>En qué se va</h2><div class="seg" id="rubros-rango" role="group" aria-label="Período"></div></div><div id="rubros"></div>
+        <div class="hd aparte"><h2 id="comprometido-titulo">Cuotas ya comprometidas</h2></div><div id="comprometido"></div></section>
+    </div>
+    <section><div class="hd"><h2>Mes a mes</h2><div class="ctl"><button class="btn q m" id="cargar-ingreso" type="button">Cargar ingreso</button><div class="seg" id="anio" role="group" aria-label="Año"></div></div></div><div class="scroll"><table class="c meses" id="meses-tabla"></table></div></section>
   </div></div>
 
   <div class="page" data-p="ajustes"><div class="ground">
@@ -81,7 +108,7 @@
           <div class="set"><p>Tema</p><div class="seg" id="temas" role="group" aria-label="Tema"></div></div>
           <div class="set"><p>Ocultar los montos al abrir</p><label class="ck"><input type="checkbox" id="ocultar-al-abrir"> Activado</label></div></section>
         <section><div class="hd"><h2>Seguridad</h2></div><div id="seguridad"></div></section>
-        <section><div class="hd"><h2>Descargas</h2></div><div class="set"><p>Copia de tus datos<small class="bloque">Un archivo sin cifrar, para guardar o revisar</small></p><button class="btn q m" id="bajar-datos" type="button">Bajar</button></div></section>
+        <section><div class="hd"><h2>Descargas</h2></div><div class="set"><p>Gastos e ingresos, para Excel<small class="bloque">Todo lo que se leyó de tus planillas y recibos</small></p><button class="btn q m" id="bajar-planilla" type="button">Bajar</button></div><div class="set"><p>Copia completa de tus datos<small class="bloque">Un archivo sin cifrar, para guardar o revisar</small></p><button class="btn q m" id="bajar-datos" type="button">Bajar</button></div></section>
       </div>
       <div class="pila">
         <section><div class="hd"><h2>Estado de las fuentes</h2><button class="lk" id="probar" type="button">Probar todas</button></div><div class="scroll"><table class="c" id="fuentes"></table></div></section>
@@ -92,6 +119,7 @@
   </div></div>
 </main>
 
+<div id="ayuda" popover="manual" role="tooltip"></div>
 <div id="menu" popover role="menu"></div>
 <div id="fechas" popover><label class="fl">Desde<input class="f" type="date" id="desde"></label><label class="fl">Hasta<input class="f" type="date" id="hasta"></label></div>
 <dialog id="dialogo" aria-labelledby="dialogo-titulo"></dialog>

@@ -12,7 +12,7 @@ import { diaDe } from "./util.js";
  * @typedef {import("./calculos.js").Dinero} Dinero
  * @typedef {import("./calculos.js").Moneda} Moneda
  * @typedef {import("./catalogo.js").Clasificacion} Clasificacion
- * @typedef {{ v: 1, dinero: (Dinero | { id: "iol" })[], clases: Record<string, Clasificacion>, importados: string[] }} Personal
+ * @typedef {{ v: 1, dinero: (Dinero | { id: "iol" })[], clases: Record<string, Clasificacion>, importados: string[], ingresos: Record<string, number> }} Personal
  * @typedef {{ id: string, origen: string, fecha: string, dinero: Dinero[] }} Importado
  * @typedef {{ leido: string, monedas: Record<Moneda, import("./calculos.js").Cartera>, serie: import("./calculos.js").Serie, spy: { fecha: string, valor: number }[], controles: { nombre: string, bien: boolean, detalle?: string }[] }} Cartera
  * @typedef {{ ultima_corrida: string, resultado: string, controles: Record<string, boolean> }} EstadoTarea
@@ -21,10 +21,11 @@ import { diaDe } from "./util.js";
 const RUTA_PERSONAL = "personal.json";
 const RUTA_PUBLICA = "tarea/clave-publica.json";
 const RUTA_ESTADO = "estado.json";
+const RUTA_ESTADO_GASTOS = "estado-gastos.json";
 const ESPERA_PARA_GUARDAR = 700;
 
 /** @returns {Personal} */
-const personalVacio = () => ({ v: 1, dinero: [{ id: "iol" }], clases: {}, importados: [] });
+const personalVacio = () => ({ v: 1, dinero: [{ id: "iol" }], clases: {}, importados: [], ingresos: {} });
 
 class Datos extends EventTarget {
   /** @type {CryptoKey | null} */ #privada = null;
@@ -35,7 +36,11 @@ class Datos extends EventTarget {
   /** @type {Personal} */ personal = personalVacio();
   /** @type {string | null} */ #shaPersonal = null;
   /** @type {EstadoTarea | null} */ tarea = null;
+  /** @type {EstadoTarea | null} */ tareaGastos = null;
   /** @type {Importado[]} */ importados = [];
+  /** @type {import("./cuentas-gastos.js").Mes[]} */ gastos = [];
+  /** Ingresos netos por mes, de los recibos. @type {Record<string, number>} */ recibos = {};
+  /** Lo ya abierto, por sha, para no descifrar dos veces lo mismo. @type {Map<string, any>} */ #abiertos = new Map();
   /** @type {boolean | null} */ clavePropia = null;
   /** @type {number} */ revisado = 0;
   /** @type {string} */ error = "";
@@ -103,9 +108,20 @@ class Datos extends EventTarget {
     return contenido;
   }
 
+  /** Baja y descifra un archivo sellado para esta clave. @param {{ path: string, sha: string }} archivo @param {boolean} soloCopia @returns {Promise<any>} */
+  async #abrir(archivo, soloCopia) {
+    const abierto = this.#abiertos.get(archivo.sha);
+    if (abierto) return abierto;
+    const sobre = await this.#bajar(archivo, soloCopia);
+    if (!sobre || sobre.para !== this.#huella) return null;
+    const contenido = await abrir(/** @type {CryptoKey} */ (this.#privada), sobre, archivo.path.replace(/\.json$/, ""));
+    this.#abiertos.set(archivo.sha, contenido);
+    return contenido;
+  }
+
   /** Cambia solo cuando hay algo distinto para mostrar. */
   #firma() {
-    return JSON.stringify([this.cartera?.leido, this.#shaPersonal, this.personalListo, this.tarea?.ultima_corrida, this.importados.map((i) => i.id), this.clavePropia]);
+    return JSON.stringify([this.cartera?.leido, this.#shaPersonal, this.personalListo, this.tarea?.ultima_corrida, this.importados.map((i) => i.id), this.clavePropia, this.tareaGastos?.ultima_corrida, this.#abiertos.size]);
   }
 
   /** @param {{ path: string, sha: string }[]} archivos @param {boolean} soloCopia */
@@ -116,6 +132,9 @@ class Datos extends EventTarget {
 
     const estado = uno(RUTA_ESTADO);
     if (estado) this.tarea = (await this.#bajar(estado, soloCopia)) ?? this.tarea;
+
+    const estadoGastos = uno(RUTA_ESTADO_GASTOS);
+    if (estadoGastos) this.tareaGastos = (await this.#bajar(estadoGastos, soloCopia)) ?? this.tareaGastos;
 
     const publicada = uno(RUTA_PUBLICA);
     const clave = publicada && (await this.#bajar(publicada, soloCopia));
@@ -144,12 +163,16 @@ class Datos extends EventTarget {
     /** @type {Importado[]} */
     const importados = [];
     for (const archivo of archivos.filter((a) => a.path.startsWith("importado/"))) {
-      const sobre = await this.#bajar(archivo, soloCopia);
-      if (!sobre || sobre.para !== this.#huella) continue;
-      const contenido = await abrir(privada, sobre, archivo.path.replace(/\.json$/, ""));
-      if (Array.isArray(contenido.dinero)) importados.push({ id: `${archivo.path}@${archivo.sha.slice(0, 8)}`, ...contenido });
+      const contenido = await this.#abrir(archivo, soloCopia);
+      if (Array.isArray(contenido?.dinero)) importados.push({ id: `${archivo.path}@${archivo.sha.slice(0, 8)}`, ...contenido });
+      if (Array.isArray(contenido?.meses)) this.recibos = Object.fromEntries(contenido.meses.map((/** @type {any} */ m) => [String(m.mes), Number(m.monto)]));
     }
     this.importados = importados;
+
+    /** @type {import("./cuentas-gastos.js").Mes[]} */
+    const gastos = [];
+    for (const archivo of archivos.filter((a) => /^gastos\/\d{4}\.json$/.test(a.path))) gastos.push(...((await this.#abrir(archivo, soloCopia))?.meses ?? []));
+    if (gastos.length) this.gastos = gastos.sort((a, b) => (a.mes < b.mes ? -1 : 1));
     if (this.#firma() !== antes) this.avisar();
   }
 

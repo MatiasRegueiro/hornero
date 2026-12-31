@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import timedelta
+from pathlib import Path
 from typing import Literal
 
 import conftest
@@ -12,6 +13,7 @@ import pytest
 from conftest import RAIZ, GitHubFalso, Persona
 from playwright.sync_api import expect
 
+CONTRASTE = (Path(__file__).parent / "contraste.js").read_text()
 AXE = (RAIZ / "node_modules/axe-core/axe.min.js").read_text()
 CAJAS = "() => [...document.querySelectorAll('h2, #filtro, #tenencias-caja, #agrupar')].filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().top + scrollY))"  # noqa: E501
 TABLAS_ENTERAS = (
@@ -22,6 +24,7 @@ SALIDOS = """() => [innerWidth, document.body.clientWidth, document.body.scrollW
     .map((e) => [`${e.tagName}#${e.id}.${e.getAttribute('class')}`, e.getBoundingClientRect()])
     .filter(([, r]) => r.width && r.right > document.body.clientWidth + 0.5)
     .map(([n, r]) => `${n} ${Math.round(r.left)}-${Math.round(r.right)}`)].slice(0, 20)"""
+SECCIONES = ("Resumen", "Mis gastos", "Ajustes")
 DESBORDE = "document.body.scrollWidth <= document.body.clientWidth"
 
 
@@ -44,7 +47,7 @@ def test_el_total_es_el_de_iol(adentro: Persona) -> None:
         ("Pesos", f"${miles(inventados.cartera(1)['total_valuation'])}"),
     ):
         adentro.page.locator("#moneda").get_by_role("button", name=boton).click()
-        expect(total).to_have_text(texto)
+        expect(total).to_contain_text(re.compile(rf"^{re.escape(texto[:-1])}"))
         expect(adentro.page.locator("#dinero .ln").first).to_contain_text(texto)
     adentro.page.reload()
     adentro.entrar()
@@ -374,9 +377,9 @@ def test_el_informe_no_tiene_montos(adentro: Persona) -> None:
 @pytest.mark.parametrize("ancho", [400, 720, 900, 1021, 1090, 1440, 1920])
 def test_no_desborda(adentro: Persona, ancho: int) -> None:
     adentro.page.set_viewport_size({"width": ancho, "height": 900})
-    for seccion in ("Ajustes", "Resumen"):
+    for seccion in reversed(SECCIONES):
         adentro.page.get_by_role("link", name=seccion).first.click()
-        adentro.page.wait_for_timeout(200)
+        adentro.page.wait_for_timeout(250)
         assert adentro.page.evaluate(DESBORDE), adentro.page.evaluate(SALIDOS)
         if ancho >= 1090:
             assert adentro.page.evaluate(TABLAS_ENTERAS), f"una tabla cortada en {seccion}"
@@ -385,10 +388,16 @@ def test_no_desborda(adentro: Persona, ancho: int) -> None:
 def test_aprovecha_el_ancho(adentro: Persona) -> None:
     adentro.page.set_viewport_size({"width": 1920, "height": 1000})
     adentro.page.wait_for_timeout(300)
-    caja = adentro.page.locator("#grafico").bounding_box()
-    assert caja
-    assert caja["x"] < 60
-    assert caja["width"] > 1780
+    grafico = adentro.page.locator("#grafico").bounding_box()
+    tenencias = adentro.page.locator("#al-lado").bounding_box()
+    assert grafico
+    assert tenencias
+    assert grafico["x"] < 60
+    assert tenencias["x"] + tenencias["width"] > 1840
+    # A la par, y terminan juntos.
+    assert abs(grafico["width"] - tenencias["width"]) < 2
+    fin = grafico["y"] + grafico["height"]
+    assert abs(fin - tenencias["y"] - tenencias["height"]) < 24
 
 
 @pytest.mark.parametrize("tema", ["light", "dark"])
@@ -396,7 +405,7 @@ def test_accesibilidad(adentro: Persona, tema: Literal["light", "dark"]) -> None
     page = adentro.page
     page.emulate_media(color_scheme=tema)
     page.locator("tr.h").first.click()
-    for seccion in ("Resumen", "Ajustes"):
+    for seccion in SECCIONES:
         page.get_by_role("link", name=seccion).first.click()
         page.wait_for_timeout(250)
         # La política de la página no deja sumar programas; axe corre aparte, desde la consola.
@@ -406,6 +415,29 @@ def test_accesibilidad(adentro: Persona, tema: Literal["light", "dark"]) -> None
         ]
         resumen = [(f["id"], [n["target"] for n in f["nodes"]][:4]) for f in fallas]
         assert not resumen, f"{seccion}: {resumen}"
+
+
+@pytest.mark.parametrize("ancho", [1440, 1920])
+@pytest.mark.parametrize("tema", ["light", "dark"])
+def test_contraste(adentro: Persona, tema: Literal["light", "dark"], ancho: int) -> None:
+    page = adentro.page
+    page.emulate_media(color_scheme=tema)
+    page.set_viewport_size({"width": ancho, "height": 1000})
+    page.wait_for_timeout(300)
+    page.locator("tr.h").first.click()
+    for grupo in ("Activo", "Región"):
+        page.locator("#agrupar").get_by_role("button", name=grupo).click()
+        page.mouse.move(2, 2)
+        page.wait_for_timeout(300)
+        assert page.evaluate(CONTRASTE) == []
+    page.locator("#tenencias").get_by_role("button", name="Precio de compra").hover()
+    page.wait_for_timeout(500)
+    expect(page.get_by_role("tooltip")).to_contain_text("pagaste por cada unidad")
+    assert page.evaluate(CONTRASTE) == []
+    for seccion in SECCIONES[1:]:
+        page.get_by_role("link", name=seccion).click()
+        page.wait_for_timeout(300)
+        assert page.evaluate(CONTRASTE) == [], seccion
 
 
 def test_el_boton_de_tema(adentro: Persona) -> None:

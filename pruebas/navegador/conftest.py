@@ -77,6 +77,21 @@ class GitHubFalso:
         estado = {"ultima_corrida": paquete["leido"], "resultado": "bien", "controles": controles}
         self.poner("estado.json", estado)
 
+    def leer_gastos(self) -> None:
+        """Lo que deja la tarea de los gastos: un archivo por año, los ingresos y su estado."""
+        for anio, paquete in inventados.gastos().items():
+            contexto = f"gastos/{anio}"
+            sobre = inventados.sellar(self.publica, paquete, contexto)
+            self.poner(f"{contexto}.json", sobre)
+        ingresos = inventados.sellar(self.publica, inventados.ingresos(), "importado/ingresos")
+        self.poner("importado/ingresos.json", ingresos)
+        estado = {
+            "ultima_corrida": inventados.hoy().isoformat(),
+            "resultado": "bien",
+            "controles": {"los consumos suman el total de cada tarjeta": True},
+        }
+        self.poner("estado-gastos.json", estado)
+
     def atender(self, ruta: Route) -> None:
         """Contesta un pedido de la página."""
         pedido = ruta.request
@@ -210,6 +225,7 @@ class Persona:
         """Configurada y con una lectura de la cartera."""
         self.configurar()
         self.github.correr_tarea()
+        self.github.leer_gastos()
         self.page.reload()
         self.entrar()
         expect(self.page.locator("#total")).to_contain_text("USD")

@@ -3,15 +3,16 @@
 // fondo, y los FCI según el tipo que informa IOL (revisado el 31/12/2026).
 // Cada clasificación se puede cambiar desde Tenencias.
 
-/** Clase → [nombre, color]. Los colores están en estilos.css. */
+/** Clase → [nombre, color, qué es]. Los colores están en estilos.css. */
 export const CLASES = {
-  acciones: ["Acciones", "--c1"],
-  oro: ["Oro y materias primas", "--c2"],
-  fijaPesos: ["Renta fija en pesos", "--c4"],
-  fijaDolares: ["Renta fija en dólares", "--c5"],
-  mixta: ["Renta mixta", "--c3"],
-  efectivo: ["Efectivo", "--c6"],
-  otra: ["Sin clasificar", "--c6"],
+  cedears: ["CEDEARs", "--c1", "Acciones y fondos de bolsas del exterior, que se compran en la bolsa argentina. Siguen al dólar. Los de oro van aparte."],
+  acciones: ["Acciones argentinas", "--c7", "Empresas que cotizan en la bolsa argentina, y los fondos que las compran."],
+  oro: ["Oro y materias primas", "--c2", "Oro, plata, petróleo y otros. Se compran con CEDEARs o con fondos."],
+  fijaPesos: ["Renta fija en pesos", "--c4", "Préstamos en pesos al Estado o a empresas: letras, bonos, cauciones y los fondos que los compran."],
+  fijaDolares: ["Renta fija en dólares", "--c5", "Préstamos en dólares al Estado o a empresas: bonos, ON y los fondos que los compran."],
+  mixta: ["Renta mixta", "--c3", "Fondos que mezclan acciones y renta fija."],
+  efectivo: ["Efectivo", "--c6", "Pesos sin invertir en IOL."],
+  otra: ["Sin clasificar", "--c6", "Se puede clasificar desde el detalle de cada tenencia."],
 };
 
 export const REGIONES = {
@@ -29,10 +30,10 @@ export const REGIONES = {
 
 /** @type {[Clase, Region, string][]} */
 const ETF = [
-  ["acciones", "eeuu", "SPY IVV QQQ DIA IWM VIG XLF XLE XLK XLV XLU XLP XLY XLI XLB XLC XLRE SH PSQ TQQQ SPXL ARKK SMH IBB IVW IVE RSP ITA USMV"],
-  ["acciones", "desarrollados", "VEA EFA IEUR EWJ"],
-  ["acciones", "emergentes", "IEMG EEM EWZ FXI INDA EWY ILF MCHI"],
-  ["acciones", "mundo", "ACWI URTH"],
+  ["cedears", "eeuu", "SPY IVV QQQ DIA IWM VIG XLF XLE XLK XLV XLU XLP XLY XLI XLB XLC XLRE SH PSQ TQQQ SPXL ARKK SMH IBB IVW IVE RSP ITA USMV"],
+  ["cedears", "desarrollados", "VEA EFA IEUR EWJ"],
+  ["cedears", "emergentes", "IEMG EEM EWZ FXI INDA EWY ILF MCHI"],
+  ["cedears", "mundo", "ACWI URTH"],
   ["oro", "otra", "GLD SLV GDX USO COPX URA"],
   ["otra", "otra", "IBIT ETHA"],
 ];
@@ -72,7 +73,7 @@ export function clasificar({ simbolo, tipo, moneda }) {
   if (conocida) return conocida;
   const corto = tipoCorto(tipo);
   if (corto === "Acción") return { clase: "acciones", region: "argentina" };
-  if (corto === "CEDEAR") return { clase: "acciones", region: "otra" };
+  if (corto === "CEDEAR") return { clase: "cedears", region: "otra" };
   if (["ON", "Bono", "Letra", "Caución"].includes(corto)) {
     return { clase: moneda === "USD" ? "fijaDolares" : "fijaPesos", region: "argentina" };
   }
@@ -80,4 +81,4 @@ export function clasificar({ simbolo, tipo, moneda }) {
 }
 
 /** En qué moneda queda tu plata: los pesos caen si sube el dólar. @param {Clase} clase */
-export const atadoAlDolar = (clase) => ["acciones", "oro", "fijaDolares"].includes(clase);
+export const atadoAlDolar = (clase) => ["cedears", "oro", "fijaDolares"].includes(clase);

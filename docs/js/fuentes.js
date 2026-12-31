@@ -9,17 +9,17 @@ const PLAZO = 15_000;
 
 /**
  * @typedef {{ fecha: string, valor: number }} Punto
- * @typedef {{ datos: any, leido: number, bien: boolean }} Lectura
+ * @typedef {{ datos: any, leido: number, bien: boolean, version?: number }} Lectura
  */
 
 /** @param {unknown} valor */
 const esPrecio = (valor) => typeof valor === "number" && Number.isFinite(valor) && valor > 0;
 
-/** @param {any} lista @returns {Punto[]} */
-function puntos(lista) {
+/** @param {any} lista @param {number} [meses] Cuánta historia se guarda. @returns {Punto[]} */
+function puntos(lista, meses = 14) {
   const buenos = (Array.isArray(lista) ? lista : []).filter((p) => /^\d{4}-\d\d-\d\d$/.test(p?.fecha) && typeof p.valor === "number" && Number.isFinite(p.valor));
   if (!buenos.length) throw new Error("no trajo datos");
-  const desde = mover(diaDe(), { meses: -14 });
+  const desde = mover(diaDe(), { meses: -meses });
   return buenos.filter((p) => p.fecha >= desde).map(({ fecha, valor }) => ({ fecha, valor }));
 }
 
@@ -62,7 +62,9 @@ export const FUENTES = {
     origen: "ArgentinaDatos",
     url: "https://api.argentinadatos.com/v1/finanzas/indices/inflacion",
     cada: 6 * 3_600_000,
-    leer: puntos,
+    version: 2, // Desde que se guardan cinco años, para Mis gastos.
+    /** @param {any} crudo */
+    leer: (crudo) => puntos(crudo, 60),
     /** @param {Punto[]} datos */
     ultimo: (datos) => datos[datos.length - 1].fecha,
   },
@@ -71,7 +73,8 @@ export const FUENTES = {
     origen: "ArgentinaDatos",
     url: "https://api.argentinadatos.com/v1/finanzas/tasas/depositos30Dias",
     cada: 6 * 3_600_000,
-    leer: puntos,
+    /** @param {any} crudo */
+    leer: (crudo) => puntos(crudo),
     /** @param {Punto[]} datos */
     ultimo: (datos) => datos[datos.length - 1].fecha,
   },
@@ -84,9 +87,9 @@ export const ultimaLectura = (cual) => preferencia(`fuente:${cual}`, null);
 
 /** Pide una fuente. Con `forzar`, aunque se haya leído recién. @param {Fuente} cual @param {boolean} [forzar] @returns {Promise<Lectura | null>} */
 export async function leerFuente(cual, forzar = false) {
-  const fuente = FUENTES[cual];
+  const fuente = /** @type {typeof FUENTES[Fuente] & { version?: number }} */ (FUENTES[cual]);
   const guardada = ultimaLectura(cual);
-  if (!forzar && guardada?.bien && Date.now() - guardada.leido < fuente.cada) return guardada;
+  if (!forzar && guardada?.bien && guardada.version === fuente.version && Date.now() - guardada.leido < fuente.cada) return guardada;
   try {
     const respuesta = await fetch(fuente.url, {
       cache: "no-store",
@@ -95,7 +98,7 @@ export async function leerFuente(cual, forzar = false) {
       signal: AbortSignal.timeout(PLAZO),
     });
     if (!respuesta.ok) throw new Error(`respondió ${respuesta.status}`);
-    const lectura = { datos: fuente.leer(await respuesta.json()), leido: Date.now(), bien: true };
+    const lectura = { datos: fuente.leer(await respuesta.json()), leido: Date.now(), bien: true, version: fuente.version };
     guardarPreferencia(`fuente:${cual}`, lectura);
     anotar(`${fuente.nombre}: bien`);
     return lectura;
