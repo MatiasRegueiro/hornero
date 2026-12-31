@@ -7,7 +7,7 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 
 1. **Nada que opere.** Ni botones ni código que envíe, cancele o valide órdenes, cauciones, suscripciones o rescates. IOL se consulta solo en modo lectura.
 2. **Ninguna clave de IOL** en GitHub, en la página ni en la PC.
-3. **Datos personales, siempre cifrados** y solo en `hornero-datos` (privado).
+3. **Datos personales, siempre cifrados** y solo en `hornero-datos` (privado). Los PDF y planillas originales no se suben a ningún repositorio.
 4. **Nada se presenta como listo sin probarlo.** Lo no probado se marca como «sin probar» en el CHANGELOG.
 5. **Se publica por etapas**, con aprobación de Matías antes de cada publicación.
 6. **Todo gratis.** Si algo se vuelve pago, se avisa antes de reemplazarlo.
@@ -29,7 +29,7 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 
 - **Cartera y movimientos:** tarea programada de Claude con el conector de IOL (solo lectura). Cifra con la clave pública y sube a `hornero-datos`.
 - **Dólar, BCRA e índices:** la página los pide en el momento y un robot de GitHub Actions guarda el valor de cada día.
-- Toda cifra muestra su fuente y su hora. Si una fuente falla, se muestra el último valor con su fecha, nunca un cero ni un valor inventado.
+- Toda cifra tiene su fuente y su hora, en un botón de información o en Ajustes. Si una fuente falla, se muestra el último valor con su fecha, nunca un cero ni un valor inventado.
 
 ## Cuidados con los números
 
@@ -60,6 +60,7 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 - Modo claro y oscuro con las mismas funciones.
 - Subas y bajas: signo y color, nunca solo color.
 - Texto de 16 px; mínimo absoluto, 14 px. Las notas usan todo el ancho.
+- Sin comentarios innecesarios. Lo que haga falta aclarar va en un botón de información.
 - Al filtrar, ordenar u ocultar, nada se mueve. Columnas de ancho fijo y lugar reservado.
 - Tablas: columnas centradas, con los números alineados entre sí. La primera columna va a la izquierda.
 - Listas editables: menú de tres puntos y orden arrastrando, también con las flechas del teclado.
