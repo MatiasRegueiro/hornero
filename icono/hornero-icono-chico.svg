@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Hornero">
+  <title>Hornero</title>
+  <defs><clipPath id="m"><rect width="64" height="64" rx="14"/></clipPath><clipPath id="n"><path d="M5 64V41C5 23 17 12 32 12s27 11 27 29v23Z"/></clipPath></defs>
+  <g clip-path="url(#m)">
+    <rect width="64" height="64" fill="#1B5E76"/>
+    <g clip-path="url(#n)">
+      <rect width="64" height="64" fill="#EDB37C"/>
+      <path d="M0 40C14 37 24 33 34 29S54 22 64 18V64H0Z" fill="#D08A50"/>
+      <path d="M0 54C16 51 26 48 36 45S54 39 64 35V64H0Z" fill="#A9612F"/>
+    </g>
+    <path d="M30 64V46c0-9 5-14 11.500-14S53 37 53 46v18Z" fill="#32180E"/>
+  </g>
+</svg>

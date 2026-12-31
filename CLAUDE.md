@@ -1,0 +1,70 @@
+# Hornero: guía para trabajar en este proyecto
+
+Panel personal de inversiones en `hornero.dev.ar`. **Solo muestra información: nunca opera.**
+Este archivo va en el repositorio público `hornero`: no puede tener montos, tenencias ni otros datos personales.
+
+## Reglas que no se negocian
+
+1. **Nada que opere.** Ni botones ni código que envíe, cancele o valide órdenes, cauciones, suscripciones o rescates. IOL se consulta solo en modo lectura.
+2. **Ninguna clave de IOL** en GitHub, en la página ni en la PC.
+3. **Datos personales, siempre cifrados** y solo en `hornero-datos` (privado).
+4. **Nada se presenta como listo sin probarlo.** Lo no probado se marca como «sin probar» en el CHANGELOG.
+5. **Se publica por etapas**, con aprobación de Matías antes de cada publicación.
+6. **Todo gratis.** Si algo se vuelve pago, se avisa antes de reemplazarlo.
+
+## Antes de cada actualización
+
+1. Leer `NOTAS.md` en `hornero-datos`: ahí están los pedidos pendientes.
+2. Revisar los issues abiertos de `hornero`.
+3. Al terminar: actualizar `CHANGELOG.md` y mover las notas resueltas a «Hechas».
+
+## Repositorios
+
+| Repo | Visibilidad | Contenido |
+|---|---|---|
+| `hornero` | público | la página (`docs/`), herramientas, pruebas, `CLAUDE.md`, `CHANGELOG.md` |
+| `hornero-datos` | privado | datos cifrados, datos públicos de mercado, `NOTAS.md`, `PLAN.md`, notas de los libros |
+
+## De dónde salen los datos
+
+- **Cartera y movimientos:** tarea programada de Claude con el conector de IOL (solo lectura). Cifra con la clave pública y sube a `hornero-datos`.
+- **Dólar, BCRA e índices:** la página los pide en el momento y un robot de GitHub Actions guarda el valor de cada día.
+- Toda cifra muestra su fuente y su hora. Si una fuente falla, se muestra el último valor con su fecha, nunca un cero ni un valor inventado.
+
+## Cuidados con los números
+
+- **Cambios de ratio:** IOL no ajusta los precios históricos. Ejemplo comprobado: SPY pasó de 20:1 a 60:1 el 29/05/2026. Usar la tabla de ratios y controlar que `precio en EE.UU. × CCL ÷ precio en pesos` dé el ratio.
+- **Aportes no son ganancia:** el rendimiento se calcula ponderado por tiempo (TWR) y se compara con el que informa IOL.
+- **Moneda:** guardar el valor original y el tipo de cambio usado. Nunca convertir con el dólar de otro día.
+- **Tres dólares distintos:** oficial (bancos), MEP y CCL (bolsa) y digital (ARQ). No mezclarlos en un mismo promedio.
+- **Metas:** cada tenencia pertenece a una sola meta. Los porcentajes se calculan dentro de la meta.
+- **Tickers:** `SPY`, `SPYD` y `SPY US$` son el mismo activo.
+- **Comisiones:** los porcentajes van en un archivo de configuración con fecha, no en el código.
+- La suma de las posiciones más el efectivo tiene que dar el total que informa IOL. Si no da, se avisa en Diagnóstico.
+
+## Código
+
+- **Página:** HTML, CSS y JavaScript modernos, sin framework. Tipos revisados con `tsc --checkJs`. Prohibido `innerHTML`.
+- **Dependencias:** las mínimas, con versión fija y servidas desde el propio sitio. Nada desde un CDN.
+- **Python:** siempre con `uv` (`uv sync --locked`, `uv run`, `uvx`). Nunca `pip`. Estilo PEP 8, docstrings PEP 257, tipos en todo, configuración en `pyproject.toml`. `ruff` para formato y revisión.
+- **Rust:** no se usa en el proyecto (ver PLAN.md). Se reconsidera si aparece un cálculo que tarde más de 100 ms.
+- **Licencias:** respetar y listar la de cada biblioteca y fuente. Wealthfolio y otros proyectos AGPL sirven de inspiración; no se copia su código.
+- **GitHub Actions:** acciones fijadas por hash y permisos mínimos.
+
+## Interfaz
+
+- Español rioplatense, de vos. Frases cortas.
+- Horas en formato de 24 h, zona `America/Argentina/Buenos_Aires`. Números con formato `es-AR`.
+- Pensada para PC de escritorio; en pantallas chicas tiene que leerse, no más.
+- Cada sección empieza con su respuesta en la franja azul; abajo van los detalles.
+- Modo claro y oscuro con las mismas funciones.
+- Subas y bajas: signo y color, nunca solo color.
+- Texto de 16 px; mínimo absoluto, 14 px.
+- Animaciones de 120 a 200 ms, solo como respuesta a una acción. Ninguna si el sistema pide menos movimiento.
+
+## Pruebas
+
+- Cálculos: pruebas unitarias con casos hechos a mano y contraste con los valores de IOL.
+- Página: Playwright en Chrome, Firefox y Safari (WebKit), en claro y oscuro.
+- Seguridad: que ningún monto aparezca sin cifrar en los repos, en los registros ni en la consola.
+- Antes de publicar: probar una por una las funciones existentes, no solo la que cambió.

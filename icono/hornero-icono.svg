@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Hornero">
+  <title>Hornero</title>
+  <defs>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0E3F53"/><stop offset="1" stop-color="#3488A0"/>
+    </linearGradient>
+    <clipPath id="marco"><rect width="1024" height="1024" rx="228"/></clipPath>
+    <clipPath id="nido"><path id="domo" d="M104 1024V868C104 640 278 492 512 492s408 148 408 376v156Z"/></clipPath>
+  </defs>
+  <g clip-path="url(#marco)">
+    <rect width="1024" height="1024" fill="url(#cielo)"/>
+    <!-- el nido: capas de barro que suben, como un gráfico de áreas apiladas -->
+    <g clip-path="url(#nido)">
+      <rect x="90" y="480" width="844" height="560" fill="#E8AC74"/>
+      <path d="M90 742C200 716 270 736 372 690S560 640 660 612 860 570 934 540V1040H90Z" fill="#D48E54"/>
+      <path d="M90 858C200 838 290 850 392 812S580 772 690 744 870 712 934 690V1040H90Z" fill="#BC7242"/>
+      <path d="M90 962C210 946 310 956 412 926S600 896 710 876 870 852 934 838V1040H90Z" fill="#9D5930"/>
+    </g>
+    <!-- la entrada, con la pared interior que tuerce -->
+    <path d="M540 1024V848c0-98 58-166 138-166s138 68 138 166v176Z" fill="#6B391F"/>
+    <path d="M606 1024V862c0-84 30-146 98-176 66 12 112 74 112 162v176Z" fill="#32180E"/>
+    <!-- el hornero -->
+    <g transform="translate(236 118) scale(1.26)">
+      <path d="M196 268l-9 42M232 262l5 42M187 310l-15 6M187 310l14 5M237 304l-13 8M237 304l16 5" stroke="#2B1A12" stroke-width="9" stroke-linecap="round" fill="none"/>
+      <path d="M312 82c24 0 46 9 62 25-19-5-42-4-62-3Z" fill="#2B1A12"/>
+      <path d="M318 88C308 52 274 36 242 44 208 52 192 82 178 108 152 134 110 154 86 186L6 214l8 30 80-6c24 30 72 44 114 38 56-8 94-46 100-94 3-28-4-46-2-62 4-8 12-14 12-32Z" fill="#A9501F"/>
+      <path d="M314 105c-2 7-7 13-8 17-2 16 5 34 2 62-6 48-44 86-100 94-12 2-26 1-40-1 50-14 80-46 90-92 7-34 4-64 25-81 9-6 20-3 31 1Z" fill="#F6E1C6"/>
+      <path d="M206 136c-42 18-96 48-124 90 52 14 116 4 138-32 13-22 7-46-14-58Z" fill="#7A3415"/>
+      <path d="M118 208c34 2 66-6 86-24" stroke="#D98A4E" stroke-width="9" stroke-linecap="round" fill="none"/>
+      <path d="M254 71c16-8 36-7 52 1" stroke="#E9B584" stroke-width="7" stroke-linecap="round" fill="none"/>
+      <circle cx="283" cy="87" r="10" fill="#1C100B"/><circle cx="286.500" cy="83.500" r="3.200" fill="#fff"/>
+    </g>
+  </g>
+</svg>
