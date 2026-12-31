@@ -23,7 +23,7 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 | Repo | Visibilidad | Contenido |
 |---|---|---|
 | `hornero` | público | la página (`docs/`), herramientas, pruebas, `CLAUDE.md`, `CHANGELOG.md` |
-| `hornero-datos` | privado | datos cifrados, datos públicos de mercado, `NOTAS.md`, `PLAN.md`, notas de los libros |
+| `hornero-datos` | privado | datos cifrados, datos públicos de mercado, maqueta, `NOTAS.md`, `PLAN.md`, notas de los libros |
 
 ## De dónde salen los datos
 
@@ -60,6 +60,10 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 - Modo claro y oscuro con las mismas funciones.
 - Subas y bajas: signo y color, nunca solo color.
 - Texto de 16 px; mínimo absoluto, 14 px. Las notas usan todo el ancho.
+- Al filtrar, ordenar u ocultar, nada se mueve. Columnas de ancho fijo y lugar reservado.
+- Tablas: columnas centradas, con los números alineados entre sí. La primera columna va a la izquierda.
+- Listas editables: menú de tres puntos y orden arrastrando, también con las flechas del teclado.
+- Todo monto convertido aclara qué dólar usa, su valor y su fecha.
 - Gráficos: nunca dos ejes superpuestos. Si hay dos medidas, dos paneles con la misma línea de tiempo.
 - Cada norma citada lleva enlace oficial y fecha de revisión.
 - Animaciones de 120 a 200 ms, solo como respuesta a una acción. Ninguna si el sistema pide menos movimiento.
