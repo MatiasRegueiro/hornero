@@ -17,7 +17,8 @@ CAJAS = """() => [...document.querySelectorAll('h2, .lista-mes, #anios-tabla')]
 def ingresos(persona: Persona) -> Persona:
     """En Mis ingresos, con datos inventados."""
     persona.con_datos()
-    persona.page.locator("#secciones").get_by_role("link", name="Mis ingresos").click()
+    persona.ir("Mis ingresos")
+    expect(persona.page.locator("#ingresos-titulo")).to_be_visible()
     return persona
 
 

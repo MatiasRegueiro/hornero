@@ -230,6 +230,12 @@ class Persona:
         self.entrar()
         expect(self.page.locator("#total")).to_contain_text("USD")
 
+    def ir(self, seccion: str) -> None:
+        """Abre una sección y espera a que termine de entrar."""
+        self.page.locator("#secciones").get_by_role("link", name=seccion).click()
+        expect(self.page.locator(".sky .page.on h1").first).to_be_visible()
+        self.page.wait_for_function("() => document.getAnimations().length === 0")
+
     def entrar(self, frase: str = FRASE) -> None:
         self.page.locator("[name=frase]").fill(frase)
         self.boton("Entrar").click()
