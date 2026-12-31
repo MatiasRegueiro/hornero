@@ -23,7 +23,7 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 | Repo | Visibilidad | Contenido |
 |---|---|---|
 | `hornero` | público | la página (`docs/`), herramientas, pruebas, `CLAUDE.md`, `CHANGELOG.md` |
-| `hornero-datos` | privado | datos cifrados, datos públicos de mercado, maqueta, `NOTAS.md`, `PLAN.md`, notas de los libros |
+| `hornero-datos` | privado | datos cifrados, la tarea que lee IOL (`tarea/`), datos públicos de mercado, maqueta, `NOTAS.md`, `PLAN.md`, notas de los libros |
 
 ## De dónde salen los datos
 
@@ -41,6 +41,16 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 - **Tickers:** `SPY`, `SPYD` y `SPY US$` son el mismo activo.
 - **Comisiones:** los porcentajes van en un archivo de configuración con fecha, no en el código.
 - La suma de las posiciones más el efectivo tiene que dar el total que informa IOL. Si no da, se avisa en Diagnóstico.
+
+## Archivos de `hornero-datos`
+
+| Archivo | Quién escribe | Cómo está cifrado |
+|---|---|---|
+| `cartera/AAAA-MM-DD.json` | la tarea | sellado con la clave pública |
+| `importado/*.json` | Claude, con `tarea/sellar.py` | sellado con la clave pública; la página pregunta antes de sumarlo |
+| `personal.json` | la página | con una clave que sale de la privada |
+| `tarea/clave-publica.json` | la página, al crear el acceso | es pública |
+| `estado.json` | la tarea | sin cifrar y sin montos |
 
 ## Código
 
@@ -70,6 +80,10 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 - Animaciones de 120 a 200 ms, solo como respuesta a una acción. Ninguna si el sistema pide menos movimiento.
 
 ## Pruebas
+
+- Comandos en `README.md`. Todo corre también en GitHub Actions, en Chrome, Firefox y Safari, y deja las capturas como archivos del flujo.
+- Los datos de prueba son inventados y no pueden parecerse a las tenencias reales.
+- Cada error que se encuentra lleva una prueba que falle sin el arreglo.
 
 - Cálculos: pruebas unitarias con casos hechos a mano y contraste con los valores de IOL.
 - Página: Playwright en Chrome, Firefox y Safari (WebKit), en claro y oscuro.

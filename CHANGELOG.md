@@ -23,14 +23,21 @@ Primera versión de la página real, en `hornero.dev.ar`. Etapa 2 del plan, con 
 - La línea punteada del gráfico es el saldo inicial más los aportes del período.
 
 ### Probado
-- 20 pruebas de cálculos y cifrado, y 45 de uso en Chrome con un GitHub simulado: configurar, entrar, bloquear, recuperar con el kit, Windows Hello simulado, cambiar la frase, cargar, ordenar y borrar montos, actualizar, y qué pasa si GitHub o una fuente fallan.
+- 20 pruebas de cálculos y cifrado, y 49 de uso en Chrome, Firefox y Safari con un GitHub simulado: configurar, entrar, bloquear, recuperar con el kit, Windows Hello simulado, cambiar la frase, cargar, ordenar y borrar montos, actualizar, y qué pasa si GitHub o una fuente fallan.
 - Con datos reales, sin subirlos: el total coincide con IOL en las tres monedas, y el rendimiento en pesos y en dólares también.
 - Que no quede ningún monto, frase ni permiso sin cifrar en el navegador ni en GitHub.
 - Que nada se mueva al filtrar, ordenar o agrupar.
 - Capturas de todas las pantallas en claro y oscuro, a 1090 y 1440 px. Sin desbordes desde 400 px.
 - Accesibilidad con axe, en claro y oscuro, sin fallas.
 
+### Corregido
+- Un guardado en segundo plano cortaba el arrastre de una fila.
+- La fila de IOL en «Todo mi dinero» no daba igual que el total, porque convertía de vuelta desde pesos.
+- En Safari, la tabla de rendimientos se salía de la pantalla a 400 px.
+- El nombre de la base del navegador podía chocar con otra que ya existiera.
+
 ### Sin probar
+- El acceso real, de punta a punta, con el permiso de GitHub.
 - Windows Hello en una compu real.
 - El botón «Actualizar ahora» con la tarea real de Claude.
 - La columna «Hoy» con el mercado abierto. El 31/12 IOL informa 0% en todo.
