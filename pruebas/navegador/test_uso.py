@@ -17,7 +17,7 @@ CAJAS = "() => [...document.querySelectorAll('h2, #filtro, #tenencias-caja, #agr
 TABLAS_ENTERAS = (
     "() => [...document.querySelectorAll('.scroll')].every((e) => e.scrollWidth <= e.clientWidth)"
 )
-DESBORDE = "document.documentElement.scrollWidth <= document.documentElement.clientWidth"
+DESBORDE = "document.body.scrollWidth <= document.body.clientWidth"
 
 
 @pytest.fixture

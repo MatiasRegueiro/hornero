@@ -283,11 +283,15 @@ dd { margin: 0 }
 @media (max-width: 720px) { .hide-s { display: none } .top { gap: 12px } .tabs a { padding: 0 9px } }
 @media (max-width: 620px) {
   .brand { font-size: 0; gap: 0 }
+  .top { gap: 8px }
+  .tools { gap: 0 }
+  .ib { min-width: 36px; padding: 0 8px }
   .pie, dialog .row { grid-template-columns: minmax(0, 1fr) }
   .pie svg { max-width: 240px; margin: auto }
   .rt { table-layout: auto }
   .rt col { width: auto !important }
-  .rt th, .rt td { padding-left: 12px }
+  .rt th, .rt td { padding-left: 8px }
+  .rt th { white-space: normal; vertical-align: bottom }
   .rt td { font-size: 16px }
   .rt td:first-child { font-size: 14px; white-space: normal }
   .sky .seg { flex-wrap: wrap }

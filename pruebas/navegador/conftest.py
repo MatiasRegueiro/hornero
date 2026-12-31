@@ -19,6 +19,7 @@ import pytest
 from playwright.sync_api import (
     Browser,
     BrowserContext,
+    ConsoleMessage,
     Page,
     Playwright,
     Route,
@@ -162,11 +163,14 @@ class Persona:
         self.page, self.github, self.direccion, self.bajadas = page, github, direccion, bajadas
         self.errores: list[str] = []
         self.afuera: list[str] = []
-        page.on(
-            "console",
-            lambda m: self.errores.append(m.text) if m.type in {"error", "warning"} else None,
-        )
+        page.on("console", self.anotar)
         page.on("pageerror", lambda e: self.errores.append(str(e)))
+
+    def anotar(self, mensaje: ConsoleMessage) -> None:
+        # Un aviso propio de Firefox al recargar con Playwright; no viene de la página.
+        propio = "execution of microtasks" in mensaje.text
+        if mensaje.type in {"error", "warning"} and not propio:
+            self.errores.append(mensaje.text)
 
     def abrir(self, seccion: str = "") -> None:
         self.page.goto(f"{self.direccion}/{seccion}")
