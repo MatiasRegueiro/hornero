@@ -7,7 +7,7 @@ import { datos } from "./datos.js";
 import { $, h, llenar } from "./dom.js";
 import { generarFrase, MINIMO, problemaDeFrase } from "./frase.js";
 import { enlaceDelPermiso, ErrorDePermiso, GitHub, revisarPermiso } from "./github.js";
-import { crearHello, hayHello, secretoDeHello } from "./hello.js";
+import { crearHello, descartarHello, hayGestor, hayHello, secretoDeHello } from "./hello.js";
 import { descargar } from "./piezas.js";
 import { guardarPreferencia, preferencia } from "./preferencias.js";
 import { anotar } from "./registro.js";
@@ -101,8 +101,13 @@ export async function activarHello(frase) {
   guardado.hello = hello;
 }
 
+/** Qué hacer si un gestor de contraseñas se adelanta a Windows. */
+export const avisoDeGestor = () =>
+  (hayGestor() ? ` Si se abre tu gestor de contraseñas en lugar de Windows, sumá ${location.hostname} a sus dominios excluidos y recargá la página.` : "");
+
 export async function quitarHello() {
   await almacen.borrar("acceso", "hello");
+  if (guardado.hello) await descartarHello(guardado.hello.credencial.id);
   guardado.hello = null;
 }
 
@@ -166,6 +171,7 @@ async function entrarConClave(pkcs8, publica) {
 /** @param {() => void} entrar */
 export async function empezar(entrar) {
   alEntrar = entrar;
+  await almacen.limpiarRestos();
   try {
     const [boveda, dispositivo, hello] = await Promise.all(["boveda", "dispositivo", "hello"].map((clave) => almacen.leer("acceso", clave)));
     Object.assign(guardado, { boveda: boveda ?? null, dispositivo: dispositivo ?? null, hello: hello ?? null });
@@ -348,7 +354,7 @@ async function pasoHello(nuevo, token) {
   const entrar = () => terminar(nuevo.par.pkcs8, nuevo.boveda.publica, token);
   if (!(await hayHello())) return entrar();
   pantalla("¿Querés entrar con Windows Hello?", formulario([
-    h("p", null, "En esta compu vas a poder usar el PIN, la huella o la cara en lugar de la frase. La frase sigue sirviendo siempre."),
+    h("p", null, "En esta compu vas a poder usar el PIN, la huella o la cara en lugar de la frase. La frase sigue sirviendo siempre.", avisoDeGestor()),
   ], "Activar", async () => {
     const { credencial, secreto } = await crearHello();
     const { publica } = nuevo.boveda;

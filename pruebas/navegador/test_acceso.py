@@ -38,19 +38,53 @@ def test_configurar_entrar_y_bloquear(persona: Persona, github: GitHubFalso) -> 
     assert persona.errores == []
 
 
-def test_otra_base_con_nombre_parecido_no_molesta(persona: Persona) -> None:
-    persona.page.context.route(
-        "**/vacia.html", lambda r: r.fulfill(body="", content_type="text/html")
-    )
+RESTOS = """async () => {
+  const bases = indexedDB.databases ? (await indexedDB.databases()).map((b) => b.name) : [];
+  return [...bases, ...Object.keys(localStorage), ...(await caches.keys())];
+}"""
+
+
+def test_borra_lo_que_dejo_la_pagina_anterior(persona: Persona) -> None:
+    contexto = persona.page.context
+    contexto.route("**/vacia.html", lambda r: r.fulfill(body="", content_type="text/html"))
     persona.abrir("vacia.html")
     persona.page.evaluate(
-        """() => new Promise((ok) => {
-          const pedido = indexedDB.open("hornero", 1);
-          pedido.onupgradeneeded = () => pedido.result.createObjectStore("claves");
-          pedido.onsuccess = () => { pedido.result.close(); ok(); };
-        })"""
+        """async () => {
+          await new Promise((ok) => {
+            const pedido = indexedDB.open("hornero", 1);
+            pedido.onupgradeneeded = () => pedido.result.createObjectStore("claves");
+            pedido.onsuccess = () => { pedido.result.close(); ok(); };
+          });
+          localStorage.setItem("hornero:sesion", "vieja");
+          localStorage.setItem("hornero:tema", '"dark"');
+          await caches.open("hornero-v1");
+        }"""
     )
     persona.configurar()
+    restos = persona.page.evaluate(RESTOS)
+    assert "hornero" not in restos
+    assert "hornero:sesion" not in restos
+    assert "hornero-v1" not in restos
+    assert "hornero:tema" in restos  # Lo que sí se usa queda.
+
+
+@pytest.mark.parametrize("ancho", [1440, 1920])
+def test_los_textos_del_acceso_entran_en_un_renglon(persona: Persona, ancho: int) -> None:
+    persona.page.set_viewport_size({"width": ancho, "height": 900})
+    altos: dict[str, float] = {}
+
+    def medir(paso: str) -> None:
+        altos[paso] = persona.page.evaluate(
+            """() => Math.max(...[...document.querySelectorAll('#acceso :is(h1, p, li)')]
+              .filter((e) => e.offsetHeight && !e.matches('.generada'))
+              .map((e) => e.offsetHeight / parseFloat(getComputedStyle(e).lineHeight)))"""
+        )
+
+    persona.abrir()
+    persona.boton("Empezar").wait_for()
+    medir("inicio")
+    persona.configurar(medir)
+    assert all(alto < 1.5 for alto in altos.values()), altos
 
 
 def test_nada_privado_queda_sin_cifrar_en_el_navegador(
@@ -228,8 +262,12 @@ def test_desvincular_borra_todo(persona: Persona) -> None:
     assert "vector" not in persona.page.evaluate(VOLCAR)
 
 
-@pytest.mark.skipif(conftest.MOTOR != "chromium", reason="El autenticador simulado es de Chrome")
-def test_windows_hello(persona: Persona) -> None:
+SOLO_CHROME = pytest.mark.skipif(
+    conftest.MOTOR != "chromium", reason="El autenticador simulado es de Chrome"
+)
+
+
+def simular_hello(persona: Persona, *, con_secreto: bool = True) -> None:
     sesion = persona.page.context.new_cdp_session(persona.page)
     sesion.send("WebAuthn.enable")
     opciones = {
@@ -238,16 +276,24 @@ def test_windows_hello(persona: Persona) -> None:
         "transport": "internal",
         "hasResidentKey": True,
         "hasUserVerification": True,
-        "hasPrf": True,
+        "hasPrf": con_secreto,
         "isUserVerified": True,
         "automaticPresenceSimulation": True,
     }
     sesion.send("WebAuthn.addVirtualAuthenticator", {"options": opciones})
-    persona.abrir()
+
+
+def llegar_a_hello(persona: Persona) -> None:
     llegar_al_permiso(persona)
     persona.page.locator("[name=permiso]").fill(PERMISO)
     persona.boton("Terminar").click()
     persona.boton("Activar").click()
+
+
+@SOLO_CHROME
+def test_windows_hello(persona: Persona) -> None:
+    simular_hello(persona)
+    llegar_a_hello(persona)
     expect(persona.page.locator("html.adentro")).to_be_attached()
     persona.boton("Bloquear").click()
     persona.boton("Usar Windows Hello").click()
@@ -255,6 +301,44 @@ def test_windows_hello(persona: Persona) -> None:
     persona.page.get_by_role("link", name="Ajustes").click()
     persona.boton("Desactivar").click()
     expect(persona.boton("Activar")).to_be_visible()
+
+
+@SOLO_CHROME
+def test_hello_que_no_entrega_el_secreto(persona: Persona) -> None:
+    simular_hello(persona, con_secreto=False)
+    llegar_a_hello(persona)
+    expect(persona.page.get_by_role("alert")).to_contain_text("elegí este dispositivo")
+    persona.boton("Ahora no").click()
+    expect(persona.page.locator("html.adentro")).to_be_attached()
+
+
+# Lo mismo que hace la extensión de Bitwarden: se queda con el pedido y no entrega el secreto.
+BITWARDEN = """
+  navigator.credentials.create = async () => ({
+    rawId: new Uint8Array(16).buffer,
+    getClientExtensionResults: () => ({}),
+    response: { getAuthenticatorData: () => {
+      const datos = new Uint8Array(100);
+      const id = "d548826e79b4db40a3d811116f7e8349".match(/../g).map((x) => parseInt(x, 16));
+      datos.set(id, 37);
+      return datos.buffer;
+    } },
+  });
+"""
+
+
+@SOLO_CHROME
+def test_si_bitwarden_se_adelanta_lo_explica(persona: Persona) -> None:
+    simular_hello(persona)
+    persona.page.add_init_script(BITWARDEN)
+    llegar_al_permiso(persona)
+    persona.page.locator("[name=permiso]").fill(PERMISO)
+    persona.boton("Terminar").click()
+    expect(persona.page.locator("#acceso")).to_contain_text("dominios excluidos")
+    persona.boton("Activar").click()
+    aviso = persona.page.get_by_role("alert")
+    expect(aviso).to_contain_text("La clave la guardó Bitwarden y no Windows")
+    expect(aviso).to_contain_text("localhost")
 
 
 def test_no_funciona_en_otra_direccion(persona: Persona) -> None:

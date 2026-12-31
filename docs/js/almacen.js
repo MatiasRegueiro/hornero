@@ -45,3 +45,21 @@ export const borrar = (almacen, clave) => con(almacen, "readwrite", (a) => a.del
 export async function olvidarTodo() {
   for (const almacen of ALMACENES) await con(almacen, "readwrite", (a) => a.clear());
 }
+
+const PROPIAS = /^hornero:(tema|moneda|ocultar|bloqueo|fuente:\w+)$/;
+
+/**
+ * Borra lo que dejó en este navegador la página que hubo antes en hornero.dev.ar:
+ * su base, sus preferencias, sus copias y su programa de fondo. Nada de eso se usa.
+ */
+export async function limpiarRestos() {
+  try {
+    indexedDB.deleteDatabase("hornero"); // No hace falta esperarla.
+    for (const clave of Object.keys(localStorage)) if (!PROPIAS.test(clave)) localStorage.removeItem(clave);
+    sessionStorage.clear();
+    for (const registro of (await navigator.serviceWorker?.getRegistrations()) ?? []) await registro.unregister();
+    for (const copia of (await globalThis.caches?.keys()) ?? []) await caches.delete(copia);
+  } catch {
+    // Sin permiso para mirar, tampoco molestan.
+  }
+}

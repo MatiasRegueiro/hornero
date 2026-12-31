@@ -2,6 +2,25 @@
 
 Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agregó, qué se corrigió, qué está probado y qué limitaciones se conocen.
 
+## 0.1.1 (31/12/2026)
+
+### Cambiado
+- Márgenes más chicos: la página usa hasta 1840 px de ancho. En pantallas anchas los gráficos son más altos.
+- Los textos del acceso entran en un renglón a 1440 y 1920 px.
+
+### Corregido
+- Windows Hello decía que el problema era la versión de Windows. Ahora detecta si un gestor de contraseñas se quedó con el pedido y explica cómo excluir el sitio.
+- Al abrir, la página borra lo que haya dejado en el navegador la versión anterior del sitio.
+
+### Probado
+- 20 pruebas de cálculos y cifrado, y 55 de uso en Chrome. En Firefox y Safari corren las mismas, salvo las de Windows Hello.
+- Windows Hello simulado en tres casos: funciona, no entrega el secreto y Bitwarden se adelanta.
+- Capturas de todas las pantallas en claro y oscuro, a 1090, 1440 y 1920 px.
+
+### Sin probar
+- Windows Hello en una compu real, con el sitio excluido en Bitwarden.
+- El botón «Actualizar ahora» con la tarea real de Claude.
+
 ## 0.1.0 (31/12/2026)
 
 Primera versión de la página real, en `hornero.dev.ar`. Etapa 2 del plan, con buena parte de la 3.

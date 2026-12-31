@@ -69,6 +69,7 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 - Cada sección empieza con su respuesta en la franja azul; abajo van los detalles.
 - Modo claro y oscuro con las mismas funciones.
 - Subas y bajas: signo y color, nunca solo color.
+- Márgenes chicos: el contenido usa hasta 1840 px. Los textos cortos van en un renglón, sin ancho máximo.
 - Texto de 16 px; mínimo absoluto, 14 px. Las notas usan todo el ancho.
 - Sin comentarios innecesarios. Lo que haga falta aclarar va en un botón de información.
 - Al filtrar, ordenar u ocultar, nada se mueve. Columnas de ancho fijo y lugar reservado.
@@ -88,5 +89,5 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 - Cálculos: pruebas unitarias con casos hechos a mano y contraste con los valores de IOL.
 - Página: Playwright en Chrome, Firefox y Safari (WebKit), en claro y oscuro.
 - Seguridad: que ningún monto aparezca sin cifrar en los repos, en los registros ni en la consola.
-- En cada cambio visual: capturas de todas las secciones, en claro y oscuro, a 1090 y 1440 px, y mirarlas.
+- En cada cambio visual: capturas de todas las secciones, en claro y oscuro, a 1090, 1440 y 1920 px, y mirarlas.
 - Antes de publicar: probar una por una las funciones existentes, no solo la que cambió.

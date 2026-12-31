@@ -64,7 +64,7 @@ const PEDIR_FRASE = { clave: "frase", nombre: "Tu frase", tipo: "password", auto
 
 function activarHello() {
   preguntar({
-    titulo: "Activar Windows Hello", texto: "Después de tu frase, Windows te va a pedir el PIN, la huella o la cara.", campos: [[PEDIR_FRASE]], ok: "Seguir",
+    titulo: "Activar Windows Hello", texto: `Después de tu frase, Windows te va a pedir el PIN, la huella o la cara.${acceso.avisoDeGestor()}`, campos: [[PEDIR_FRASE]], ok: "Seguir",
     async guardar({ frase }) {
       await acceso.activarHello(frase);
       avisar("Windows Hello quedó activado.");

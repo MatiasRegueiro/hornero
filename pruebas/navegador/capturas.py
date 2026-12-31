@@ -13,7 +13,7 @@ import conftest
 import inventados
 from playwright.sync_api import Page, sync_playwright
 
-ANCHOS = (1090, 1440)
+ANCHOS = (1090, 1440, 1920)
 DESBORDE = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
 
 

@@ -10,7 +10,8 @@
   --c1: light-dark(#0f6b9c, #38abd9); --c2: light-dark(#c68704, #ce9104); --c3: light-dark(#9a73cb, #936cc9);
   --c4: light-dark(#9b4526, #ba4819); --c5: light-dark(#239b74, #268d67); --c6: light-dark(#7a8c94, #7f939c);
   --ease: cubic-bezier(.3, .7, .2, 1);
-  --g: max(16px, calc((100vw - 1240px) / 2));
+  /* Márgenes: 16 px en pantallas chicas, unos 50 en 1920 y tope de 1840 de contenido. */
+  --g: max(clamp(16px, calc(4vw - 26px), 56px), calc((100vw - 1840px) / 2));
 }
 :root[data-theme=light] { color-scheme: light }
 :root[data-theme=dark] { color-scheme: dark }
@@ -86,7 +87,7 @@ html[data-ajena] body > .ajena { display: block !important; max-width: 40em; mar
 .toast.on { opacity: 1; transform: none }
 
 .ans { display: grid; gap: 22px; padding: 20px 0 0 }
-.ans h1:not(.rotulo), .acceso h1 { font-size: clamp(26px, 3.3vw, 42px); line-height: 1.1; font-weight: 600; letter-spacing: -.01em; text-wrap: balance }
+.ans h1:not(.rotulo), .acceso h1 { font-size: clamp(26px, 3.3vw, 42px); line-height: 1.1; font-weight: 600; letter-spacing: -.01em }
 .ans.pad, .pad { padding-bottom: 32px }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 24px 40px }
 .rotulo { font-size: 16px; font-weight: 400; line-height: 1.5 }
@@ -108,8 +109,9 @@ html[data-ajena] body > .ajena { display: block !important; max-width: 40em; mar
 
 .plot { position: relative }
 .plot svg { display: block; width: 100%; touch-action: pan-y }
-#panel-valor { height: 214px; margin-top: 8px }
-#panel-rendimiento { height: 196px; margin-bottom: 12px }
+/* El alto lo pone grafico.js según el ancho. */
+#panel-valor { min-height: 214px; margin-top: 8px }
+#panel-rendimiento { min-height: 196px; margin-bottom: 12px }
 .plot text { fill: #d5e6ec; font-size: 14px }
 .ph { display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; min-height: 34px; font-size: 14px; color: #e2eef2 }
 .ph b { font-size: 16px; color: #fff }
@@ -131,7 +133,7 @@ html[data-ajena] body > .ajena { display: block !important; max-width: 40em; mar
 .inf:hover::after, .inf:focus::after { content: attr(data-inf) }
 
 /* ---- acceso ---- */
-.acceso { min-height: calc(100vh - 64px); padding: 7vh 0 60px; display: grid; align-content: start; gap: 18px; max-width: 620px }
+.acceso { min-height: calc(100vh - 64px); padding: 7vh 0 60px; display: grid; align-content: start; gap: 18px }
 .acceso h1:focus { outline: 0 }
 .acceso p, .acceso li { color: #e2eef2 }
 .acceso form { display: grid; gap: 18px; justify-items: start; margin-top: 4px }
@@ -210,7 +212,7 @@ dialog .renglon { display: flex; justify-content: space-between; gap: 16px; padd
 #menu button:hover, #menu button:focus-visible { background: var(--soft) }
 
 /* resumen */
-.pie { display: grid; grid-template-columns: clamp(180px, 38%, 264px) minmax(0, 1fr); gap: 20px 28px; align-items: start }
+.pie { display: grid; grid-template-columns: clamp(180px, 38%, 300px) minmax(0, 1fr); gap: 20px 28px; align-items: start }
 .pie svg { width: 100%; display: block }
 .pie path { stroke: var(--bg); stroke-width: 2; transition: opacity .15s }
 .pie.hv path:not(.on) { opacity: .3 }

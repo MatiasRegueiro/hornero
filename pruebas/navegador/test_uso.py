@@ -371,7 +371,7 @@ def test_el_informe_no_tiene_montos(adentro: Persona) -> None:
         assert prohibido not in informe
 
 
-@pytest.mark.parametrize("ancho", [400, 720, 900, 1021, 1090, 1440])
+@pytest.mark.parametrize("ancho", [400, 720, 900, 1021, 1090, 1440, 1920])
 def test_no_desborda(adentro: Persona, ancho: int) -> None:
     adentro.page.set_viewport_size({"width": ancho, "height": 900})
     for seccion in ("Ajustes", "Resumen"):
@@ -380,6 +380,15 @@ def test_no_desborda(adentro: Persona, ancho: int) -> None:
         assert adentro.page.evaluate(DESBORDE), adentro.page.evaluate(SALIDOS)
         if ancho >= 1090:
             assert adentro.page.evaluate(TABLAS_ENTERAS), f"una tabla cortada en {seccion}"
+
+
+def test_aprovecha_el_ancho(adentro: Persona) -> None:
+    adentro.page.set_viewport_size({"width": 1920, "height": 1000})
+    adentro.page.wait_for_timeout(300)
+    caja = adentro.page.locator("#grafico").bounding_box()
+    assert caja
+    assert caja["x"] < 60
+    assert caja["width"] > 1780
 
 
 @pytest.mark.parametrize("tema", ["light", "dark"])

@@ -7,8 +7,8 @@ import { fechaCorta, numero, porcentaje } from "./util.js";
 
 const PUNTOS = 200;
 const DURACION = 180;
-const ALTO_VALOR = 214;
-const ALTO_RENDIMIENTO = 196;
+/** Alto de cada panel: en pantallas anchas crecen, para que las líneas no queden chatas. @param {number} ancho */
+const altos = (ancho) => (ancho >= 1400 ? { valor: 270, rendimiento: 236 } : { valor: 214, rendimiento: 196 });
 const MARGEN = 66;
 const CARTERA = "#f7bd88";
 const REFERENCIA = "#a9dcec";
@@ -78,13 +78,16 @@ export class Grafico {
     const ancho = this.#pa.clientWidth;
     if (!ancho) return;
     const fin = ancho - MARGEN;
+    const alto = altos(ancho);
+    this.#pa.style.height = `${alto.valor}px`;
+    this.#pb.style.height = `${alto.rendimiento}px`;
     const X = (/** @type {number} */ k) => (fin * k) / (PUNTOS - 1);
     const v = [muestrear(d.valor, d.a, d.b), muestrear(d.aportado, d.a, d.b)];
     const r = [muestrear(d.rendimiento, d.a, d.b), d.comparacion ? muestrear(d.comparacion.serie, d.a, d.b) : null];
     const ea = extremos(v.flat(), false);
     const eb = extremos(r.flatMap((x) => x ?? []), true);
-    const YA = (/** @type {number} */ y) => ALTO_VALOR - 8 - ((y - ea[0]) / (ea[1] - ea[0])) * (ALTO_VALOR - 18);
-    const YB = (/** @type {number} */ y) => ALTO_RENDIMIENTO - 32 - ((y - eb[0]) / (eb[1] - eb[0])) * (ALTO_RENDIMIENTO - 44);
+    const YA = (/** @type {number} */ y) => alto.valor - 8 - ((y - ea[0]) / (ea[1] - ea[0])) * (alto.valor - 18);
+    const YB = (/** @type {number} */ y) => alto.rendimiento - 32 - ((y - eb[0]) / (eb[1] - eb[0])) * (alto.rendimiento - 44);
     const alturas = { valor: v[0].map(YA), aportado: v[1].map(YA), rendimiento: r[0]?.map(YB) ?? [], comparacion: r[1]?.map(YB) ?? null };
 
     const guia = (/** @type {number} */ y, /** @type {string} */ texto, fuerte = false) => [
@@ -111,12 +114,12 @@ export class Grafico {
     llenar(this.#pb, ...marcas(eb[0], eb[1], 4).flatMap((y) => guia(YB(y), porcentaje(y, finos), y === 0)),
       ...Array.from({ length: cuantas }, (_, k) => {
         const q = (k + 0.5) / cuantas;
-        return s("text", { x: fin * q, y: ALTO_RENDIMIENTO - 6, "text-anchor": "middle" }, fechaDeEje(d.dias[Math.round(d.a + largo * q)], largo));
+        return s("text", { x: fin * q, y: alto.rendimiento - 6, "text-anchor": "middle" }, fechaDeEje(d.dias[Math.round(d.a + largo * q)], largo));
       }), piezas.comparacion, piezas.rendimiento, piezas.finRendimiento, piezas.cursorB);
 
     const anterior = this.#ultimo;
     this.#ultimo = alturas;
-    this.#geo = { d, fin, X, YA, YB, piezas };
+    this.#geo = { d, fin, alto, X, YA, YB, piezas };
     const pintar = (/** @type {number} */ avance) => {
       const mezcla = (/** @type {keyof typeof alturas} */ clave) => {
         const llegada = alturas[clave];
@@ -169,12 +172,12 @@ export class Grafico {
   /** @param {number} i */
   #mostrar(i) {
     this.#dia = i;
-    const { d, fin, YA, YB, piezas } = this.#geo;
+    const { d, fin, alto, YA, YB, piezas } = this.#geo;
     const x = (fin * (i - d.a)) / (d.b - d.a);
     const raya = (/** @type {number} */ hasta) => s("line", { x1: x, x2: x, y1: 0, y2: hasta, stroke: "#fff", "stroke-opacity": 0.6 });
     const punto = (/** @type {number} */ y, /** @type {string} */ color, r = 4) => s("circle", { cx: x, cy: y, r, fill: color });
-    llenar(piezas.cursorA, raya(ALTO_VALOR), punto(YA(d.aportado[i]), REFERENCIA), punto(YA(d.valor[i]), "#fff", 5));
-    llenar(piezas.cursorB, raya(ALTO_RENDIMIENTO - 32), d.comparacion && punto(YB(d.comparacion.serie[i]), REFERENCIA), punto(YB(d.rendimiento[i]), "#fff", 5));
+    llenar(piezas.cursorA, raya(alto.valor), punto(YA(d.aportado[i]), REFERENCIA), punto(YA(d.valor[i]), "#fff", 5));
+    llenar(piezas.cursorB, raya(alto.rendimiento - 32), d.comparacion && punto(YB(d.comparacion.serie[i]), REFERENCIA), punto(YB(d.rendimiento[i]), "#fff", 5));
     const fila = (/** @type {string} */ nombre, /** @type {string} */ valor) => h("tr", null, h("td", null, nombre), h("td", null, valor));
     const [anio, mes, dia] = d.dias[i].split("-");
     llenar(this.#cartel, h("b", null, `${dia}/${mes}/${anio}`), h("table", null, h("tbody", null,
