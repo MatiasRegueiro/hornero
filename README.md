@@ -6,7 +6,7 @@ Panel personal de inversiones para `hornero.dev.ar`. Muestra la cartera, la comp
 
 **Estado:** en diseño. Todavía no hay una página publicada.
 
-- [`maqueta/`](maqueta/index.html): las cinco secciones navegables, con datos inventados.
+- [`maqueta/`](maqueta/index.html): las seis secciones navegables, con datos inventados.
 - [`icono/`](icono): el ícono en SVG y PNG.
 - [`CHANGELOG.md`](CHANGELOG.md): qué cambió, qué está probado y qué falta.
 - [`CLAUDE.md`](CLAUDE.md): reglas de trabajo del proyecto.

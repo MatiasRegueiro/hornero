@@ -7,15 +7,36 @@ Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agr
 ### Agregado
 - Plan de la página, reglas de trabajo y registro de notas.
 - Ícono: versión completa y versión simple para tamaños chicos.
-- Maqueta navegable de las cinco secciones, con datos inventados, en `maqueta/`.
+- Maqueta navegable, con datos inventados, en `maqueta/`.
+- Segunda versión de la maqueta:
+  - Sección Normativa, con información real y enlaces a cada norma.
+  - Valor y rendimiento en un solo gráfico de dos paneles, con el mismo cursor.
+  - Rendimiento con y sin aportes, en dólares, en pesos y sobre la inflación.
+  - Torta por clase, región, moneda o activo, en lugar del gráfico de capas.
+  - Tenencias con más columnas, orden por columna y filtros.
+  - Metas, dinero fuera de IOL e instrumentos de la estrategia, que se agregan y se editan.
+  - Sueldo y gastos del mes.
+  - Todos los dólares en un gráfico, con leyenda para mostrar u ocultar cada uno.
+  - Comparación de plazo fijo, caución, fondo de dinero y cuenta remunerada.
+- Tarea programada que lee IOL en solo lectura, controla, cifra y guarda. El código está en el repositorio privado.
+
+### Corregido
+- En pantallas de unos 1.100 px, los botones del período quedaban en una segunda línea.
+- El subrayado de la sección activa quedaba lejos del texto.
+- Las notas no usaban todo el ancho.
+- Los colores de los gráficos se distinguen todos entre sí, también con daltonismo.
 
 ### Probado
 - Ícono: a la vista, de 16 a 640 px, sobre fondo claro y oscuro.
-- Maqueta en Chrome: las cinco secciones en claro y oscuro, a 1440, 720 y 400 px de ancho, sin errores en la consola ni desbordes.
+- Maqueta en Chrome, las seis secciones en claro y oscuro a 1090 y 1440 px, y en claro a 400, 720, 900 y 1021 px, sin errores en la consola ni desbordes.
+- Maqueta, 43 pruebas de uso: períodos y monedas, torta, altas, ediciones y bajas, filtros, orden, montos ocultos y calculadora.
 - Calculadora de compras: con cuatro aportes distintos, nunca gasta más que lo cargado.
+- Tarea programada: una corrida completa. Lo guardado se abre con la clave de prueba y coincide con IOL, y ningún monto queda sin cifrar.
 
 ### Limitaciones conocidas
 - No hay página publicada todavía: la maqueta no usa datos reales ni tiene acceso con contraseña.
 - La maqueta no se probó en Firefox ni en Safari.
-- Falta probar que la tarea programada de Claude lea IOL, cifre y guarde sola.
+- La tarea programada no tiene horario todavía y usa una clave de prueba.
+- El botón «Actualizar ahora» está **sin probar**.
+- En la maqueta, lo que se agrega o se edita se pierde al recargar.
 - La maqueta usa `innerHTML`; la página real no lo va a usar.

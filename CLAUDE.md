@@ -53,13 +53,15 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 
 ## Interfaz
 
-- Español rioplatense, de vos. Frases cortas.
+- Español rioplatense, de vos. Frases cortas. Pocos dos puntos y guiones largos.
 - Horas en formato de 24 h, zona `America/Argentina/Buenos_Aires`. Números con formato `es-AR`.
 - Pensada para PC de escritorio; en pantallas chicas tiene que leerse, no más.
 - Cada sección empieza con su respuesta en la franja azul; abajo van los detalles.
 - Modo claro y oscuro con las mismas funciones.
 - Subas y bajas: signo y color, nunca solo color.
-- Texto de 16 px; mínimo absoluto, 14 px.
+- Texto de 16 px; mínimo absoluto, 14 px. Las notas usan todo el ancho.
+- Gráficos: nunca dos ejes superpuestos. Si hay dos medidas, dos paneles con la misma línea de tiempo.
+- Cada norma citada lleva enlace oficial y fecha de revisión.
 - Animaciones de 120 a 200 ms, solo como respuesta a una acción. Ninguna si el sistema pide menos movimiento.
 
 ## Pruebas
@@ -67,4 +69,5 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 - Cálculos: pruebas unitarias con casos hechos a mano y contraste con los valores de IOL.
 - Página: Playwright en Chrome, Firefox y Safari (WebKit), en claro y oscuro.
 - Seguridad: que ningún monto aparezca sin cifrar en los repos, en los registros ni en la consola.
+- En cada cambio visual: capturas de todas las secciones, en claro y oscuro, a 1090 y 1440 px, y mirarlas.
 - Antes de publicar: probar una por una las funciones existentes, no solo la que cambió.
