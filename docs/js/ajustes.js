@@ -9,6 +9,7 @@ import { problemaDeFrase } from "./frase.js";
 import { FUENTES, ultimaLectura } from "./fuentes.js";
 import { enlaceDelPermiso } from "./github.js";
 import { hayHello } from "./hello.js";
+import { sueldos } from "./ingresos.js";
 import { avisar, descargar, preguntar, selector } from "./piezas.js";
 import { guardarPreferencia, preferencia } from "./preferencias.js";
 import { loAnotado } from "./registro.js";
@@ -207,7 +208,7 @@ export function prepararAjustes(alCambiar) {
     texto: "Se abre con Excel. Queda sin cifrar en tu compu: guardalo en un lugar seguro o borralo después de usarlo.",
     async guardar({ frase }) {
       await acceso.comprobarFrase(frase);
-      descargar(`hornero-gastos-${diaDe()}.csv`, paraExcel(datos.gastos, { ...datos.recibos, ...datos.personal.ingresos }));
+      descargar(`hornero-gastos-${diaDe()}.csv`, paraExcel(datos.gastos, sueldos()));
     },
   }));
   $("#bajar-datos").addEventListener("click", () => preguntar({

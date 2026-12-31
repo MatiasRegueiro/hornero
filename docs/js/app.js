@@ -8,13 +8,14 @@ import { datos } from "./datos.js";
 import { $, $$ } from "./dom.js";
 import { app } from "./estado.js";
 import { pintarGastos, prepararGastos } from "./gastos.js";
+import { pintarIngresos, prepararIngresos } from "./ingresos.js";
 import { avisar, prepararMenus, soltarReservas } from "./piezas.js";
 import { guardarPreferencia } from "./preferencias.js";
 import { anotarErrores } from "./registro.js";
 import { pintarResumen, prepararResumen } from "./resumen.js";
 
-const SECCIONES = ["resumen", "gastos", "ajustes"];
-const TITULOS = { resumen: "", gastos: "Mis gastos, ", ajustes: "Ajustes, " };
+const SECCIONES = ["resumen", "ingresos", "gastos", "ajustes"];
+const TITULOS = { resumen: "", ingresos: "Mis ingresos, ", gastos: "Mis gastos, ", ajustes: "Ajustes, " };
 const CADA = 5 * 60_000;
 let seccion = "resumen";
 let primera = true;
@@ -22,6 +23,7 @@ let primera = true;
 function pintar(animar = false) {
   if (!datos.abierto) return;
   if (seccion === "resumen") pintarResumen(animar);
+  else if (seccion === "ingresos") pintarIngresos();
   else if (seccion === "gastos") pintarGastos();
   else pintarAjustes();
 }
@@ -86,6 +88,7 @@ function preparar() {
   prepararMenus();
   prepararAyudas();
   prepararResumen();
+  prepararIngresos();
   prepararGastos();
   prepararAjustes(() => pintar());
   prepararActualizar(() => pintar());

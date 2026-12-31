@@ -1,14 +1,15 @@
 // La sección Mis gastos: en qué se fue la plata y qué viene. Los datos salen de
-// las planillas de Drive; acá solo se cargan los ingresos que falten.
+// las planillas de Drive; acá solo se miran.
 
 import { explicar } from "./ayuda.js";
+import { dibujarBarras, marcarBarra } from "./barras.js";
 import { aPesosDeHoy, comprometido, cuotasPendientes, mesesEntre, mesMas, mesYAnio, nombreDelMes, porRubro, resumirMes, RUBRO_CASA } from "./cuentas-gastos.js";
 import { datos } from "./datos.js";
 import { $, $$, h, llenar } from "./dom.js";
 import { plata, tapar } from "./formato.js";
 import { ultimaLectura } from "./fuentes.js";
-import { abreviar, marcas } from "./grafico.js";
-import { aLaPar, alinear, monto, palabra, preguntar, selector } from "./piezas.js";
+import { sueldos } from "./ingresos.js";
+import { aLaPar, alinear, palabra, selector } from "./piezas.js";
 import { diaDe, fechaCorta, numero, porcentaje, sumar } from "./util.js";
 
 /** @typedef {import("./cuentas-gastos.js").Mes} Mes */
@@ -27,7 +28,7 @@ const vista = {
 const pesos = (/** @type {number} */ valor, decimales = 0) => plata(valor, "ars", decimales);
 const mesActual = () => diaDe().slice(0, 7);
 /** @param {string} mes @returns {number | undefined} */
-const ingreso = (mes) => datos.personal.ingresos?.[mes] ?? datos.recibos[mes];
+const ingreso = (mes) => sueldos()[mes];
 const ajuste = () => aPesosDeHoy(ultimaLectura("inflacion")?.datos ?? []);
 /** Los nombres seguidos: "A, B y C". @param {string[]} nombres */
 const enumerar = (nombres) => (nombres.length < 2 ? nombres.join("") : `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`);
@@ -74,39 +75,27 @@ function pintarRespuesta() {
 const PARTES = /** @type {const} */ ([["tarjetas", "Tarjetas", "kc"], ["casa", "Aporte a la casa", "kr"], ["compras", "Compras por la casa", "kn"]]);
 
 function pintarBarras(crecer = true) {
-  const { factor, ultimoMes } = ajuste();
-  const visibles = datos.gastos.slice(-RANGOS[vista.rango]);
-  const lista = visibles.map((m) => {
-    const r = resumirMes(m);
-    const f = vista.hoy ? factor(m.mes) : 1;
-    return { mes: m.mes, tarjetas: r.tarjetas * f, casa: r.casa * f, compras: r.compras * f, total: r.total * f };
+  const { factor } = ajuste();
+  dibujarBarras($("#barras"), {
+    lista: datos.gastos.slice(-RANGOS[vista.rango]).map((m) => {
+      const { tarjetas, casa, compras } = resumirMes(m);
+      const f = vista.hoy ? factor(m.mes) : 1;
+      return { mes: m.mes, valores: { tarjetas: tarjetas * f, casa: casa * f, compras: compras * f } };
+    }),
+    partes: PARTES, elegido: vista.mes, crecer,
+    alFinal(mes) {
+      const entro = ingreso(mes);
+      const gastado = resumirMes(/** @type {Mes} */ (datos.gastos.find((m) => m.mes === mes))).total;
+      return entro ? [["Parte de tus ingresos", `${numero((gastado / entro) * 100)}%`]] : [];
+    },
   });
-  const tope = Math.max(1, ...lista.map((r) => r.total)) * 1.06;
-  const porciento = (/** @type {number} */ v) => `${Math.max(0, (v / tope) * 100).toFixed(2)}%`;
-  const cada = Math.ceil(lista.length / 12);
-  const etiqueta = (/** @type {string} */ mes, /** @type {number} */ i) =>
-    ((lista.length - 1 - i) % cada === 0 ? `${nombreDelMes(mes).slice(0, 3)}${lista.length > 12 ? ` ${mes.slice(2, 4)}` : ""}` : "");
-  const columnas = lista.map((r, i) => explicar(h("button", { type: "button", "data-mes": r.mes, "aria-pressed": String(r.mes === vista.mes), "aria-label": `${etiqueta(r.mes, i)} ${mesYAnio(r.mes)}, ${pesos(r.total)}`.trim() },
-    h("span", { class: "torre" }, ...PARTES.map(([clave, , clase]) => r[clave] > 0 && h("i", { class: clase, estilo: { height: porciento(r[clave]) } }))),
-    h("small", null, etiqueta(r.mes, i))), () => {
-    const entro = ingreso(r.mes);
-    const fila = (/** @type {string} */ a, /** @type {string} */ b) => h("tr", null, h("td", null, a), h("td", null, b));
-    return [h("b", null, mesYAnio(r.mes).replace(/^./, (x) => x.toUpperCase())), h("table", null, h("tbody", null,
-      ...PARTES.map(([clave, nombre]) => (r[clave] ? fila(nombre, pesos(r[clave])) : null)), fila("Total", pesos(r.total)),
-      entro ? fila("Parte de tus ingresos", `${numero((r.total / (entro * (vista.hoy ? factor(r.mes) : 1))) * 100)}%`) : null))];
-  }));
-  const caja = $("#barras");
-  llenar(caja,
-    h("div", { class: "guias", "aria-hidden": "true" }, ...marcas(0, tope, 4).map((v) => h("span", { estilo: { bottom: porciento(v) } }, h("small", null, tapar(abreviar(v)))))),
-    h("div", { class: crecer ? "columnas crecer" : "columnas", estilo: { "--n": lista.length } }, ...columnas));
-  caja.dataset.precios = ultimoMes;
 }
 
 /** @param {string} mes */
 function elegir(mes) {
   if (mes === vista.mes || !datos.gastos.some((m) => m.mes === mes)) return;
   vista.mes = mes;
-  for (const boton of $$("#barras [data-mes]")) boton.setAttribute("aria-pressed", String(boton.dataset.mes === mes));
+  marcarBarra($("#barras"), mes);
   pintarRespuesta();
   pintarMes();
   if (vista.rubros === "Mes") pintarRubros();
@@ -229,24 +218,9 @@ function pintarMeses() {
       ...filas.map(([nombre, valor]) => fila(nombre, (k) => cifra(porMes.has(k) ? valor(/** @type {Mes} */ (porMes.get(k))) : 0), cifra(promedio(conDatos.map((k) => valor(/** @type {Mes} */ (porMes.get(k)))))))),
       fila("Total", (k) => cifra(porMes.has(k) ? total(k) : 0), cifra(promedio(conDatos.map(total))), "b"),
       fila("Contra el mes anterior", variacion, "", "s"),
-      fila(palabra("Ingresos", "De tus recibos de haberes, con aguinaldo. Los meses que falten se cargan con el botón."), (k) => cifra(ingreso(k) ?? 0), cifra(promedio(/** @type {number[]} */ (entro))), "s"),
+      fila(palabra("Ingresos", "Tu sueldo, con aguinaldo. Los meses que falten se cargan en Mis ingresos."), (k) => cifra(ingreso(k) ?? 0), cifra(promedio(/** @type {number[]} */ (entro))), "s"),
       fila("Parte de tus ingresos", (k) => (porMes.has(k) && ingreso(k) ? `${numero((total(k) / Number(ingreso(k))) * 100)}%` : ""), "", "s")));
   alinear(tabla);
-}
-
-function cargarIngreso() {
-  const ultimo = datos.gastos.at(-1)?.mes ?? mesActual();
-  const desde = mesMas(ultimo > mesActual() ? ultimo : mesActual(), 0);
-  const opciones = Array.from({ length: 14 }, (_, i) => mesMas(desde, -i));
-  const falta = [...opciones].reverse().find((m) => ingreso(m) === undefined) ?? desde;
-  preguntar({
-    titulo: "Cargar ingreso", texto: "Lo que cobraste en el mes, en la mano. Si hay un recibo de ese mes, se usa lo que cargues acá.",
-    campos: [[{ clave: "mes", nombre: "Mes", valor: falta, opciones: opciones.map((m) => [m, mesYAnio(m)]) }, { clave: "monto", nombre: "Monto en pesos", numerico: true }]],
-    guardar: ({ mes, monto: escrito }) => {
-      const valor = monto(escrito);
-      datos.cambiar((p) => { p.ingresos = { ...p.ingresos, [mes]: valor }; });
-    },
-  });
 }
 
 // --- Todo junto -----------------------------------------------------------------------
@@ -277,7 +251,6 @@ export function prepararGastos() {
   };
   $("#mes-antes").addEventListener("click", correr(-1));
   $("#mes-despues").addEventListener("click", correr(1));
-  $("#cargar-ingreso").addEventListener("click", cargarIngreso);
 }
 
 let pintado = "";
@@ -290,7 +263,6 @@ export function pintarGastos() {
     vista.mes = datos.gastos.filter((m) => m.mes <= mesActual()).at(-1)?.mes ?? datos.gastos[0].mes;
     if (mesesEntre(vista.mes, mesActual()) > 0) vista.mes = datos.gastos.at(-1)?.mes ?? vista.mes;
   }
-  $("#cargar-ingreso").disabled = !datos.personalListo;
   pintarRespuesta();
   // Las barras crecen la primera vez; si solo llegó un dato nuevo, no.
   const firma = `${datos.gastos.length}`;

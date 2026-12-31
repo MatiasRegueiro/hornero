@@ -24,7 +24,7 @@ SALIDOS = """() => [innerWidth, document.body.clientWidth, document.body.scrollW
     .map((e) => [`${e.tagName}#${e.id}.${e.getAttribute('class')}`, e.getBoundingClientRect()])
     .filter(([, r]) => r.width && r.right > document.body.clientWidth + 0.5)
     .map(([n, r]) => `${n} ${Math.round(r.left)}-${Math.round(r.right)}`)].slice(0, 20)"""
-SECCIONES = ("Resumen", "Mis gastos", "Ajustes")
+SECCIONES = ("Resumen", "Mis ingresos", "Mis gastos", "Ajustes")
 DESBORDE = "document.body.scrollWidth <= document.body.clientWidth"
 
 

@@ -2,6 +2,21 @@
 
 Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agregó, qué se corrigió, qué está probado y qué limitaciones se conocen.
 
+## 0.3.0 (31/12/2026)
+
+### Agregado
+- **Mis ingresos**: cuánto entra por mes entre el sueldo y las inversiones, o cada cosa por separado, en pesos de cada mes o de hoy. Lista mes a mes con gastos y ahorro, resumen por año contra la inflación, y lo que ganó la cartera cada mes sin contar los aportes.
+
+### Cambiado
+- El sueldo que falte se carga en Mis ingresos, ya no en Mis gastos.
+
+### Limitaciones
+- Las inversiones son las de IOL y tienen un año de historia.
+
+### Probado
+- 30 pruebas de cálculos y cifrado, y 75 de uso en Chrome.
+- Que los aportes y las ganancias de los meses expliquen todo el cambio de la cartera.
+
 ## 0.2.0 (31/12/2026)
 
 ### Agregado

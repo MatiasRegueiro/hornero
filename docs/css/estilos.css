@@ -65,7 +65,7 @@ html[data-ajena] body > .ajena { display: block !important; max-width: 40em; mar
 .tabs a:hover, .tabs a[aria-current] { color: #fff }
 .tabs a b { position: absolute; right: 2px; top: 18px; width: 9px; height: 9px; border-radius: 50%; background: #f7bd88 }
 .tabs i { position: absolute; bottom: 14px; left: 0; height: 3px; width: 10px; background: #f0b27a; border-radius: 3px; transition: transform .2s var(--ease), width .2s var(--ease) }
-.tools { margin-left: auto; display: flex; align-items: center; gap: 4px }
+.tools { margin-left: auto; flex: none; display: flex; align-items: center; gap: 4px }
 .ib { height: 40px; min-width: 40px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; transition: background .15s }
 .ib:hover, .ib[aria-expanded=true], .ib[aria-pressed=true] { background: #ffffff24 }
 .ib svg { width: 20px; height: 20px }
@@ -300,13 +300,14 @@ dd { margin: 0 }
 .kb { display: inline-flex; align-items: center; gap: 8px }
 .kb::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--k) }
 .kn { --k: #fff }
-.barras-caja { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 14px; padding-bottom: 18px }
-.barras { position: relative; height: 300px; padding: 0 66px 0 0 }
+.barras-caja { display: flex; flex-direction: column; gap: 14px; padding-bottom: 18px }
+.barras { position: relative; flex: none; height: 300px; padding: 0 66px 0 0 }
 .guias { position: absolute; inset: 0 0 26px }
 .guias span { position: absolute; left: 0; right: 66px; border-top: 1px solid #ffffff29 }
 .guias small { position: absolute; left: calc(100% + 10px); top: -11px; color: #d5e6ec; white-space: nowrap }
-.columnas { position: relative; height: 100%; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)) }
-.columnas button { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) 26px; justify-items: center; height: 100%; padding: 0; border: 0; border-radius: 8px; background: none; color: #d5e6ec; transition: background .15s }
+.columnas { position: absolute; inset: 0 66px 0 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)) }
+.guias .cero { border-color: #ffffff8c }
+.columnas button { position: relative; display: grid; grid-template-rows: minmax(0, var(--sobre)) minmax(0, var(--bajo)) 26px; justify-items: center; height: 100%; padding: 0; border: 0; border-radius: 8px; background: none; color: #d5e6ec; transition: background .15s }
 .columnas button:hover { background: #ffffff14 }
 .columnas button[aria-pressed=true] { background: #ffffff24; color: #fff }
 .columnas small { color: inherit; align-self: end; white-space: nowrap }
@@ -314,6 +315,8 @@ dd { margin: 0 }
 .torre { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 2px; width: min(62%, 44px); height: 100%; transform-origin: bottom }
 .torre i { display: block; min-height: 2px; background: var(--k) }
 .torre i:last-child { border-radius: 4px 4px 0 0 }
+.torre.abajo { flex-direction: column; transform-origin: top }
+.torre.abajo i:last-child { border-radius: 0 0 4px 4px }
 @keyframes crecer { from { transform: scaleY(0) } }
 @keyframes alargar { from { transform: scaleX(0) } }
 .crecer .torre { animation: crecer .2s var(--ease) }
@@ -335,6 +338,20 @@ tfoot td { font-weight: 600 }
 #mes-tabla .cuota { width: 12% }
 #mes-tabla .monto { width: 19% }
 #mes-tabla .parte { width: 10% }
+.lista-mes tr { transition: background .12s }
+.lista-mes tr.este { background: var(--soft) }
+.lista-mes .lk { color: inherit; font-weight: inherit; padding: 0; text-align: left }
+#ingresos-tabla { min-width: 620px }
+#ingresos-tabla .mes { width: 24% }
+#ingresos-tabla .ahorro { width: 10% }
+#ingresos-tabla :is(td, th) { padding-inline: 4px }
+#ingresos-tabla td { height: 44px }
+#anios-tabla { min-width: 620px }
+#anios-tabla .anio { width: 11% }
+#anios-tabla th { white-space: normal; vertical-align: bottom; padding-inline: 4px }
+#anios-tabla td { padding-inline: 4px }
+#anios-tabla :is(td, th):first-child { padding-left: 0 }
+#inversiones-tabla { min-width: 460px }
 #vence-tabla { min-width: 460px }
 #cuotas-tabla { min-width: 600px }
 #cuotas-tabla .compra { width: 26% }
@@ -373,7 +390,7 @@ tfoot td { font-weight: 600 }
   .sky .par { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; padding-bottom: 26px }
   .par .lado { align-self: start }
   .par .llena { align-self: stretch; grid-template-rows: auto minmax(0, 1fr) }
-  .llena .barras { height: 100%; min-height: 320px }
+  .llena .barras { flex: 1; height: auto; min-height: 320px }
   .tarjeta .lista-mes { height: 640px }
   .par h1:not(.rotulo) { font-size: 34px }
   .par .hero { gap: 24px }
@@ -399,12 +416,12 @@ tfoot td { font-weight: 600 }
   .tarjeta .detalle { padding-left: 36px; gap: 20px }
   .tarjeta .dl { gap: 10px 26px }
 }
-#al-lado:empty, #abajo:empty, #gastos-al-lado:empty, #gastos-abajo:empty { display: none }
+#al-lado:empty, #abajo:empty, #gastos-al-lado:empty, #gastos-abajo:empty, #ingresos-al-lado:empty, #ingresos-abajo:empty { display: none }
 
 @media (max-width: 1300px) { .meses { font-size: 15px } .meses :is(td, th) { padding-inline: 2px } }
 @media (max-width: 1240px) { .two { gap: 40px } .mitad { grid-template-columns: minmax(0, 1fr) } }
 @media (max-width: 1020px) { .hero, .two, .mitad { grid-template-columns: minmax(0, 1fr) } }
-@media (max-width: 720px) { .hide-s { display: none } .top { gap: 12px } .tabs a { padding: 0 9px } }
+@media (max-width: 720px) { .hide-s { display: none } .top { gap: 12px } .tabs a { padding: 0 9px; flex: none } .tabs { overflow-x: auto; scrollbar-width: none } }
 @media (max-width: 620px) {
   .brand { font-size: 0; gap: 0 }
   .top { gap: 6px }

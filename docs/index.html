@@ -34,7 +34,7 @@
 <header class="sky">
   <div class="top">
     <a class="brand" href="#resumen"><svg aria-hidden="true"><use href="#logo"/></svg>Hornero</a>
-    <nav class="tabs solo-adentro" id="secciones" aria-label="Secciones"><a href="#resumen">Resumen</a><a href="#gastos">Mis gastos</a><a href="#ajustes">Ajustes<b id="aviso-ajustes" hidden aria-label="Hay algo para revisar"></b></a><i></i></nav>
+    <nav class="tabs solo-adentro" id="secciones" aria-label="Secciones"><a href="#resumen">Resumen</a><a href="#ingresos">Mis ingresos</a><a href="#gastos">Mis gastos</a><a href="#ajustes">Ajustes<b id="aviso-ajustes" hidden aria-label="Hay algo para revisar"></b></a><i></i></nav>
     <div class="tools">
       <button class="ib solo-adentro" id="actualizar" type="button" aria-expanded="false" aria-controls="avance" title="Actualizar ahora"><svg aria-hidden="true"><use href="#ref"/></svg><span class="hide-s">Actualizar ahora</span></button>
       <button class="ib solo-adentro" id="ocultar" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#eye"/></svg></button>
@@ -64,6 +64,19 @@
     <div class="pad" id="sin-cartera" hidden><h1>Todavía no hay una lectura de tu cartera.</h1><p class="sub">Tocá «Actualizar ahora» para pedir la primera.</p></div>
   </section>
 
+  <section class="page ans par" data-p="ingresos">
+    <div class="lado llena" data-ingresos hidden>
+      <div><h1 id="ingresos-titulo"></h1><p class="sub" id="ingresos-detalle"></p><p class="sub" id="ingresos-anio"></p></div>
+      <div class="plot barras-caja">
+        <div class="ph rg"><div class="seg" id="ingresos-que" role="group" aria-label="Qué sumar"></div><div class="ctl"><div class="seg sm" id="ingresos-pesos" role="group" aria-label="Pesos"></div><div class="seg sm" id="ingresos-rango" role="group" aria-label="Período"></div></div></div>
+        <div class="ph"><b>Por mes</b><span class="kb kc">Sueldo</span><span class="kb kr">Inversiones</span></div>
+        <div class="barras" id="ingresos-barras"></div>
+      </div>
+    </div>
+    <div class="tarjeta" id="ingresos-al-lado" data-ingresos hidden></div>
+    <div class="pad" id="sin-ingresos" hidden><h1>Todavía no hay ingresos para mostrar.</h1><p class="sub">Aparecen con la primera lectura de la cartera.</p></div>
+  </section>
+
   <section class="page ans par" data-p="gastos">
     <div class="lado llena" data-gastos hidden>
       <div><h1 id="gastos-titulo"></h1><p class="sub" id="gastos-detalle"></p><p class="sub" id="gastos-vence"></p></div>
@@ -89,6 +102,15 @@
     <div id="abajo"><section id="seccion-tenencias"><div class="hd"><h2>Tenencias</h2><div class="seg" id="filtro" role="group" aria-label="Filtrar tenencias"></div></div><p class="s" id="tenencias-total"></p><div class="scroll" id="tenencias-caja" data-reserva><table class="hold c" id="tenencias"></table></div></section></div>
   </div></div>
 
+  <div class="page" data-p="ingresos"><div class="ground" data-ingresos hidden>
+    <div id="ingresos-abajo"><section id="seccion-ingresos"><div class="hd"><h2 id="ingresos-lista">Mes a mes</h2><button class="btn q m" id="cargar-sueldo" type="button">Cargar sueldo</button></div>
+      <div class="lista-mes" tabindex="0" role="region" aria-labelledby="ingresos-lista"><table class="c" id="ingresos-tabla"></table></div></section></div>
+    <div class="two mitad">
+      <section><div class="hd"><h2>Por año</h2></div><div class="scroll"><table class="c" id="anios-tabla"></table></div></section>
+      <section><div class="hd"><h2>Tus inversiones, mes a mes</h2></div><div class="scroll"><table class="c" id="inversiones-tabla"></table></div></section>
+    </div>
+  </div></div>
+
   <div class="page" data-p="gastos"><div class="ground" data-gastos hidden>
     <div id="gastos-abajo"><section id="seccion-mes"><div class="hd"><h2 id="mes-titulo"></h2><div class="ctl"><button class="ar" id="mes-antes" type="button" aria-label="Mes anterior">‹</button><button class="ar" id="mes-despues" type="button" aria-label="Mes siguiente">›</button></div></div>
       <div class="lista-mes" tabindex="0" role="region" aria-labelledby="mes-titulo"><table class="c" id="mes-tabla"></table></div></section></div>
@@ -98,7 +120,7 @@
       <section><div class="hd"><h2>En qué se va</h2><div class="seg" id="rubros-rango" role="group" aria-label="Período"></div></div><div id="rubros"></div>
         <div class="hd aparte"><h2 id="comprometido-titulo">Cuotas ya comprometidas</h2></div><div id="comprometido"></div></section>
     </div>
-    <section><div class="hd"><h2>Mes a mes</h2><div class="ctl"><button class="btn q m" id="cargar-ingreso" type="button">Cargar ingreso</button><div class="seg" id="anio" role="group" aria-label="Año"></div></div></div><div class="scroll"><table class="c meses" id="meses-tabla"></table></div></section>
+    <section><div class="hd"><h2>Mes a mes</h2><div class="ctl"><div class="seg" id="anio" role="group" aria-label="Año"></div></div></div><div class="scroll"><table class="c meses" id="meses-tabla"></table></div></section>
   </div></div>
 
   <div class="page" data-p="ajustes"><div class="ground">

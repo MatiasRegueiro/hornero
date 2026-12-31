@@ -24,7 +24,7 @@ MEP, CCL = 1650.0, 1740.0
 # símbolo, nombre, tipo, moneda, cantidad, precio en pesos, promedio en pesos, hoy
 POSICIONES = [
     ("DIA", "Cedear Spdr Dow Jones", "CEDEARS", "ARS", 240, 21270.0, 16335.0, 0.61),
-    ("MSFT", "Cedear Microsoft Corp", "CEDEARS", "ARS", 40, 58500.0, 43065.0, 0.84),
+    ("VALE", "Cedear Vale Sa", "CEDEARS", "ARS", 40, 58500.0, 43065.0, 0.84),
     ("EWJ", "Cedear Ishares Msci Japan", "CEDEARS", "ARS", 260, 11530.0, 11632.5, -0.21),
     ("EWZ", "Cedear Ishares Msci Brazil", "CEDEARS", "ARS", 150, 10030.0, 10395.0, -0.46),
     ("SLV", "Cedear Ishares Silver Trust", "CEDEARS", "ARS", 180, 11250.0, 12210.0, 0.33),

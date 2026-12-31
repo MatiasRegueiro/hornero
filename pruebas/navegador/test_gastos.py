@@ -101,24 +101,6 @@ def test_periodos_y_pesos_de_hoy(gastos: Persona) -> None:
     assert 1.4 < monto(ajustado) / monto(nominal) < 1.7
 
 
-def test_cargar_un_ingreso(gastos: Persona, github: GitHubFalso) -> None:
-    page = gastos.page
-    gastos.boton("Cargar ingreso").click()
-    expect(page.locator("[name=mes]")).to_have_value(inventados.mes_de(-1))
-    page.locator("[name=mes]").select_option(inventados.mes_de(0))
-    page.locator("[name=monto]").fill("2000000")
-    gastos.boton("Guardar").click()
-    parte = round(total(mes(0)) / 2_000_000 * 100)
-    expect(page.locator("#gastos-titulo")).to_contain_text(f"el {parte}% de tus ingresos")
-    page.wait_for_function("() => true", timeout=2000)
-    page.wait_for_timeout(1200)
-    assert "personal.json" in github.escrituras
-    assert b"2000000" not in github.archivos["personal.json"]
-    page.reload()
-    gastos.entrar()
-    expect(page.locator("#gastos-titulo")).to_contain_text(f"el {parte}% de tus ingresos")
-
-
 def test_las_explicaciones(gastos: Persona) -> None:
     page = gastos.page
     ayuda = page.get_by_role("tooltip")

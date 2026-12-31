@@ -35,6 +35,7 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 ## Cuidados con los números
 
 - **Cambios de ratio:** IOL no ajusta los precios históricos. Ejemplo comprobado: SPY pasó de 20:1 a 60:1 el 29/05/2026. Usar la tabla de ratios y controlar que `precio en EE.UU. × CCL ÷ precio en pesos` dé el ratio.
+- **Ingresos:** el sueldo sale de los recibos y se completa a mano. Lo que ganan las inversiones en un mes es sin contar aportes, aunque no se haya vendido.
 - **Aportes no son ganancia:** el rendimiento se calcula ponderado por tiempo (TWR) y se compara con el que informa IOL.
 - **Moneda:** guardar el valor original y el tipo de cambio usado. Nunca convertir con el dólar de otro día.
 - **Tres dólares distintos:** oficial (bancos), MEP y CCL (bolsa) y digital (ARQ). No mezclarlos en un mismo promedio.
