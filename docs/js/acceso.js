@@ -223,7 +223,7 @@ function formulario(campos, ok, alEnviar, ...extra) {
       }
       boton.disabled = false;
     },
-  }, ...campos, error, h("div", { class: "act" }, boton, ...extra));
+  }, ...campos, h("div", { class: "act" }, boton, ...extra), error);
 }
 
 // El gestor de contraseñas necesita un usuario para guardar la frase en su lugar.
@@ -308,7 +308,8 @@ function pasoKit(nuevo) {
     },
   }, "Bajar el kit");
   pantalla("2 de 3. Tu kit de recuperación", formulario([
-    h("p", null, "Con el kit y tu frase entrás desde otra compu, o en esta si se borran los datos del navegador. Guardalo fuera de esta compu, por ejemplo en un pendrive, y separado de la frase."),
+    h("p", null, "Con el kit y tu frase entrás desde otra compu, o en esta si se borran los datos del navegador."),
+    h("p", null, "Guardalo fuera de esta compu, por ejemplo en un pendrive, y separado de la frase."),
     h("div", null, bajar), h("label", { class: "ck" }, listo, "Ya lo guardé en otro lugar"),
   ], "Seguir", async () => pasoPermiso(nuevo)));
 }

@@ -70,6 +70,7 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 - Modo claro y oscuro con las mismas funciones.
 - Subas y bajas: signo y color, nunca solo color.
 - Márgenes chicos: el contenido usa hasta 1840 px. Los textos cortos van en un renglón, sin ancho máximo.
+- El acceso va en el centro de la pantalla, con campos y botones de 460 px.
 - Texto de 16 px; mínimo absoluto, 14 px. Las notas usan todo el ancho.
 - Sin comentarios innecesarios. Lo que haga falta aclarar va en un botón de información.
 - Al filtrar, ordenar u ocultar, nada se mueve. Columnas de ancho fijo y lugar reservado.

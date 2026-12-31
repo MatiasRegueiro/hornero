@@ -133,11 +133,13 @@ html[data-ajena] body > .ajena { display: block !important; max-width: 40em; mar
 .inf:hover::after, .inf:focus::after { content: attr(data-inf) }
 
 /* ---- acceso ---- */
-.acceso { min-height: calc(100vh - 64px); padding: 7vh 0 60px; display: grid; align-content: start; gap: 18px }
+.acceso { min-height: calc(100vh - 64px); padding: 16px 0 64px; display: grid; align-content: center; justify-items: center; gap: 18px; text-align: center }
 .acceso h1:focus { outline: 0 }
 .acceso p, .acceso li { color: #e2eef2 }
-.acceso form { display: grid; gap: 18px; justify-items: start; margin-top: 4px }
-.acceso .fl { color: #d5e6ec; width: min(460px, 100%) }
+.acceso form { width: 100%; display: grid; gap: 18px; justify-items: center; margin-top: 4px }
+.acceso .fl, .acceso .act { width: min(460px, 100%) }
+.acceso .fl { color: #d5e6ec; text-align: left }
+.acceso .act > * { flex: 1; justify-content: center }
 .acceso .f { background: #fff; color: #13262e; border-color: #fff; color-scheme: light }
 .acceso .archivo { height: auto; padding: 10px 0; color: #fff }
 .acceso .btn { background: #f7bd88; color: #2a1507 }
@@ -146,7 +148,7 @@ html[data-ajena] body > .ajena { display: block !important; max-width: 40em; mar
 .acceso a { color: #fff }
 .acceso .s { color: #d5e6ec }
 .acceso .error { min-height: 24px; color: #ffd0d0; font-weight: 600 }
-.acceso .pasos { padding-left: 22px; display: grid; gap: 8px }
+.acceso .pasos { padding-left: 22px; display: grid; gap: 8px; text-align: left }
 .acceso .generada { font-size: 22px; font-weight: 600; color: #fff; background: #ffffff1f; border-radius: 10px; padding: 12px 16px; user-select: all }
 .con-ver { position: relative; display: block }
 .con-ver .f { width: 100%; padding-right: 84px }

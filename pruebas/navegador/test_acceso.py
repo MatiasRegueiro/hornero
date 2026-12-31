@@ -262,6 +262,26 @@ def test_desvincular_borra_todo(persona: Persona) -> None:
     assert "vector" not in persona.page.evaluate(VOLCAR)
 
 
+@pytest.mark.parametrize("ancho", [400, 1440, 1920])
+def test_la_entrada_va_en_el_centro(persona: Persona, ancho: int) -> None:
+    persona.page.set_viewport_size({"width": ancho, "height": 900})
+    persona.abrir()
+    persona.configurar()
+    persona.boton("Bloquear").click()
+    persona.boton("Entrar").wait_for()
+    titulo = persona.page.get_by_role("heading", name="Hola, Matías.").bounding_box()
+    campo = persona.page.locator("[name=frase]").bounding_box()
+    boton = persona.boton("Entrar").bounding_box()
+    assert titulo
+    assert campo
+    assert boton
+    for caja in (titulo, campo, boton):
+        assert abs(caja["x"] + caja["width"] / 2 - ancho / 2) < 12
+    assert boton["width"] == min(460, ancho - 32)
+    medio = (titulo["y"] + boton["y"] + boton["height"]) / 2
+    assert abs(medio - 450) < 40
+
+
 SOLO_CHROME = pytest.mark.skipif(
     conftest.MOTOR != "chromium", reason="El autenticador simulado es de Chrome"
 )

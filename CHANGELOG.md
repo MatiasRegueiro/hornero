@@ -2,6 +2,15 @@
 
 Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agregó, qué se corrigió, qué está probado y qué limitaciones se conocen.
 
+## 0.1.2 (31/12/2026)
+
+### Cambiado
+- La entrada y los pasos para crear el acceso van en el centro de la pantalla.
+- Los avisos de error del acceso aparecen debajo de los botones, sin un hueco en el medio.
+
+### Probado
+- 20 pruebas de cálculos y cifrado, y 58 de uso. Una nueva mide que la entrada quede centrada a 400, 1440 y 1920 px.
+
 ## 0.1.1 (31/12/2026)
 
 ### Cambiado

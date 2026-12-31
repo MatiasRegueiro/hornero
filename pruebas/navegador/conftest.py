@@ -194,6 +194,7 @@ class Persona:
         self.page.locator("[name=frase]").fill(FRASE)
         self.page.locator("[name=otra]").fill(FRASE)
         self.boton("Seguir").click()
+        self.boton("Bajar el kit").wait_for()
         foto("1-kit")
         kit = self.bajar_kit()
         self.page.get_by_label("Ya lo guardé en otro lugar").check()
