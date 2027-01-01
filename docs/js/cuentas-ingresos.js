@@ -2,11 +2,13 @@
 // que ganaron o perdieron las inversiones, sin contar lo que aportaste.
 
 import { resumir } from "./calculos.js";
+import { mesesEntre, mesMas } from "./meses.js";
 import { mover } from "./util.js";
 
 /**
  * @typedef {{ mes: string, ganancia: number, rendimiento: number, aportes: number }} MesInvertido
- * @typedef {{ mes: string, sueldo: number | undefined, inversiones: number | undefined, rendimiento: number, aportes: number, total: number, trabajos: Record<string, number> }} MesGanado En trabajos, el sueldo separado.
+ * @typedef {{ mes: string, sueldo: number | undefined, inversiones: number | undefined, iol?: number, bancos?: number, rendimiento: number, aportes: number, total: number | undefined, trabajos: Record<string, number> }} MesGanado En trabajos, el sueldo separado.
+ * @typedef {{ serie: import("./calculos.js").Serie, bancos: import("./calculos.js").Serie | null, todo: import("./calculos.js").Serie, huecos: { desde: string, hasta: string }[] }} Historia
  * @typedef {"mes" | "hoy" | "usd"} Unidad Pesos de cada mes, pesos de hoy o dólares.
  */
 
@@ -30,13 +32,23 @@ export function inversionesPorMes(serie, moneda = "ars") {
   return salida;
 }
 
-/** Une los sueldos con las inversiones, mes por mes. @param {Record<string, number>} sueldos @param {MesInvertido[]} inversiones @returns {MesGanado[]} */
+/** Lo mismo con la historia entera: la suma y cada parte. Un mes del que falta algo no se muestra. @param {Historia} historia @param {import("./calculos.js").Moneda} moneda */
+export function ganadoPorMes({ serie, bancos, todo, huecos }, moneda) {
+  const [iol, otros] = [serie, bancos].map((s) => new Map((s && bancos ? inversionesPorMes(s, moneda) : []).map((i) => [i.mes, i.ganancia])));
+  return inversionesPorMes(todo, moneda).filter(({ mes }) => !huecos.some((h) => mes >= h.desde && mes <= h.hasta))
+    .map((i) => ({ ...i, iol: iol.get(i.mes), bancos: otros.get(i.mes) }));
+}
+
+/** Une los sueldos con las inversiones, mes por mes y sin saltear ninguno. @param {Record<string, number>} sueldos @param {(MesInvertido & { iol?: number, bancos?: number })[]} inversiones @returns {MesGanado[]} */
 export function juntarIngresos(sueldos, inversiones) {
   const porMes = new Map(inversiones.map((i) => [i.mes, i]));
-  return [...new Set([...Object.keys(sueldos), ...porMes.keys()])].sort().map((mes) => {
+  const conDatos = [...Object.keys(sueldos), ...porMes.keys()].sort();
+  if (!conDatos.length) return [];
+  const cuantos = mesesEntre(conDatos[0], conDatos[conDatos.length - 1]) + 1;
+  return Array.from({ length: cuantos }, (_, i) => mesMas(conDatos[0], i)).map((mes) => {
     const inversion = porMes.get(mes);
     const sueldo = sueldos[mes];
-    return { mes, sueldo, inversiones: inversion?.ganancia, rendimiento: inversion?.rendimiento ?? 0, aportes: inversion?.aportes ?? 0, total: (sueldo ?? 0) + (inversion?.ganancia ?? 0), trabajos: {} };
+    return { mes, sueldo, inversiones: inversion?.ganancia, iol: inversion?.iol, bancos: inversion?.bancos, rendimiento: inversion?.rendimiento ?? 0, aportes: inversion?.aportes ?? 0, total: sueldo === undefined && !inversion ? undefined : (sueldo ?? 0) + (inversion?.ganancia ?? 0), trabajos: {} };
   });
 }
 
@@ -45,15 +57,16 @@ export function juntarIngresos(sueldos, inversiones) {
  * MEP de su mes, y las inversiones son lo que cambió la cartera medida en
  * dólares: no es lo mismo que pasar a dólares la ganancia en pesos.
  * @param {Unidad} unidad
- * @param {{ sueldos: Record<string, number>, trabajos?: Record<string, Record<string, number>>, serie: import("./calculos.js").Serie | undefined, factor: (mes: string) => number, mepDe: (mes: string) => number | undefined }} datos
+ * @param {{ sueldos: Record<string, number>, trabajos?: Record<string, Record<string, number>>, historia: Historia | null | undefined, factor: (mes: string) => number, mepDe: (mes: string) => number | undefined }} datos
  * @returns {MesGanado[]}
  */
-export function ingresosEn(unidad, { sueldos, trabajos = {}, serie, factor, mepDe }) {
+export function ingresosEn(unidad, { sueldos, trabajos = {}, historia, factor, mepDe }) {
   const por = conversor(unidad, { factor, mepDe });
   const convertidos = Object.entries(sueldos).map(([mes, monto]) => /** @type {[string, number]} */ ([mes, monto * por(mes)])).filter(([, monto]) => Number.isFinite(monto));
-  const inversiones = serie ? inversionesPorMes(serie, unidad === "usd" ? "mep" : "ars") : [];
+  const inversiones = historia ? ganadoPorMes(historia, unidad === "usd" ? "mep" : "ars") : [];
   const f = unidad === "hoy" ? factor : () => 1;
-  const lista = juntarIngresos(Object.fromEntries(convertidos), inversiones.map((i) => ({ ...i, ganancia: i.ganancia * f(i.mes), aportes: i.aportes * f(i.mes) })));
+  const pasar = (/** @type {number | undefined} */ v, /** @type {string} */ mes) => (v === undefined ? undefined : v * f(mes));
+  const lista = juntarIngresos(Object.fromEntries(convertidos), inversiones.map((i) => ({ ...i, ganancia: i.ganancia * f(i.mes), aportes: i.aportes * f(i.mes), iol: pasar(i.iol, i.mes), bancos: pasar(i.bancos, i.mes) })));
   for (const m of lista) if (m.sueldo !== undefined) m.trabajos = Object.fromEntries(Object.entries(trabajos[m.mes] ?? {}).map(([nombre, monto]) => [nombre, monto * por(m.mes)]));
   return lista;
 }

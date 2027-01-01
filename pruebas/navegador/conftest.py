@@ -102,6 +102,12 @@ class GitHubFalso:
         ):
             self.poner(f"{nombre}.json", inventados.sellar(self.publica, contenido, nombre))
 
+    def reconstruir(self) -> None:
+        """La historia de antes de IOL, un archivo cifrado por año."""
+        for anio, partes in inventados.historia().items():
+            contexto = f"historia/{anio}"
+            self.poner(f"{contexto}.json", inventados.sellar(self.publica, partes, contexto))
+
     def atender(self, ruta: Route) -> None:
         """Contesta un pedido de la página."""
         pedido = ruta.request
@@ -270,7 +276,7 @@ class Persona:
             "() => { navigator.clipboard.writeText = async (t) => { window.informe = t; }; }"
         )
         self.boton("Copiar informe").click()
-        self.page.wait_for_function("window.informe")
+        self.page.wait_for_function("() => window.informe")
         return self.page.evaluate("window.informe")
 
     def lugares(self) -> list[int]:

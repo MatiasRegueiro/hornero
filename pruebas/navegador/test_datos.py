@@ -162,7 +162,7 @@ def test_lo_que_no_cambio_no_se_vuelve_a_pedir_ni_a_pintar(
     # Con una lectura nueva se rehace, sin mover la lista que estabas leyendo.
     github.correr_tarea(leido=(inventados.hoy() + timedelta(minutes=5)).isoformat())
     volver_a_leer(adentro)
-    page.wait_for_function("window.veces > 0")
+    page.wait_for_function("() => window.veces > 0")
     assert lista.evaluate("(e) => e.scrollTop") == 90
 
 
@@ -197,7 +197,8 @@ def test_la_historia_no_se_corta_al_cambiar_de_anio(persona: Persona, github: Gi
     github.correr_tarea(atras=(inventados.hoy().date() - fin).days)
     persona.volver()
     persona.ir("Mis ingresos")
-    primera = persona.page.locator("#inversiones-tabla tbody tr").last
+    persona.page.locator("#ingresos-que").get_by_role("button", name="Inversiones").click()
+    primera = persona.page.locator("#ingresos-tabla tbody tr").last
     expect(primera).to_contain_text(f"Enero de {fin.year}")
     assert persona.errores == []
 

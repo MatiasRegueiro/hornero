@@ -40,6 +40,11 @@ test("un sueldo cargado sin recibo no se pierde", () => {
   // La segunda vez ya se sabe qué no tiene recibo: uno nuevo se suma.
   const segunda = sumarRecibos(primera, { "A/2023-10 Extra.pdf": recibo("2023-10", 10) });
   assert.deepEqual(segunda.meses, [{ mes: "2023-09", monto: 300 }, { mes: "2023-10", monto: 100 }]);
+  // Si aparece el que faltaba, no se cuenta dos veces.
+  const tercera = sumarRecibos(segunda, { "B/2023-09.pdf": recibo("2023-09", 100) });
+  assert.deepEqual(tercera.sinRecibo, {});
+  assert.deepEqual(tercera.meses, segunda.meses);
+  assert.deepEqual(sumarRecibos(tercera, { "B/2023-09.pdf": recibo("2023-09", 100) }).meses, segunda.meses);
 });
 
 test("el sueldo se separa por trabajo y las partes siempre suman lo cobrado", () => {

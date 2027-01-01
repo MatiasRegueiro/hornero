@@ -16,8 +16,8 @@ const PLAZO = 15_000;
 /** @param {unknown} valor */
 const esPrecio = (valor) => typeof valor === "number" && Number.isFinite(valor) && valor > 0;
 
-/** @param {any} lista @param {number} [meses] Cuánta historia se guarda. @returns {Punto[]} */
-function puntos(lista, meses = 14) {
+/** @param {any} lista @param {number} meses Cuánta historia se guarda. @returns {Punto[]} */
+function puntos(lista, meses) {
   const desde = mover(diaDe(), { meses: -meses });
   const buenos = (Array.isArray(lista) ? lista : [])
     .filter((p) => /^\d{4}-\d\d-\d\d$/.test(p?.fecha) && p.fecha >= desde && typeof p.valor === "number" && Number.isFinite(p.valor))
@@ -90,8 +90,9 @@ export const FUENTES = {
     origen: "ArgentinaDatos",
     url: "https://api.argentinadatos.com/v1/finanzas/tasas/depositos30Dias",
     cada: 12 * 3_600_000,
+    version: 2, // Desde que alcanza para comparar cinco años.
     /** @param {any} crudo */
-    leer: (crudo) => puntos(crudo),
+    leer: (crudo) => puntos(crudo, 84),
     /** @param {Punto[]} datos */
     ultimo: (datos) => datos[datos.length - 1].fecha,
   },

@@ -11,7 +11,7 @@ const DUENIO = "MatiasRegueiro";
 const REPO = "hornero-datos";
 const BASE = `/repos/${DUENIO}/${REPO}`;
 const PLAZO = 30_000;
-const SE_LEEN = [/^cartera\/\d{4}-\d{2}-\d{2}\.json$/, /^importado\/[a-z-]+\.json$/, /^personal\.json$/, /^gastos\/\d{4}\.json$/, /^estado(-gastos)?\.json$/, /^tarea\/clave-publica\.json$/];
+const SE_LEEN = [/^cartera\/\d{4}-\d{2}-\d{2}\.json$/, /^importado\/[a-z-]+\.json$/, /^personal\.json$/, /^gastos\/\d{4}\.json$/, /^historia\/\d{4}\.json$/, /^estado(-gastos)?\.json$/, /^tarea\/clave-publica\.json$/];
 const SE_ESCRIBEN = [/^personal\.json$/, /^tarea\/clave-publica\.json$/, /^gastos\/\d{4}\.json$/, /^importado\/ingresos\.json$/, /^estado-gastos\.json$/];
 
 class ErrorDeGitHub extends Error {

@@ -14,7 +14,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: seguridad-${{ github.ref }}
+  group: seguridad-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

@@ -63,14 +63,51 @@ export function netoDelDia(movimientos, dia) {
 }
 
 /**
+ * Cuánto creció la cartera en un día. Lo que entra rinde desde ese día y lo que
+ * sale rinde hasta ese día: así un retiro grande no agranda el resultado.
+ * @param {number} ayer @param {number} hoy @param {number} neto
+ */
+export function crecimiento(ayer, hoy, neto) {
+  const [base, llegada] = neto >= 0 ? [ayer + neto, hoy] : [ayer, hoy - neto];
+  return base > 0 ? Math.max(0, llegada / base) : 1;
+}
+
+/**
+ * Suma dos historias día por día: la de IOL y la de los bancos. Donde no hay nada
+ * en los bancos, el rendimiento es el que informa IOL.
+ * @param {Serie} iol @param {Serie | null} bancos @returns {Serie}
+ */
+export function sumarSeries(iol, bancos) {
+  if (!bancos?.dias.length) return iol;
+  const lugarIol = new Map(iol.dias.map((dia, i) => [dia, i]));
+  const lugarBancos = new Map(bancos.dias.map((dia, i) => [dia, i]));
+  const dias = [...new Set([...iol.dias, ...bancos.dias])].sort();
+  /** @param {(serie: Serie) => number[]} tomar */
+  const suma = (tomar) => dias.map((dia) => (tomar(iol)[lugarIol.get(dia) ?? -1] ?? 0) + (tomar(bancos)[lugarBancos.get(dia) ?? -1] ?? 0));
+  const valor = { ars: suma((x) => x.valor.ars), mep: suma((x) => x.valor.mep) };
+  const neto = { ars: suma((x) => x.neto.ars), mep: suma((x) => x.neto.mep) };
+  const indice = (/** @type {Moneda} */ moneda) => {
+    let nivel = 1;
+    return dias.map((dia, i) => {
+      const [a, b, c] = [lugarIol.get(dias[i - 1]), lugarIol.get(dia), lugarBancos.get(dia)];
+      const quieto = c === undefined || (!bancos.valor.ars[c] && !bancos.neto.ars[c]);
+      if (i) nivel *= quieto && a !== undefined && b !== undefined ? iol.indice[moneda][b] / iol.indice[moneda][a] : crecimiento(valor[moneda][i - 1], valor[moneda][i], neto[moneda][i]);
+      return nivel;
+    });
+  };
+  return { dias, valor, neto, indice: { ars: indice("ars"), mep: indice("mep") }, tcMep: dias.map((dia) => iol.tcMep[lugarIol.get(dia) ?? -1] ?? bancos.tcMep[lugarBancos.get(dia) ?? -1]) };
+}
+
+/**
  * Arma la historia diaria. IOL informa la valuación y el rendimiento hasta el día
  * anterior: lo que falta para llegar a la última lectura se completa con la
- * misma cuenta (valor de hoy sobre valor de ayer más lo que aportaste).
+ * misma cuenta (valor de hoy sobre valor de ayer más lo que aportaste). Con esa
+ * cuenta se hace también lo de antes de que IOL empezara a informar.
  * @param {{ fotos: Foto[], twrArs: Map<string, number>, twrMep: Map<string, number> }} datos
  * @returns {Serie}
  */
 export function armarSerie({ fotos, twrArs, twrMep }) {
-  const lista = [...fotos].filter((f) => f.ars > 0 && f.tcMep > 0).sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
+  const lista = [...fotos].filter((f) => f.tcMep > 0).sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
   const dias = lista.map((f) => f.fecha);
   const neto = {
     ars: lista.map((f) => f.netoArs + f.netoUsd * f.tcMep),
@@ -79,18 +116,12 @@ export function armarSerie({ fotos, twrArs, twrMep }) {
   const valor = { ars: lista.map((f) => f.ars), mep: lista.map((f) => f.mep) };
   /** @param {Map<string, number>} twr @param {number[]} v @param {number[]} n */
   const indice = (twr, v, n) => {
-    /** @type {number[]} */
-    const salida = [];
-    for (let i = 0; i < dias.length; i += 1) {
-      const informado = twr.get(dias[i]);
-      if (informado !== undefined) {
-        salida.push(1 + informado);
-      } else {
-        const base = i ? v[i - 1] + n[i] : 0;
-        salida.push(i ? salida[i - 1] * (base > 0 ? v[i] / base : 1) : 1);
-      }
-    }
-    return salida;
+    let nivel = 1;
+    return dias.map((dia, i) => {
+      const [ayer, hoy] = [twr.get(dias[i - 1]), twr.get(dia)];
+      if (i) nivel *= ayer !== undefined && hoy !== undefined ? (1 + hoy) / (1 + ayer) : crecimiento(v[i - 1], v[i], n[i]);
+      return nivel;
+    });
   };
   return { dias, valor, neto, indice: { ars: indice(twrArs, valor.ars, neto.ars), mep: indice(twrMep, valor.mep, neto.mep) }, tcMep: lista.map((f) => f.tcMep) };
 }
@@ -120,7 +151,7 @@ export function rendimientoPropio(fotos, moneda, hasta) {
   return dias.length ? indice[moneda][dias.length - 1] - 1 : 0;
 }
 
-export const PERIODOS = /** @type {const} */ (["1S", "1M", "3M", "6M", "1A", "Año", "Elegir"]);
+export const PERIODOS = /** @type {const} */ (["1S", "1M", "3M", "6M", "1A", "5A", "Año", "Elegir"]);
 /** @typedef {typeof PERIODOS[number]} Periodo */
 
 /** El primer y el último índice del período. @param {string[]} dias @param {Periodo} periodo @param {{ desde?: string, hasta?: string }} [elegido] @returns {[number, number]} */
@@ -140,6 +171,7 @@ export function tramo(dias, periodo, { desde = "", hasta = "" } = {}) {
     "3M": mover(hoy, { meses: -3 }),
     "6M": mover(hoy, { meses: -6 }),
     "1A": mover(hoy, { anios: -1 }),
+    "5A": mover(hoy, { anios: -5 }),
     // El valor con el que cerró el año anterior.
     "Año": `${Number(hoy.slice(0, 4)) - 1}-12-31`,
   }[periodo];
@@ -147,13 +179,16 @@ export function tramo(dias, periodo, { desde = "", hasta = "" } = {}) {
   return [Math.min(i < 0 ? 0 : i, fin - 1), fin];
 }
 
+const SALDO_MAXIMO = 20;
+
 /** Rendimiento, saldo, aportes y ganancia entre dos días. @param {Serie} serie @param {Moneda} moneda @param {number} a @param {number} b */
 export function resumir(serie, moneda, a, b) {
   const { valor, neto, indice } = serie;
   const aportes = sumar(neto[moneda].slice(a + 1, b + 1));
+  const saldo = valor[moneda][b] / valor[moneda][a] - 1;
   return {
     rendimiento: indice[moneda][b] / indice[moneda][a] - 1,
-    saldo: valor[moneda][b] / valor[moneda][a] - 1,
+    saldo: saldo <= SALDO_MAXIMO ? saldo : null, // Desde casi cero, el porcentaje no dice nada.
     aportes,
     ganancia: valor[moneda][b] - valor[moneda][a] - aportes,
   };

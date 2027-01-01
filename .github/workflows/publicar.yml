@@ -13,8 +13,10 @@ on:
 
 permissions: {}
 
+# El evento va en el nombre: un pedido ya unido se presenta como la rama principal
+# y cancelaría la publicación.
 concurrency:
-  group: publicar-${{ github.ref }}
+  group: publicar-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -129,7 +131,7 @@ jobs:
 
   construir:
     name: Construir
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     needs: [codigo, navegador]
     runs-on: ubuntu-24.04
     timeout-minutes: 10

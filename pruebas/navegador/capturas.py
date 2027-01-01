@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import conftest
@@ -15,6 +16,20 @@ from playwright.sync_api import Page, sync_playwright
 
 ANCHOS = (1090, 1440, 1920)
 DESBORDE = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+
+
+def elegir(page: Page, foto: Callable[[str], None], donde: str, opciones: dict[str, str]) -> None:
+    """Toca cada opción y saca su foto."""
+    for opcion, nombre in opciones.items():
+        page.locator(donde).get_by_role("button", name=opcion, exact=True).click()
+        foto(nombre)
+
+
+def importar(github: conftest.GitHubFalso) -> None:
+    """Deja montos de una planilla, para que la página pregunte si los suma."""
+    dinero = {"origen": "Tu planilla", "fecha": "2026-12-31", "dinero": json.loads(EJEMPLO)}
+    sobre = inventados.sellar(github.publica, dinero, "importado/inversiones")
+    github.poner("importado/inversiones.json", sobre)
 
 
 def main(destino: Path) -> None:
@@ -48,16 +63,8 @@ def main(destino: Path) -> None:
                 github.correr_tarea()
                 github.leer_gastos()
                 github.separar_sueldo()
-                publica = github.publica
-                dinero = {
-                    "origen": "Tu planilla",
-                    "fecha": "2026-12-31",
-                    "dinero": json.loads(EJEMPLO),
-                }
-                github.poner(
-                    "importado/inversiones.json",
-                    inventados.sellar(publica, dinero, "importado/inversiones"),
-                )
+                github.reconstruir()
+                importar(github)
                 page.reload()
                 foto("3-entrar")
                 alguien.entrar()
@@ -67,16 +74,16 @@ def main(destino: Path) -> None:
                 foto("5-importar")
                 page.get_by_role("button", name="Sumar todo").click()
                 page.locator("tr.h").first.click()
-                foto("6-resumen")
+                elegir(page, foto, "#periodo", {"5A": "6-resumen-5a", "1A": "6-resumen"})
                 page.locator("#agrupar").get_by_role("button", name="Activo").click()
                 page.locator("#torta-tabla tr").nth(1).hover()
                 page.wait_for_timeout(400)
                 page.screenshot(path=destino / f"6-ayuda-{tema}-{ancho}.png")
                 page.get_by_role("link", name="Mis ingresos").click()
                 foto("7-ingresos")
-                for parte in ("Sueldo", "Inversiones"):
-                    page.locator("#ingresos-que").get_by_role("button", name=parte).click()
-                    foto(f"7-ingresos-{parte.lower()}")
+                elegir(page, foto, "#ingresos-que", {"Sueldo": "7-ingresos-sueldo"})
+                elegir(page, foto, "#ingresos-rango", {"Todo": "7-ingresos-sueldo-todo"})
+                elegir(page, foto, "#ingresos-que", {"Inversiones": "7-ingresos-inversiones"})
                 page.get_by_role("link", name="Mis gastos").click()
                 foto("7-gastos")
                 page.locator("#gastos-rango").get_by_role("button", name="Todo").click()

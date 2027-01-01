@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { armarSerie } from "../docs/js/calculos.js";
-import { ingresosEn, inversionesPorMes, juntarIngresos } from "../docs/js/cuentas-ingresos.js";
+import { armarSerie, sumarSeries } from "../docs/js/calculos.js";
+import { ganadoPorMes, ingresosEn, inversionesPorMes, juntarIngresos } from "../docs/js/cuentas-ingresos.js";
 
 const cerca = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} no es ${b}`);
 const foto = (fecha, ars, netoArs = 0) => ({ fecha, ars, mep: ars / 100, tcMep: 100, netoArs, netoUsd: 0 });
@@ -44,7 +44,7 @@ test("un mes incompleto no se muestra como entero", () => {
 test("en dólares, el sueldo va con el MEP de su mes y las inversiones con su propio cambio", () => {
   // En pesos no cambia nada, pero el dólar pasa de 100 a 125: en dólares se pierde un 20%.
   const quieta = armarSerie({ fotos: [{ ...foto("2025-12-31", 1000) }, { ...foto("2026-01-31", 1000), mep: 8, tcMep: 125 }], twrArs: new Map(), twrMep: new Map() });
-  const datos = { sueldos: { "2025-12": 500, "2026-01": 500, "2026-02": 500 }, serie: quieta, factor: (mes) => (mes === "2025-12" ? 2 : 1), mepDe: (mes) => ({ "2025-12": 100, "2026-01": 125 })[mes] };
+  const datos = { sueldos: { "2025-12": 500, "2026-01": 500, "2026-02": 500 }, historia: { serie: quieta, bancos: null, todo: quieta, huecos: [] }, factor: (mes) => (mes === "2025-12" ? 2 : 1), mepDe: (mes) => ({ "2025-12": 100, "2026-01": 125 })[mes] };
   const usd = ingresosEn("usd", datos);
   assert.deepEqual(usd.map((m) => [m.mes, m.sueldo]), [["2025-12", 5], ["2026-01", 4]]); // De febrero no se sabe el dólar: no se inventa.
   cerca(usd[1].inversiones, -2);
@@ -53,4 +53,23 @@ test("en dólares, el sueldo va con el MEP de su mes y las inversiones con su pr
   assert.deepEqual(separado.map((m) => m.trabajos), [{}, { Museo: 3.2, Radio: 0.8 }]);
   assert.equal(ingresosEn("mes", datos)[1].inversiones, 0);
   assert.equal(ingresosEn("hoy", datos)[0].sueldo, 1000);
+});
+
+test("lo de los bancos se suma a IOL, y un mes con un hueco no se muestra", () => {
+  // Un plazo fijo de 100 que gana 1 por día del 1 al 31 de enero, y se pasa a otro lado.
+  const dias = Array.from({ length: 31 }, (_, i) => `2026-01-${String(i + 1).padStart(2, "0")}`);
+  const fotos = dias.map((dia, i) => foto(dia, i === 30 ? 0 : 100 + i, i === 0 ? 100 : i === 30 ? -130 : 0));
+  const bancos = armarSerie({ fotos, twrArs: new Map(), twrMep: new Map() });
+  const historia = { serie, bancos, todo: sumarSeries(serie, bancos), huecos: [] };
+  const [enero, febrero, marzo] = ganadoPorMes(historia, "ars");
+  assert.deepEqual([enero.mes, enero.ganancia, enero.iol, enero.bancos, enero.aportes], ["2026-01", 130, 100, 30, -30]);
+  assert.deepEqual([febrero.ganancia, febrero.iol, febrero.bancos], [-10, -10, undefined]);
+  assert.equal(marzo.ganancia, 209);
+  assert.deepEqual(ganadoPorMes({ ...historia, huecos: [{ desde: "2026-01", hasta: "2026-02" }] }, "ars").map((m) => m.mes), ["2026-03"]);
+  // Después de que se terminan los bancos, el rendimiento es el de IOL.
+  cerca(historia.todo.indice.ars.at(-1) / historia.todo.indice.ars[historia.todo.dias.indexOf("2026-02-28")], serie.indice.ars.at(-1) / serie.indice.ars[3]);
+  // IOL anota el depósito un día antes de que salga del banco: por un día, lo del banco queda en rojo.
+  const adelantado = [foto("2026-01-01", 100, 100), foto("2026-01-30", 129), foto("2026-01-31", -2, -132), foto("2026-02-02", 0, 1)];
+  const rojo = armarSerie({ fotos: adelantado, twrArs: new Map(), twrMep: new Map() });
+  assert.deepEqual(inversionesPorMes(rojo).map((m) => m.ganancia), [30, 1]);
 });

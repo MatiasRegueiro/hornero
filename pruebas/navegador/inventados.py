@@ -150,6 +150,63 @@ def paquete(*, dias: int = 365, atras: int = 0) -> dict[str, Any]:
     }
 
 
+def foto(fecha: date, ars: float, mep: float, neto: float) -> dict[str, Any]:
+    return {
+        "date": str(fecha),
+        "valuation_ars": round(ars, 2),
+        "valuation_mep": round(ars / mep, 4),
+        "exchange_rate_mep": mep,
+        "daily_deposit_ars": round(max(neto, 0), 2),
+        "daily_deposit_usd": 0,
+        "daily_withdrawal_ars": round(max(-neto, 0), 2),
+        "daily_withdrawal_usd": 0,
+    }
+
+
+HUECO = (40, 36)  # De hace cuántos meses a hace cuántos falta un extracto.
+
+
+def historia() -> dict[str, dict[str, Any]]:
+    """Lo de antes del año que informa IOL: cinco años y medio, un archivo por año."""
+    azar = random.Random(11)
+    informadas = paquete()["partes"]["patrimonio"]["snapshots"]
+    primera = informadas[0]
+    hasta = date.fromisoformat(primera["date"])
+    desde = date.fromisoformat(f"{mes_de(66)}-01")
+    dias = [desde + timedelta(days=i) for i in range((hoy().date() - desde).days - 60)]
+    anios: dict[str, dict[str, Any]] = {}
+    previos = (hasta - desde).days
+    # Hacia atrás, para llegar justo a la primera foto de IOL.
+    iol = [(primera["valuation_ars"], 0.0)]
+    for i in range(previos):
+        neto = iol[-1][0] * 0.03 if dias[previos - 1 - i].day == 4 else 0.0
+        iol.append(((iol[-1][0] - neto) / (1 + azar.gauss(0.0005, 0.009)), neto))
+    valores = [v for v, _ in reversed(iol)]
+    # Un plazo fijo que se renueva el primero de cada mes con 50.000 más.
+    banco = 0.0
+    for i, dia in enumerate(dias):
+        neto = (600_000.0 if not i else 50_000.0) if dia.day == 1 else 0.0
+        banco = (banco + neto) * 1.001
+        if dia == dias[-1]:
+            banco, neto = 0.0, -banco
+        mep = 300 + 500 * i / previos if dia < hasta else 800
+        partes = anios.setdefault(str(dia.year), {"iol": [], "bancos": [], "spy": []})
+        partes["bancos"].append(foto(dia, banco, mep, neto))
+        if dia < hasta:
+            aporte = valores[i] * 0.03 if dia.day == 5 and i else 0.0
+            partes["iol"].append(foto(dia, valores[i], mep, aporte))
+            partes["spy"].append({"fecha": str(dia), "valor": 50 + 50 * i / previos})
+    # Un día que IOL informó mal, y su corrección.
+    mal = informadas[200]
+    ultimo = anios.setdefault(mal["date"][:4], {"iol": [], "bancos": [], "spy": []})
+    ultimo["iol"].append(mal)
+    ultimo["corregidos"] = [mal["date"]]
+    ultimo["controles"] = [{"nombre": "Los movimientos dan las tenencias de hoy", "bien": True}]
+    motivo = "Faltan extractos del Banco Sur."
+    ultimo["huecos"] = [{"desde": mes_de(HUECO[0]), "hasta": mes_de(HUECO[1]), "motivo": motivo}]
+    return anios
+
+
 COMERCIOS = [
     ("Bodegón del Puente", "Comida", 21000),
     ("Kiosco Lunar", "Helado", 6400),

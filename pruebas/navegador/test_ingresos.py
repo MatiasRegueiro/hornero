@@ -60,7 +60,7 @@ def test_ver_solo_una_parte(ingresos: Persona) -> None:
     expect(titulo).to_contain_text("cobraste $980.000")
     expect(page.locator("#ingresos-barras .kr")).to_have_count(0)
     que.get_by_role("button", name="Inversiones").click()
-    expect(titulo).to_contain_text("tus inversiones van")
+    expect(titulo).to_contain_text(re.compile("vas (ganando|perdiendo)"))
     expect(page.locator("#ingresos-barras .kc")).to_have_count(0)
     assert ingresos.lugares() == antes
     # Elegir un mes en la tabla lo marca también en las barras.

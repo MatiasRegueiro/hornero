@@ -2,13 +2,13 @@
 // memoria de esta página y se borran al bloquear (la página se recarga).
 
 import * as almacen from "./almacen.js";
-import { armarSerie, encadenar, leerCartera, leerFoto, netoDelDia, rendimientoPropio, sumaCierra } from "./calculos.js";
+import { armarSerie, crecimiento, encadenar, leerCartera, leerFoto, netoDelDia, rendimientoPropio, sumaCierra, sumarSeries } from "./calculos.js";
 import { abrir, abrirPropio, cifrarPropio, huella } from "./cripto.js";
 import { leerRubros } from "./cuentas-gastos.js";
 import { ErrorDeConflicto, GitHub } from "./github.js";
 import { combinar, personalVacio } from "./personal.js";
 import { anotar } from "./registro.js";
-import { diaDe } from "./util.js";
+import { diaDe, mover } from "./util.js";
 
 /**
  * @typedef {import("./calculos.js").Dinero} Dinero
@@ -16,7 +16,11 @@ import { diaDe } from "./util.js";
  * @typedef {import("./personal.js").Personal} Personal
  * @typedef {import("./github.js").Archivo} Archivo
  * @typedef {{ id: string, origen: string, fecha: string, dinero: Dinero[] }} Importado
- * @typedef {{ leido: string, monedas: Record<Moneda, import("./calculos.js").Cartera>, serie: import("./calculos.js").Serie, spy: { fecha: string, valor: number }[], controles: { nombre: string, bien: boolean, detalle?: string }[] }} Cartera
+ * @typedef {{ desde: string, hasta: string, motivo: string }} Hueco Meses de los que falta algo.
+ * @typedef {{
+ *   leido: string, monedas: Record<Moneda, import("./calculos.js").Cartera>, spy: { fecha: string, valor: number }[], controles: { nombre: string, bien: boolean, detalle?: string }[],
+ *   serie: import("./calculos.js").Serie, bancos: import("./calculos.js").Serie | null, todo: import("./calculos.js").Serie, informado: string | null, corregidos: string[], huecos: Hueco[],
+ * }} Cartera La serie es la de IOL; bancos, la de plazos fijos y fondos; todo, la suma. Antes del día informado, está reconstruida.
  * @typedef {{ ultima_corrida: string, resultado: string, controles: Record<string, boolean> }} EstadoTarea
  */
 
@@ -198,9 +202,10 @@ class Datos extends EventTarget {
         usados.push(anterior);
       }
     }
-    const cuales = abiertas.map((a) => a.sha).join();
-    if (cuales && cuales !== this.#cuales) {
-      this.cartera = armarCartera(abiertas.map((a) => this.#abiertos.get(a.sha)));
+    const historia = archivos.filter((a) => a.path.startsWith("historia/") && leidos.get(a.path)).sort((a, b) => (a.path < b.path ? -1 : 1));
+    const cuales = [...abiertas, ...historia].map((a) => a.sha).join();
+    if (abiertas.length && cuales !== this.#cuales) {
+      this.cartera = armarCartera(abiertas.map((a) => this.#abiertos.get(a.sha)), historia.map((a) => leidos.get(a.path)));
       this.#cuales = cuales;
     }
 
@@ -392,11 +397,16 @@ class Datos extends EventTarget {
 
 export const datos = new Datos();
 
-/** Une varias lecturas, de la más nueva a la más vieja. La cartera es la de la primera; la historia, la de todas. @param {any[]} paquetes @returns {Cartera} */
-export function armarCartera(paquetes) {
+/**
+ * Une varias lecturas, de la más nueva a la más vieja. La cartera es la de la
+ * primera; la historia, la de todas, más lo reconstruido de antes de IOL.
+ * @param {any[]} paquetes @param {any[]} [historia] Un archivo por año. @returns {Cartera}
+ */
+export function armarCartera(paquetes, historia = []) {
   const [{ leido, partes }] = paquetes;
   const monedas = { ars: leerCartera(partes.cartera_ars), mep: leerCartera(partes.cartera_mep) };
-  const nuevas = partes.patrimonio.snapshots.map(leerFoto);
+  const conValor = (/** @type {any} */ p) => p.patrimonio.snapshots.map(leerFoto).filter((/** @type {any} */ f) => f.ars > 0);
+  const nuevas = conValor(partes);
   const dia = diaDe(new Date(leido));
   if (!nuevas.some((/** @type {any} */ f) => f.fecha >= dia)) {
     // IOL cierra la foto del día al otro día: la de hoy es la cartera recién leída.
@@ -411,12 +421,34 @@ export function armarCartera(paquetes) {
   /** @type {Map<string, number>[]} */
   let rendimientos = [new Map(), new Map()];
   for (const { partes: p } of [...paquetes].reverse()) {
-    for (const f of p === partes ? nuevas : p.patrimonio.snapshots.map(leerFoto)) fotos.set(f.fecha, f);
+    for (const f of p === partes ? nuevas : conValor(p)) fotos.set(f.fecha, f);
     for (const precio of p.spy ?? []) spy.set(precio.fecha, precio);
     rendimientos = [encadenar(rendimientos[0], twr(p.rendimiento_ars)), encadenar(rendimientos[1], twr(p.rendimiento_mep))];
   }
+  const informado = [...fotos.keys()].sort()[0];
+  const corregidos = historia.flatMap((h) => h.corregidos ?? []).filter((d) => fotos.has(d)).sort();
+  for (const f of historia.flatMap((h) => h.iol ?? []).map(leerFoto)) if (f.fecha < informado || corregidos.includes(f.fecha)) fotos.set(f.fecha, f);
+  for (const precio of historia.flatMap((h) => h.spy ?? [])) if (!spy.has(precio.fecha)) spy.set(precio.fecha, precio);
+  corregirRendimiento(rendimientos, fotos, corregidos);
   const serie = armarSerie({ fotos: [...fotos.values()], twrArs: rendimientos[0], twrMep: rendimientos[1] });
-  return { leido, monedas, serie, spy: [...spy.values()], controles: controlar(monedas, nuevas, twrArs, twrMep) };
+  const enBancos = historia.flatMap((h) => h.bancos ?? []).map(leerFoto);
+  const bancos = enBancos.length ? armarSerie({ fotos: enBancos, twrArs: new Map(), twrMep: new Map() }) : null;
+  return {
+    leido, monedas, serie, bancos, todo: sumarSeries(serie, bancos), spy: [...spy.values()], informado: serie.dias[0] < informado ? informado : null, corregidos,
+    huecos: historia.flatMap((h) => h.huecos ?? []), controles: [...controlar(monedas, nuevas, twrArs, twrMep), ...historia.flatMap((h) => h.controles ?? [])],
+  };
+}
+
+/** Los días que IOL informó mal, el rendimiento sale del valor corregido. @param {Map<string, number>[]} rendimientos @param {Map<string, import("./calculos.js").Foto>} fotos @param {string[]} dias */
+function corregirRendimiento([enPesos, enDolares], fotos, dias) {
+  for (const dia of dias) {
+    const [hoy, ayer] = [fotos.get(dia), fotos.get(mover(dia, { dias: -1 }))];
+    if (!hoy || !ayer) continue;
+    for (const [twr, campo, neto] of /** @type {const} */ ([[enPesos, "ars", hoy.netoArs + hoy.netoUsd * hoy.tcMep], [enDolares, "mep", hoy.netoArs / hoy.tcMep + hoy.netoUsd]])) {
+      const antes = twr.get(ayer.fecha);
+      if (antes !== undefined) twr.set(dia, (1 + antes) * crecimiento(ayer[campo], hoy[campo], neto) - 1);
+    }
+  }
 }
 
 /** Los números de IOL tienen que cerrar entre sí. @param {Cartera["monedas"]} monedas @param {any[]} fotos @param {Map<string, number>} twrArs @param {Map<string, number>} twrMep */

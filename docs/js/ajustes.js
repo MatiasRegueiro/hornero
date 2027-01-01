@@ -11,10 +11,11 @@ import { enlaceDelPermiso } from "./github.js";
 import { hayHello } from "./hello.js";
 import { repartidos, sueldos } from "./ingresos.js";
 import { leerCarpeta, olvidar, ultima } from "./lectura.js";
+import { mesYAnio } from "./meses.js";
 import { avisar, descargar, preguntar, selector } from "./piezas.js";
 import { guardarPreferencia, preferencia } from "./preferencias.js";
 import { loAnotado } from "./registro.js";
-import { diaDe, diasEntre, fechaCorta, fechaLarga, momento } from "./util.js";
+import { diaDe, diasEntre, enumerar, fechaCorta, fechaLarga, momento } from "./util.js";
 
 /** Un fin de semana largo sin mercado no es un problema. */
 const DIAS_SIN_LECTURA = 4;
@@ -78,16 +79,28 @@ function pintarSeguridad() {
   });
 }
 
+/** Lo que no se ve mirando los nombres: un sueldo cargado sin su recibo, o meses de las inversiones sin extracto. @returns {string[]} */
+function sinComprobante() {
+  const meses = Object.keys(datos.archivo("importado/ingresos.json")?.sinRecibo ?? {}).sort();
+  const trabajo = datos.trabajos.find((t) => t.sinRecibo);
+  const cuales = meses.length > 3 ? `${meses.length} meses, entre ${mesYAnio(meses[0])} y ${mesYAnio(meses[meses.length - 1])}` : enumerar(meses.map(mesYAnio));
+  return [
+    ...(meses.length ? [`${meses.length === 1 ? "El recibo" : "Los recibos"} de ${cuales}${trabajo ? ` de ${trabajo.nombre || trabajo.carpeta}` : ""}. ${trabajo?.nota ?? ""}`.trim()] : []),
+    ...(datos.cartera?.huecos ?? []).map((x) => x.motivo),
+  ];
+}
+
 /** Lo que se lee de la PC: qué carpeta es, cuándo se leyó y qué falta subir. */
 function pintarCarpeta() {
   const caja = $("#carpeta");
   const pintar = (/** @type {any} */ elegida) => {
     const r = ultima();
+    const falta = [...(r?.falta ?? []), ...sinComprobante()];
     const detalle = !carpeta.sePuede() ? "Solo se puede con Chrome o Edge, en una compu" : !elegida ? "Recibos de haberes y planillas de gastos. Solo lectura"
       : r ? `Leída el ${momento(r.leida)}: ${r.recibos} recibos y planillas de ${r.planillas} años` : "Todavía no se leyó";
     llenar(caja, renglon(elegida ? `«${elegida.name}»` : "Elegí la carpeta Hornero de tu PC", detalle,
       ...(!carpeta.sePuede() ? [] : elegida ? [boton("Leer ahora", leerAhora), boton("Dejar de leer", dejarDeLeer, "lk")] : [boton("Elegir", elegirCarpeta)])),
-    elegida && r?.falta.length ? renglon("Falta subir", null, h("ul", { class: "faltan" }, ...r.falta.map((x) => h("li", null, x)))) : null);
+    elegida && falta.length ? renglon("Falta subir", null, h("ul", { class: "faltan" }, ...falta.map((x) => h("li", null, x)))) : null);
   };
   void carpeta.elegida().then(pintar, () => pintar(null));
 }
@@ -187,6 +200,7 @@ function pintarFuentes() {
   /** @type {[string, string, string, boolean | null][]} */
   const filas = [
     ["Cartera", "IOL", cartera ? momento(cartera.leido) : "Sin datos", tarea ? tarea.resultado === "bien" : cartera ? true : null],
+    ...(cartera?.informado ? [/** @type {[string, string, string, boolean | null]} */ (["Tu historia", "Tus movimientos", `Desde el ${fechaLarga(cartera.todo.dias[0])}`, cartera.controles.every((c) => c.bien)])] : []),
     ["Tus gastos", "Tu carpeta", tareaGastos ? momento(tareaGastos.ultima_corrida) : "Sin datos", tareaGastos ? tareaGastos.resultado === "bien" : null],
     ["Tus ingresos", "Tu carpeta", datos.archivo("importado/ingresos.json")?.leido ? momento(datos.archivo("importado/ingresos.json").leido) : Object.keys(datos.recibos).length ? "A mano" : "Sin datos", Object.keys(datos.recibos).length ? true : null],
     ["Tus datos", "GitHub", datos.revisado ? momento(datos.revisado) : "Sin revisar", datos.error ? false : datos.revisado ? true : null],
@@ -208,6 +222,7 @@ function pintarControles() {
   const lista = [
     ...(tarea ? [{ nombre: "IOL en solo lectura", bien: tarea.controles["IOL en solo lectura"] === true, detalle: "Si no lo está, la tarea no lee ni guarda nada." }] : []),
     ...(cartera?.controles ?? []),
+    ...(cartera?.corregidos.length ? [{ nombre: "Días que IOL informó mal, corregidos", bien: true, detalle: `${enumerar(cartera.corregidos.map(fechaLarga))}. Cambió un ratio y por unos días contó mal las cantidades.` }] : []),
     ...Object.entries(tareaGastos?.controles ?? {}).map(([nombre, bien]) => ({ nombre: `Gastos: ${nombre}`, bien })),
     ...(clavePropia === null ? [] : [{ nombre: "Los datos nuevos se cifran con tu clave", bien: clavePropia }]),
   ];

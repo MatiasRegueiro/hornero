@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  armarSerie, completarDias, encadenar, enPesos, hayQueRevisar, indiceDeInflacion, indiceDePlazoFijo, leerCartera,
+  armarSerie, completarDias, crecimiento, encadenar, enPesos, hayQueRevisar, indiceDeInflacion, indiceDePlazoFijo, leerCartera,
   netoDelDia, rendimientoPropio, resumir, sumaCierra, tramo, ultimoCambio,
 } from "../docs/js/calculos.js";
 import { clasificar } from "../docs/js/catalogo.js";
+import { armarCartera } from "../docs/js/datos.js";
 import { diasDibujados, escala, marcas, marcasDeTiempo } from "../docs/js/grafico.js";
 import { diaDe, formatoAlEscribir, leerNumero, mover, porcentaje, proximaLectura } from "../docs/js/util.js";
 
@@ -173,6 +174,44 @@ test("la historia de un año viejo se une con la nueva", () => {
   cerca(junto.get("2026-01-02"), 0.1);
   cerca(junto.get("2026-01-04"), 1.1 * 1.21 - 1);
   assert.deepEqual(encadenar(new Map(), nuevo), nuevo);
+});
+
+test("un retiro grande no agranda el rendimiento", () => {
+  cerca(crecimiento(1000, 110, -900), 1.01);
+  cerca(crecimiento(1000, 2020, 1000), 1.01);
+  assert.equal(crecimiento(0, 0, 0), 1);
+  assert.equal(crecimiento(0, 500, 500), 1);
+});
+
+test("la historia reconstruida va antes de lo que informa IOL y corrige los días equivocados", () => {
+  const snapshot = (date, ars, neto = 0) => ({ date, valuation_ars: ars, valuation_mep: ars / 100, exchange_rate_mep: 100, daily_deposit_ars: Math.max(0, neto), daily_deposit_usd: 0, daily_withdrawal_ars: Math.max(0, -neto), daily_withdrawal_usd: 0 });
+  const cartera = { total_valuation: 1210, available_balance: 1210, exchange_rate: 100, positions: [] };
+  // El 12 IOL informa la mitad, y su rendimiento también queda mal ese día.
+  const points = [["2026-01-10", 0], ["2026-01-11", 0.1], ["2026-01-12", -0.45], ["2026-01-13", 0.21]].map(([date, twr]) => ({ date, twr }));
+  const lectura = {
+    leido: "2026-01-13T21:10:00-03:00",
+    partes: {
+      cartera_ars: cartera, cartera_mep: cartera, rendimiento_ars: { points }, rendimiento_mep: { points }, spy: [{ fecha: "2026-01-12", valor: 9 }],
+      patrimonio: { snapshots: [snapshot("2026-01-10", 1000), snapshot("2026-01-11", 1100), snapshot("2026-01-12", 550), snapshot("2026-01-13", 1210)] },
+    },
+  };
+  const historia = [
+    { iol: [snapshot("2026-01-08", 0), snapshot("2026-01-09", 500, 400), snapshot("2026-01-10", 7)], bancos: [snapshot("2026-01-07", 300, 300), snapshot("2026-01-08", 330)], spy: [{ fecha: "2026-01-09", valor: 8 }, { fecha: "2026-01-12", valor: 1 }], controles: [{ nombre: "x", bien: true }] },
+    { iol: [snapshot("2026-01-12", 1155)], corregidos: ["2026-01-12"], huecos: [{ desde: "2025-01", hasta: "2025-02", motivo: "Falta." }] },
+  ];
+  const sola = armarCartera([lectura]);
+  assert.deepEqual([sola.informado, sola.bancos, sola.serie === sola.todo, sola.serie.valor.ars[2]], [null, null, true, 550]);
+  const { serie, todo, informado, corregidos, huecos, spy, controles } = armarCartera([lectura], historia);
+  assert.equal(informado, "2026-01-10");
+  assert.deepEqual(serie.dias, ["2026-01-08", "2026-01-09", "2026-01-10", "2026-01-11", "2026-01-12", "2026-01-13"]);
+  assert.deepEqual(serie.valor.ars, [0, 500, 1000, 1100, 1155, 1210]);
+  // Arranca en cero, entran 400 y valen 500: +25%. De ahí a lo que informa IOL, se duplica.
+  [1, 1.25, 2.5, 2.75, 2.75 * 1.05, 2.5 * 1.21].forEach((x, i) => cerca(serie.indice.ars[i], x));
+  assert.deepEqual(todo.dias[0], "2026-01-07");
+  assert.deepEqual(todo.valor.ars.slice(0, 3), [300, 330, 500]);
+  cerca(todo.indice.ars[1], 1.1);
+  assert.deepEqual([corregidos, huecos.length, spy.find((p) => p.fecha === "2026-01-12").valor, spy.length], [["2026-01-12"], 1, 9, 2]);
+  assert.ok(controles.some((c) => c.nombre === "x"));
 });
 
 test("el gráfico pasa por todos los días y el eje no saltea meses", () => {

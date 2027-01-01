@@ -2,7 +2,7 @@
 # pruebas en los navegadores (pruebas/navegador) y la revisión de los flujos.
 [project]
 name = "hornero-pagina"
-version = "0.5.2"
+version = "0.6.0"
 description = "Herramientas para probar la página de Hornero."
 requires-python = ">=3.12"
 dependencies = []

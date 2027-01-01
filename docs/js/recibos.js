@@ -40,7 +40,7 @@ function sinRepetir(recibos) {
 
 /**
  * Lo cobrado en cada mes: la suma de sus recibos, más lo que ya estaba cargado y
- * no tiene recibo.
+ * no tiene recibo. Si ese recibo aparece, reemplaza a lo cargado.
  * @param {Ingresos | null} guardado @param {Record<string, Recibo>} nuevos Por ruta. @returns {Ingresos}
  */
 export function sumarRecibos(guardado, nuevos) {
@@ -49,9 +49,14 @@ export function sumarRecibos(guardado, nuevos) {
   const porMes = new Map();
   for (const { mes, neto } of sinRepetir(recibos)) porMes.set(mes, (porMes.get(mes) ?? 0) + neto);
   // La primera vez, lo que pase de la suma de los recibos es un sueldo sin recibo.
-  const sinRecibo = guardado?.sinRecibo ?? Object.fromEntries((guardado?.meses ?? [])
+  const sinRecibo = guardado?.sinRecibo ? { ...guardado.sinRecibo } : Object.fromEntries((guardado?.meses ?? [])
     .map(({ mes, monto }) => /** @type {[string, number]} */ ([mes, Math.round((monto - (porMes.get(mes) ?? 0)) * 100) / 100]))
     .filter(([, falta]) => falta > 1));
+  for (const { mes, neto, ruta } of sinRepetir(recibos)) {
+    if (!sinRecibo[mes] || !guardado?.sinRecibo || guardado.recibos?.[ruta]) continue;
+    sinRecibo[mes] = Math.max(0, Math.round((sinRecibo[mes] - neto) * 100) / 100);
+    if (sinRecibo[mes] <= 1) delete sinRecibo[mes];
+  }
   const meses = [...new Set([...porMes.keys(), ...Object.keys(sinRecibo)])].sort()
     .map((mes) => ({ mes, monto: Math.round(((porMes.get(mes) ?? 0) + (sinRecibo[mes] ?? 0)) * 100) / 100 }));
   return { origen: "Recibos de haberes", meses, recibos, sinRecibo };
@@ -62,7 +67,7 @@ const MAXIMO = 3;
 const SIN_RECIBO = "Sin recibo";
 
 /**
- * @typedef {{ carpeta: string, nombre?: string, sinRecibo?: boolean }} Trabajo Cómo se llama el de cada carpeta, y de cuál son los sueldos sin recibo.
+ * @typedef {{ carpeta: string, nombre?: string, sinRecibo?: boolean, nota?: string }} Trabajo Cómo se llama el de cada carpeta, y de cuál son los sueldos sin recibo.
  * @typedef {{ nombres: string[], meses: Record<string, Record<string, number>> }} Repartido
  */
 
