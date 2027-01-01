@@ -284,7 +284,9 @@ def historia() -> dict[str, dict[str, Any]]:
         clases = {"CEDEAR": 900_000.0 * (anio - 2015), "Plazo fijo": 700_000.0, "Efectivo": 1500.0}
         cierre = {"fecha": f"{anio}-12-31", "mep": 300.0 + 90 * (anio - 2020), "clases": clases}
         anios[str(anio)]["cierre"] = cierre
-    ultimo["huecos"] = [{"desde": mes_de(HUECO[0]), "hasta": mes_de(HUECO[1]), "motivo": motivo}]
+    nota = "Hay que pedirlos por mail."
+    hueco = {"desde": mes_de(HUECO[0]), "hasta": mes_de(HUECO[1]), "motivo": motivo, "nota": nota}
+    ultimo["huecos"] = [hueco]
     return anios
 
 

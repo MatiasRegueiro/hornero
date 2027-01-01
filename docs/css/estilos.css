@@ -388,6 +388,8 @@ tfoot td { font-weight: 600 }
 :is(#anios-tabla, #inversiones-tabla) th { white-space: normal; vertical-align: bottom; padding-inline: 4px }
 :is(#anios-tabla, #inversiones-tabla) td { padding-inline: 4px }
 :is(#anios-tabla, #inversiones-tabla) :is(td, th):first-child { padding-left: 0 }
+/* Sin detalle queda su renglón: lo de abajo no se mueve. */
+#mov-detalle { min-height: 1lh }
 #mov-anios { min-width: 760px }
 #mov-anios .anio { width: 8% }
 #mov-anios .costos { width: 11.5% }

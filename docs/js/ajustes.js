@@ -87,7 +87,7 @@ function sinComprobante() {
   const cuales = meses.length > 3 ? `${meses.length} meses, entre ${mesYAnio(meses[0])} y ${mesYAnio(meses[meses.length - 1])}` : enumerar(meses.map(mesYAnio));
   return [
     ...(meses.length ? [`${meses.length === 1 ? "El recibo" : "Los recibos"} de ${cuales}${trabajo ? ` de ${trabajo.nombre || trabajo.carpeta}` : ""}. ${trabajo?.nota ?? ""}`.trim()] : []),
-    ...(datos.cartera?.huecos ?? []).map((x) => x.motivo),
+    ...(datos.cartera?.huecos ?? []).map((x) => `${x.motivo} ${x.nota ?? ""}`.trim()),
   ];
 }
 

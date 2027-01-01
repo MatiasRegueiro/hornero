@@ -13,13 +13,14 @@ Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agr
   - **Qué tenías al cerrar cada año**, por clase.
 - **Movimientos, para Excel**, en Ajustes.
 - La historia empieza un mes antes, en octubre de 2020, y suma lo que apareció al revisar los extractos.
+- Lo que **falta subir** puede decir también qué hacer para conseguirlo.
 - Un control nuevo compara tus movimientos con los CEDEARs que informa IOL, en cantidad y en precio de compra.
 
 ### Corregido
 - El aviso de extractos que faltan mira hasta qué día llega cada archivo, no desde cuándo.
 
 ### Probado
-- 61 pruebas de cálculos y cifrado, y 123 de uso. El programa que ordena los movimientos tiene siete propias.
+- 61 pruebas de cálculos y cifrado, y 124 de uso. El programa que ordena los movimientos tiene siete propias.
 - Con los datos reales: cada peso y cada dólar que se movió en IOL desde 2021 está en la lista, y el precio de compra de cada CEDEAR da igual al que informa IOL.
 
 ### Limitaciones

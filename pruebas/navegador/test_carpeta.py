@@ -230,6 +230,16 @@ def test_dos_compus_leen_a_la_vez(con_carpeta: Persona, github: GitHubFalso) -> 
     expect(fila).to_contain_text("1.850.001,00")
 
 
+@SOLO_CHROME
+def test_lo_que_falta_dice_como_conseguirlo(con_carpeta: Persona, github: GitHubFalso) -> None:
+    elegir(con_carpeta)
+    github.reconstruir()
+    con_carpeta.volver()
+    con_carpeta.ir("Ajustes")
+    falta = con_carpeta.page.locator("#carpeta .faltan")
+    expect(falta).to_contain_text("Faltan extractos del Banco Sur. Hay que pedirlos por mail.")
+
+
 def test_un_navegador_que_no_puede(persona: Persona) -> None:
     persona.page.context.add_init_script("delete window.showDirectoryPicker")
     persona.configurar()

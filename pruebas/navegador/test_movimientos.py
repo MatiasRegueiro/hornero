@@ -24,7 +24,8 @@ def movimientos(persona: Persona, github: GitHubFalso) -> Persona:
     github.reconstruir()
     persona.volver()
     persona.ir("Movimientos")
-    expect(persona.page.locator("#mov-titulo")).to_be_visible()
+    # La copia de la visita anterior no tiene la historia: se espera a que llegue.
+    expect(persona.page.locator("#seccion-cierres")).to_be_visible()
     return persona
 
 
@@ -76,7 +77,7 @@ def test_nada_se_mueve_al_cambiar_lo_que_se_mira(movimientos: Persona) -> None:
     alto = titulo.evaluate("e => e.offsetHeight")
     anios = page.locator("#mov-anio").get_by_role("button").all_inner_texts()
     assert anios[:2] == ["Todo", "2027"]
-    for anio in ("Todo", "2024"):
+    for anio in ("Todo", "2024", "2021"):
         elegir(movimientos, "#mov-anio", anio)
         for moneda in ("Dólares", "Pesos"):
             elegir(movimientos, "#mov-moneda", moneda)
@@ -84,6 +85,9 @@ def test_nada_se_mueve_al_cambiar_lo_que_se_mira(movimientos: Persona) -> None:
                 elegir(movimientos, "#mov-que", medida)
                 assert titulo.evaluate("e => e.offsetHeight") == alto
                 assert movimientos.lugares() == antes, (anio, moneda, medida)
+    # En 2021 no hubo ventas ni dividendos: no hay nada que detallar.
+    elegir(movimientos, "#mov-que", "Dividendos")
+    expect(page.locator("#mov-detalle")).to_have_text("")
     for filtro in page.locator("#mov-filtro").get_by_role("button").all():
         filtro.click()
         assert movimientos.lugares() == antes

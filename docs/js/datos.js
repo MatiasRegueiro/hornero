@@ -18,7 +18,7 @@ import { diaDe, enumerar, fechaLarga, mover } from "./util.js";
  * @typedef {import("./personal.js").Personal} Personal
  * @typedef {import("./github.js").Archivo} Archivo
  * @typedef {{ id: string, origen: string, fecha: string, dinero: Dinero[] }} Importado
- * @typedef {{ desde: string, hasta: string, motivo: string }} Hueco Meses de los que falta algo.
+ * @typedef {{ desde: string, hasta: string, motivo: string, nota?: string }} Hueco Meses de los que falta algo. En nota, qué hay que hacer.
  * @typedef {{
  *   leido: string, monedas: Record<Moneda, import("./calculos.js").Cartera>, spy: { fecha: string, valor: number }[], controles: { nombre: string, bien: boolean, detalle?: string }[],
  *   serie: import("./calculos.js").Serie, bancos: import("./calculos.js").Serie | null, todo: import("./calculos.js").Serie, informado: string | null, corregidos: string[], huecos: Hueco[],
