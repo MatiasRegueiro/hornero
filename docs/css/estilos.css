@@ -388,6 +388,39 @@ tfoot td { font-weight: 600 }
 :is(#anios-tabla, #inversiones-tabla) th { white-space: normal; vertical-align: bottom; padding-inline: 4px }
 :is(#anios-tabla, #inversiones-tabla) td { padding-inline: 4px }
 :is(#anios-tabla, #inversiones-tabla) :is(td, th):first-child { padding-left: 0 }
+#mov-anios { min-width: 760px }
+#mov-anios .anio { width: 8% }
+#mov-anios .costos { width: 11.5% }
+#mov-anios th { white-space: normal; vertical-align: bottom }
+#mov-anios :is(td, th) { padding-inline: 3px }
+#mov-anios :is(td, th):first-child { padding-left: 8px }
+#mov-anios td { height: 44px }
+#mov-anios tr { transition: background .12s }
+#mov-anios tr.este { background: var(--soft) }
+#mov-anios .lk { color: inherit; font-weight: inherit; padding: 0 }
+.filtros { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 20px; margin-bottom: 14px }
+.filtros .f { width: 260px; height: 40px }
+#mov-tabla { min-width: 1000px }
+#mov-tabla .fecha { width: 9% }
+#mov-tabla .tipo { width: 11% }
+#mov-tabla .que { width: 24% }
+#mov-tabla .monto { width: 13% }
+#mov-tabla .dos small { text-align: center }
+.lista-mes.corta { height: 460px }
+#mov-tabla .cantidad { width: 9% }
+#mov-tabla .precio { width: 11% }
+#mov-tabla .costo { width: 11% }
+#mov-tabla td { height: 56px }
+#dividendos-tabla { min-width: 620px }
+#dividendos-tabla .activo { width: 32% }
+#dividendos-tabla .veces { width: 9% }
+#dividendos-tabla .paga { width: 21% }
+#dividendos-tabla :is(td, th) { padding-inline: 4px }
+#dividendos-tabla :is(td, th):first-child { padding-left: 0 }
+#cierres-tabla { min-width: 620px }
+#cierres-tabla .anio { width: 8% }
+#cierres-tabla :is(td, th) { padding-inline: 3px }
+#cierres-tabla :is(td, th):first-child { padding-left: 0 }
 #vence-tabla { min-width: 460px }
 #cuotas-tabla { min-width: 600px }
 #cuotas-tabla .compra { width: 26% }

@@ -2,6 +2,31 @@
 
 Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agregó, qué se corrigió, qué está probado y qué limitaciones se conocen.
 
+## 0.7.0 (31/12/2026)
+
+### Agregado
+- **Movimientos**, una sección nueva con todo lo que hiciste.
+  - **Arriba**, aportes, compras y ventas, dividendos, intereses o comisiones, en pesos o en dólares. Se elige un año, o un mes tocando su barra.
+  - **Por año**, lo que aportaste, compraste y vendiste, lo que ganaste al vender, los dividendos, los intereses y las comisiones.
+  - **La lista**, con la comisión y la ganancia de cada movimiento. Se filtra por tipo y se busca por activo o por banco. Una caución y su vuelta van en un solo renglón.
+  - **Dividendos por activo**, con los meses en los que suele pagar cada uno.
+  - **Qué tenías al cerrar cada año**, por clase.
+- **Movimientos, para Excel**, en Ajustes.
+- La historia empieza un mes antes, en octubre de 2020, y suma lo que apareció al revisar los extractos.
+- Un control nuevo compara tus movimientos con los CEDEARs que informa IOL, en cantidad y en precio de compra.
+
+### Corregido
+- El aviso de extractos que faltan mira hasta qué día llega cada archivo, no desde cuándo.
+
+### Probado
+- 61 pruebas de cálculos y cifrado, y 123 de uso. El programa que ordena los movimientos tiene siete propias.
+- Con los datos reales: cada peso y cada dólar que se movió en IOL desde 2021 está en la lista, y el precio de compra de cada CEDEAR da igual al que informa IOL.
+
+### Limitaciones
+- IOL no informa las fechas de los próximos dividendos. En su lugar se ven los meses en los que pagó cada activo.
+- Cómo paga impuestos cada cosa va a ir en Normativa, con las normas a la vista.
+- Del fondo de un banco no se sabe el valor de cada día: lo que ganó se reparte parejo.
+
 ## 0.6.0 (31/12/2026)
 
 ### Agregado

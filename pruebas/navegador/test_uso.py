@@ -35,7 +35,7 @@ CORRIDOS = """(id) => {
     return Math.abs(falta) > 1.5 ? [`${titulo.innerText}: ${falta.toFixed(1)} px`] : [];
   });
 }"""
-SECCIONES = ("Resumen", "Mis ingresos", "Mis gastos", "Ajustes")
+SECCIONES = ("Resumen", "Movimientos", "Mis ingresos", "Mis gastos", "Ajustes")
 DESBORDE = "document.body.scrollWidth <= document.body.clientWidth"
 
 

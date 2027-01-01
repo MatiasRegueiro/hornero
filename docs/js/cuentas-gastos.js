@@ -1,6 +1,7 @@
 // Las cuentas de Mis gastos, sin nada de pantalla. Un mes es lo que se paga ese
 // mes: los resúmenes que vencen, el aporte a la casa y las compras con su tarjeta.
 
+import { enCsv } from "./csv.js";
 import { mesesEntre, mesMas } from "./meses.js";
 import { sumar } from "./util.js";
 
@@ -59,11 +60,8 @@ export function comprometido({ desde, lista }) {
  * @param {Mes[]} meses @param {Record<string, number>} ingresos @param {Record<string, Record<string, number>>} [trabajos] El sueldo de cada mes, separado.
  */
 export function paraExcel(meses, ingresos, trabajos = {}) {
-  // Un texto que empieza así, Excel lo tomaría como una fórmula.
-  const limpio = (/** @type {string} */ texto) => (/^[=+\-@\t]/.test(texto) ? `'${texto}` : texto);
-  const celda = (/** @type {string | number} */ valor) => (typeof valor === "number" ? valor.toFixed(2).replace(".", ",") : `"${limpio(valor).replaceAll('"', '""')}"`);
   const consumo = (/** @type {string} */ mes, /** @type {string} */ con, /** @type {Consumo} */ c) => [mes, "Gasto", c.concepto, c.detalle ?? "", con, c.de ? `${c.cuota} de ${c.de}` : "", c.monto];
-  const filas = [
+  return enCsv([
     ["Mes", "Tipo", "Concepto", "Detalle", "Pagado con", "Cuota", "Monto"],
     ...meses.flatMap(({ mes, casa, compras, tarjetas }) => [
       ...(casa ? [[mes, "Gasto", RUBRO_CASA, "", "Transferencia", "", casa]] : []),
@@ -71,8 +69,7 @@ export function paraExcel(meses, ingresos, trabajos = {}) {
       ...tarjetas.flatMap((t) => t.consumos.map((c) => consumo(mes, t.nombre, c))),
     ]),
     ...Object.entries(ingresos).sort().flatMap(([mes, monto]) => Object.entries(trabajos[mes] ?? { "": monto }).map(([trabajo, parte]) => [mes, "Ingreso", "Sueldo", trabajo, "", "", parte])),
-  ];
-  return `\ufeff${filas.map((fila) => fila.map(celda).join(";")).join("\r\n")}\r\n`;
+  ]);
 }
 
 /**

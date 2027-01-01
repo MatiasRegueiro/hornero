@@ -35,7 +35,7 @@
 <header class="sky">
   <div class="top">
     <a class="brand" href="#resumen"><svg aria-hidden="true"><use href="#logo"/></svg>Hornero</a>
-    <nav class="tabs solo-adentro" id="secciones" aria-label="Secciones"><a href="#resumen">Resumen</a><a href="#ingresos">Mis ingresos</a><a href="#gastos">Mis gastos</a><a href="#ajustes">Ajustes<b id="aviso-ajustes" hidden aria-label="Hay algo para revisar"></b></a><i></i></nav>
+    <nav class="tabs solo-adentro" id="secciones" aria-label="Secciones"><a href="#resumen">Resumen</a><a href="#movimientos">Movimientos</a><a href="#ingresos">Mis ingresos</a><a href="#gastos">Mis gastos</a><a href="#ajustes">Ajustes<b id="aviso-ajustes" hidden aria-label="Hay algo para revisar"></b></a><i></i></nav>
     <div class="tools">
       <button class="ib solo-adentro" id="actualizar" type="button" aria-expanded="false" aria-controls="avance" title="Actualizar ahora"><svg aria-hidden="true"><use href="#ref"/></svg><span class="hide-s">Actualizar ahora</span></button>
       <button class="ib solo-adentro" id="ocultar" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#eye"/></svg></button>
@@ -63,6 +63,19 @@
     </div>
     <div class="tarjeta" id="al-lado" data-cartera hidden></div>
     <div class="caja" id="sin-cartera" hidden><h1>Todavía no hay una lectura de tu cartera.</h1><p class="sub">Tocá «Actualizar ahora» para pedir la primera.</p></div>
+  </section>
+
+  <section class="page ans par" data-p="movimientos">
+    <div class="lado llena" data-movimientos hidden>
+      <div class="caja"><div class="rg opciones"><div class="seg" id="mov-que" role="group" aria-label="Qué mirar"></div><div class="seg" id="mov-moneda" role="group" aria-label="Moneda"></div></div><h1 id="mov-titulo"></h1><p class="sub" id="mov-detalle"></p></div>
+      <div class="plot barras-caja caja">
+        <div class="ph rg"><b>Por mes</b><div class="seg sm" id="mov-anio" role="group" aria-label="Año"></div></div>
+        <div class="ph leyenda" id="mov-leyenda"></div>
+        <div class="barras" id="mov-barras"></div>
+      </div>
+    </div>
+    <div class="tarjeta" id="mov-al-lado" data-movimientos hidden></div>
+    <div class="caja" id="sin-movimientos" hidden><h1>Todavía no hay movimientos para mostrar.</h1><p class="sub">Aparecen con la próxima lectura de IOL.</p></div>
   </section>
 
   <section class="page ans par" data-p="ingresos">
@@ -103,6 +116,17 @@
     <div id="abajo"><section id="seccion-tenencias"><div class="hd"><h2>Tenencias</h2><div class="seg" id="filtro" role="group" aria-label="Filtrar tenencias"></div></div><div class="scroll" id="tenencias-caja" data-reserva><table class="hold c" id="tenencias"></table></div></section></div>
   </div></div>
 
+  <div class="page" data-p="movimientos"><div class="ground" data-movimientos hidden>
+    <div id="mov-abajo"><section id="seccion-anios"><div class="hd"><h2>Por año</h2><span class="s" data-moneda></span></div><div class="scroll"><table class="c" id="mov-anios"></table></div></section></div>
+    <section><div class="hd"><h2 id="mov-lista"></h2><span class="s" id="mov-cuantos" role="status"></span></div>
+      <div class="rg filtros"><div class="seg" id="mov-filtro" role="group" aria-label="Tipo de movimiento"></div><input class="f" id="mov-busca" type="search" placeholder="Buscar activo o banco" aria-label="Buscar activo o banco" autocomplete="off" spellcheck="false"></div>
+      <div class="lista-mes" id="mov-caja" tabindex="0" role="region" aria-labelledby="mov-lista"><table class="c" id="mov-tabla"></table></div></section>
+    <div class="two mitad sueltas">
+      <section><div class="hd"><h2 id="dividendos-titulo">Dividendos por activo</h2><span class="s" data-moneda></span></div><div class="lista-mes corta" tabindex="0" role="region" aria-labelledby="dividendos-titulo"><table class="c" id="dividendos-tabla"></table></div></section>
+      <section id="seccion-cierres"><div class="hd"><h2>Qué tenías al cerrar cada año</h2><span class="s" data-moneda></span></div><div class="scroll"><table class="c" id="cierres-tabla"></table></div></section>
+    </div>
+  </div></div>
+
   <div class="page" data-p="ingresos"><div class="ground" data-ingresos hidden>
     <div id="ingresos-abajo"><section id="seccion-ingresos"><div class="hd"><h2 id="ingresos-lista">Mes a mes</h2><span class="s" data-unidad></span></div>
       <div class="lista-mes" tabindex="0" role="region" aria-labelledby="ingresos-lista"><table class="c" id="ingresos-tabla"></table></div></section></div>
@@ -132,7 +156,7 @@
           <div class="set"><p>Tema</p><div class="seg" id="temas" role="group" aria-label="Tema"></div></div>
           <div class="set"><p id="ocultar-texto">Ocultar los montos al abrir</p><input class="llave" type="checkbox" role="switch" id="ocultar-al-abrir" aria-labelledby="ocultar-texto"></div></section>
         <section><div class="hd"><h2>Seguridad</h2></div><div id="seguridad"></div></section>
-        <section><div class="hd"><h2>Descargas</h2></div><div class="set"><p>Gastos e ingresos, para Excel<small class="bloque">Todo lo que se leyó de tus planillas y recibos</small></p><button class="btn q m" id="bajar-planilla" type="button">Bajar</button></div><div class="set"><p>Copia completa de tus datos<small class="bloque">Un archivo sin cifrar, para guardar o revisar</small></p><button class="btn q m" id="bajar-datos" type="button">Bajar</button></div></section>
+        <section><div class="hd"><h2>Descargas</h2></div><div class="set"><p>Gastos e ingresos, para Excel<small class="bloque">Todo lo que se leyó de tus planillas y recibos</small></p><button class="btn q m" id="bajar-planilla" type="button">Bajar</button></div><div class="set"><p>Movimientos, para Excel<small class="bloque">Compras, ventas, dividendos, plazos fijos y fondos, con la ganancia de cada uno</small></p><button class="btn q m" id="bajar-movimientos" type="button">Bajar</button></div><div class="set"><p>Copia completa de tus datos<small class="bloque">Un archivo sin cifrar, para guardar o revisar</small></p><button class="btn q m" id="bajar-datos" type="button">Bajar</button></div></section>
       </div>
       <div class="pila">
         <section><div class="hd"><h2>Estado de las fuentes</h2><button class="lk" id="probar" type="button">Probar todas</button></div><div class="scroll"><table class="c" id="fuentes"></table></div></section>

@@ -4,6 +4,7 @@ import * as acceso from "./acceso.js";
 import { traerFuentes } from "./actualizar.js";
 import * as carpeta from "./carpeta.js";
 import { paraExcel } from "./cuentas-gastos.js";
+import { movimientosParaExcel } from "./cuentas-movimientos.js";
 import { datos } from "./datos.js";
 import { $, h, llenar } from "./dom.js";
 import { FUENTES, ultimaLectura } from "./fuentes.js";
@@ -288,6 +289,14 @@ export function prepararAjustes() {
     async guardar({ frase }) {
       await acceso.comprobarFrase(frase);
       descargar(`hornero-gastos-${diaDe()}.csv`, paraExcel(datos.gastos, sueldos(), repartidos().meses));
+    },
+  }));
+  $("#bajar-movimientos").addEventListener("click", () => preguntar({
+    titulo: "Bajar tus movimientos", ok: "Bajar", campos: [[PEDIR_FRASE]],
+    texto: "Se abre con Excel. Queda sin cifrar en tu compu: guardalo en un lugar seguro o borralo después de usarlo.",
+    async guardar({ frase }) {
+      await acceso.comprobarFrase(frase);
+      descargar(`hornero-movimientos-${diaDe()}.csv`, movimientosParaExcel(datos.cartera?.movimientos ?? []));
     },
   }));
   $("#bajar-datos").addEventListener("click", () => preguntar({

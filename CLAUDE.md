@@ -30,6 +30,7 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 - **Cartera y movimientos:** tarea programada de Claude con el conector de IOL (solo lectura). Cifra con la clave pública y sube a `hornero-datos`.
 - **Gastos e ingresos:** la página lee la carpeta `Hornero` de la PC, que Matías elige una vez en Ajustes (File System Access, solo lectura, solo Chrome). Abre los recibos de haberes, `Matías.xlsx` y `Gastos AAAA.xlsx`; de los extractos mira los nombres. Los archivos y los números de otras personas no se leen.
 - **Historia:** IOL informa el valor de la cartera solo del último año. Lo anterior lo reconstruye `tarea/historia.py` con los movimientos y los precios de cada día, y suma plazos fijos y fondos de los bancos con el interés por día.
+- **Movimientos:** `tarea/movimientos.py` une las dos listas de IOL por el número de transacción y deja una fila por cosa. Lo anterior a la primera lectura está en `historia/`; lo nuevo sale de las lecturas, que traen 30 días cada una y se encadenan sin repetir.
 - **Dólar, inflación y tasas:** la página los pide en el momento a DolarAPI y ArgentinaDatos.
 - Toda cifra tiene su fuente y su hora, en un botón de información o en Ajustes. Si una fuente falla, se muestra el último valor con su fecha, nunca un cero ni un valor inventado.
 
@@ -42,6 +43,8 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 - **Días mal informados:** cuando cambia un ratio, IOL puede informar por unos días las cantidades viejas con el precio nuevo. Van en los corregidos de `historia/`.
 - **Huecos:** si falta un extracto, esos meses se muestran sin datos y con el motivo. Nunca una parte como si fuera todo.
 - **Ingresos:** el sueldo es la suma de los netos de los recibos de cada mes, según el nombre del archivo. Un recibo vale si haberes menos descuentos da el neto. Lo que ganan las inversiones en un mes es sin contar aportes, aunque no se haya vendido.
+- **Ganancia al vender:** lo cobrado menos el precio promedio de compra, con las comisiones de los dos lados. En dólares, cada parte usa el MEP de su día. El interés de un plazo fijo es, en Movimientos, del día en que vence; en Mis ingresos se cuenta por día.
+- **Un ratio que cambia** hay que sumarlo a `ratios` y volver a correr `historia.py`. Si no, el control de los CEDEARs avisa.
 - **Aportes no son ganancia:** el rendimiento se calcula ponderado por tiempo (TWR) y se compara con el que informa IOL.
 - **Moneda:** guardar el valor original y el tipo de cambio usado. Nunca convertir con el dólar de otro día.
 - **Tres dólares distintos:** oficial (bancos), MEP y CCL (bolsa) y digital (ARQ). No mezclarlos en un mismo promedio.

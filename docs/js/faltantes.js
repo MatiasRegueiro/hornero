@@ -6,12 +6,11 @@ import { diaDe, diasEntre, fechaLarga } from "./util.js";
 /** Días de gracia después de la fecha en que tocaba el extracto siguiente. */
 const ESPERA = 15;
 
-/** La fecha de un nombre: «2026-12-26» o «26-12-2026». @param {string} nombre */
+/** Hasta qué día llega, por el nombre: «2026-12-26», «26-12-2026» o «2026-12-01 a 2026-12-31». @param {string} nombre */
 export function fechaDelNombre(nombre) {
-  const [, a, m, d] = /(?<!\d)(20\d\d)-(\d\d)-(\d\d)(?!\d)/.exec(nombre) ?? [];
-  if (a) return `${a}-${m}-${d}`;
-  const [, dia, mes, anio] = /(?<!\d)(\d\d)-(\d\d)-(20\d\d)(?!\d)/.exec(nombre) ?? [];
-  return anio ? `${anio}-${mes}-${dia}` : "";
+  const fechas = [...nombre.matchAll(/(?<!\d)(?:(20\d\d)-(\d\d)-(\d\d)|(\d\d)-(\d\d)-(20\d\d))(?!\d)/g)]
+    .map(([, a, m, d, dia, mes, anio]) => (a ? `${a}-${m}-${d}` : `${anio}-${mes}-${dia}`));
+  return fechas.sort().at(-1) ?? "";
 }
 
 /** @param {import("./carpeta.js").Contenido} contenido @param {string} [hoy] @returns {string[]} */

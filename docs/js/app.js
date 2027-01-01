@@ -11,6 +11,7 @@ import { app } from "./estado.js";
 import { pintarGastos, prepararGastos } from "./gastos.js";
 import { pintarIngresos, prepararIngresos } from "./ingresos.js";
 import { leerCarpeta, leidaHoy } from "./lectura.js";
+import { pintarMovimientos, prepararMovimientos } from "./movimientos.js";
 import { avisar, prepararMenus, soltarReservas } from "./piezas.js";
 import { guardarPreferencia } from "./preferencias.js";
 import { anotar, anotarErrores } from "./registro.js";
@@ -19,6 +20,7 @@ import { pintarResumen, prepararResumen } from "./resumen.js";
 /** @type {Record<string, { titulo: string, pintar: () => void }>} */
 const SECCIONES = {
   resumen: { titulo: "Hornero", pintar: pintarResumen },
+  movimientos: { titulo: "Movimientos, Hornero", pintar: pintarMovimientos },
   ingresos: { titulo: "Mis ingresos, Hornero", pintar: pintarIngresos },
   gastos: { titulo: "Mis gastos, Hornero", pintar: pintarGastos },
   ajustes: { titulo: "Ajustes, Hornero", pintar: pintarAjustes },
@@ -131,6 +133,7 @@ function preparar() {
   prepararMenus();
   prepararAyudas();
   prepararResumen();
+  prepararMovimientos();
   prepararIngresos();
   prepararGastos();
   prepararAjustes();

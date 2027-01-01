@@ -145,7 +145,7 @@ def paquete(*, dias: int = 365, atras: int = 0) -> dict[str, Any]:
                 for i, f in enumerate(fechas)
                 if f.weekday() < 5
             ],
-            "movimientos": {"movements": [], "operations": []},
+            "movimientos": {"movements": [], "filas": movimientos_hasta(leido.date(), 30)},
         },
     }
 
@@ -161,6 +161,77 @@ def foto(fecha: date, ars: float, mep: float, neto: float) -> dict[str, Any]:
         "daily_withdrawal_ars": round(max(-neto, 0), 2),
         "daily_withdrawal_usd": 0,
     }
+
+
+def fila(atras: int, tipo: str, monto: float, **mas: Any) -> dict[str, Any]:
+    """Un movimiento de hace tantos días, como lo guarda la tarea."""
+    dia = str(hoy().date() - timedelta(days=atras))
+    return {"fecha": dia, "tipo": tipo, "donde": "IOL", "moneda": "ARS", "monto": monto} | mas
+
+
+def operar(atras: int, tipo: str, simbolo: str, cantidad: float, precio: float) -> dict[str, Any]:
+    """Una compra o una venta, con una comisión del 1%."""
+    bruto = cantidad * precio
+    signo = 1 if tipo == "compra" else -1
+    nombre = next((n for s, n, *_ in POSICIONES if s == simbolo), simbolo).removeprefix("Cedear ")
+    datos: dict[str, Any] = {"simbolo": simbolo, "nombre": nombre, "clase": "CEDEAR"}
+    datos["hora"] = "11:30:00"
+    datos |= {"cantidad": cantidad, "precio": precio, "costos": {"ARS": round(bruto * 0.01, 2)}}
+    return fila(atras, tipo, round(bruto * (1 + signo * 0.01), 2), **datos)
+
+
+def movimientos() -> list[dict[str, Any]]:
+    """Cinco años de movimientos que terminan en las tenencias de POSICIONES."""
+    filas = []
+    for i, (simbolo, _, tipo, _, cantidad, _, promedio, _) in enumerate(POSICIONES):
+        if tipo != "CEDEARS":
+            continue
+        # Dos compras, una más barata y otra más cara: el promedio queda justo.
+        mitad = cantidad / 2
+        if simbolo == "TXR":
+            filas.append(operar(900, "compra", simbolo, mitad, promedio * 2))
+            ratio = {"simbolo": simbolo, "clase": "CEDEAR", "por": 2, "cantidad": cantidad}
+            filas.append({"fecha": fila(500, "ratio", 0)["fecha"], "tipo": "ratio"} | ratio)
+            filas[-1]["donde"] = "IOL"
+            continue
+        filas.append(operar(1000 - 40 * i, "compra", simbolo, mitad, promedio * 0.9))
+        filas.append(operar(420 - 25 * i, "compra", simbolo, mitad, promedio * 1.1))
+    # Lo que se vendió de más no cambia el promedio de lo que queda.
+    filas.append(operar(70, "venta", "VALE", 40, 21000.0))
+    filas.append(operar(1001, "compra", "VALE", 40, 15000.0))
+    filas.append(operar(1500, "compra", "GGB", 30, 3000.0))
+    filas.append(operar(800, "venta", "GGB", 30, 2500.0))
+    for meses in range(1, 30):
+        simbolo, monto = (("DIA", 6.4), ("EWJ", 2.15), ("ABEV", 0.8))[meses % 3]
+        pago = {"moneda": "USD", "simbolo": simbolo, "clase": "CEDEAR", "hora": "15:10:00"}
+        nombre = next(n for s, n, *_ in POSICIONES if s == simbolo).removeprefix("Cedear ")
+        costos = {"ARS": round(monto * 9, 2)}
+        filas.append(
+            fila(30 * meses - 20, "dividendo", monto, nombre=nombre, costos=costos, **pago)
+        )
+        filas.append(fila(30 * meses - 5, "credito", 1.25, hora="05:00:00"))
+        filas.append(fila(30 * meses - 12, "deposito", 90000.0 + 1000 * meses))
+    # Un plazo fijo por mes. El último todavía no venció.
+    for meses in range(60):
+        capital = 600_000.0 + 10_000 * (60 - meses)
+        desde = 30 * meses + 8
+        vence = str(hoy().date() - timedelta(days=desde - 30))
+        datos = {"donde": "Banco Sur", "clase": "Plazo fijo", "vence": vence, "uva": meses % 5 == 4}
+        filas.append(fila(desde, "plazo", capital, cobrado=round(capital * 1.03, 2), **datos))
+    fondo = {"donde": "Banco Norte", "nombre": "Fondo Austral", "clase": "Fondo"}
+    filas.append(fila(300, "suscripcion", 500_000.0, cuotas=1000, **fondo))
+    filas.append(fila(120, "rescate", 290_000.0, cuotas=500, **fondo))
+    filas.append(fila(60, "rescate", 240_000.0, cuotas=500, **fondo))
+    filas.append(fila(45, "caucion", 800_000.0, hora="12:00:00"))
+    filas.append(fila(42, "vuelta", 801_900.0, hora="00:00:00"))
+    filas.append(fila(1, "caucion", 300_000.0, hora="12:00:00"))
+    return sorted(filas, key=lambda f: (f["fecha"], f.get("hora", "")))
+
+
+def movimientos_hasta(ultimo: date, dias: int) -> list[dict[str, Any]]:
+    """Lo de IOL de los últimos días, que es lo que trae cada lectura."""
+    desde = str(ultimo - timedelta(days=dias))
+    return [f for f in movimientos() if f["donde"] == "IOL" and desde <= f["fecha"] <= str(ultimo)]
 
 
 HUECO = (40, 36)  # De hace cuántos meses a hace cuántos falta un extracto.
@@ -203,6 +274,16 @@ def historia() -> dict[str, dict[str, Any]]:
     ultimo["corregidos"] = [mal["date"]]
     ultimo["controles"] = [{"nombre": "Los movimientos dan las tenencias de hoy", "bien": True}]
     motivo = "Faltan extractos del Banco Sur."
+    # La historia llega hasta hace diez días y se pisa con la lectura de hoy.
+    limite = str(hoy().date() - timedelta(days=10))
+    for f in movimientos():
+        if f["fecha"] <= limite or f["donde"] != "IOL":
+            vacio = {"iol": [], "bancos": [], "spy": []}
+            anios.setdefault(f["fecha"][:4], vacio).setdefault("movimientos", []).append(f)
+    for anio in range(desde.year, hoy().year):
+        clases = {"CEDEAR": 900_000.0 * (anio - 2015), "Plazo fijo": 700_000.0, "Efectivo": 1500.0}
+        cierre = {"fecha": f"{anio}-12-31", "mep": 300.0 + 90 * (anio - 2020), "clases": clases}
+        anios[str(anio)]["cierre"] = cierre
     ultimo["huecos"] = [{"desde": mes_de(HUECO[0]), "hasta": mes_de(HUECO[1]), "motivo": motivo}]
     return anios
 

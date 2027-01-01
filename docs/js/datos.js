@@ -3,12 +3,14 @@
 
 import * as almacen from "./almacen.js";
 import { armarSerie, crecimiento, encadenar, leerCartera, leerFoto, netoDelDia, rendimientoPropio, sumaCierra, sumarSeries } from "./calculos.js";
+import { tipoCorto } from "./catalogo.js";
 import { abrir, abrirPropio, cifrarPropio, huella } from "./cripto.js";
 import { leerRubros } from "./cuentas-gastos.js";
+import { cadenaDeLecturas, completar, juntar, loQueQueda } from "./cuentas-movimientos.js";
 import { ErrorDeConflicto, GitHub } from "./github.js";
 import { combinar, personalVacio } from "./personal.js";
 import { anotar } from "./registro.js";
-import { diaDe, mover } from "./util.js";
+import { diaDe, enumerar, fechaLarga, mover } from "./util.js";
 
 /**
  * @typedef {import("./calculos.js").Dinero} Dinero
@@ -20,6 +22,7 @@ import { diaDe, mover } from "./util.js";
  * @typedef {{
  *   leido: string, monedas: Record<Moneda, import("./calculos.js").Cartera>, spy: { fecha: string, valor: number }[], controles: { nombre: string, bien: boolean, detalle?: string }[],
  *   serie: import("./calculos.js").Serie, bancos: import("./calculos.js").Serie | null, todo: import("./calculos.js").Serie, informado: string | null, corregidos: string[], huecos: Hueco[],
+ *   movimientos: import("./cuentas-movimientos.js").Movimiento[], cierres: import("./cuentas-movimientos.js").Cierre[],
  * }} Cartera La serie es la de IOL; bancos, la de plazos fijos y fondos; todo, la suma. Antes del día informado, está reconstruida.
  * @typedef {{ ultima_corrida: string, resultado: string, controles: Record<string, boolean> }} EstadoTarea
  */
@@ -179,7 +182,8 @@ class Datos extends EventTarget {
     // Si la lista es de antes de guardar algo desde acá, vale lo que se guardó.
     const archivos = lista.map((a) => (a.path !== PERSONAL && this.#reemplazadas.has(a.sha) ? { path: a.path, sha: this.#shas.get(a.path) ?? a.sha } : a));
     const carteras = carterasQueSirven(archivos);
-    const usados = [...archivos.filter((a) => !esCartera(a)), ...carteras];
+    const { cadena, huecos } = cadenaDeLecturas(archivos.filter(esCartera));
+    const usados = [...archivos.filter((a) => !esCartera(a)), ...new Set([...carteras, ...cadena])];
     const copias = await almacen.leer("copia", ...usados.map((a) => a.path));
     const leidos = new Map(await Promise.all(usados.map(async (archivo, i) => /** @type {[string, any]} */ ([archivo.path, await this.#abrir(archivo, copias[i], soloCopia)]))));
     for (const { path, sha } of usados) this.#shas.set(path, sha);
@@ -203,9 +207,10 @@ class Datos extends EventTarget {
       }
     }
     const historia = archivos.filter((a) => a.path.startsWith("historia/") && leidos.get(a.path)).sort((a, b) => (a.path < b.path ? -1 : 1));
-    const cuales = [...abiertas, ...historia].map((a) => a.sha).join();
+    const otras = cadena.filter((a) => leidos.get(a.path) && !abiertas.includes(a));
+    const cuales = [...abiertas, ...otras, ...historia].map((a) => a.sha).join();
     if (abiertas.length && cuales !== this.#cuales) {
-      this.cartera = armarCartera(abiertas.map((a) => this.#abiertos.get(a.sha)), historia.map((a) => leidos.get(a.path)));
+      this.cartera = armarCartera(abiertas.map((a) => this.#abiertos.get(a.sha)), historia.map((a) => leidos.get(a.path)), { otras: otras.map((a) => leidos.get(a.path)), huecos });
       this.#cuales = cuales;
     }
 
@@ -400,9 +405,10 @@ export const datos = new Datos();
 /**
  * Une varias lecturas, de la más nueva a la más vieja. La cartera es la de la
  * primera; la historia, la de todas, más lo reconstruido de antes de IOL.
- * @param {any[]} paquetes @param {any[]} [historia] Un archivo por año. @returns {Cartera}
+ * @param {any[]} paquetes @param {any[]} [historia] Un archivo por año.
+ * @param {{ otras?: any[], huecos?: string[] }} [movimientos] Las lecturas que solo aportan movimientos, y desde qué días faltan. @returns {Cartera}
  */
-export function armarCartera(paquetes, historia = []) {
+export function armarCartera(paquetes, historia = [], { otras = [], huecos = [] } = {}) {
   const [{ leido, partes }] = paquetes;
   const monedas = { ars: leerCartera(partes.cartera_ars), mep: leerCartera(partes.cartera_mep) };
   const conValor = (/** @type {any} */ p) => p.patrimonio.snapshots.map(leerFoto).filter((/** @type {any} */ f) => f.ars > 0);
@@ -433,10 +439,52 @@ export function armarCartera(paquetes, historia = []) {
   const serie = armarSerie({ fotos: [...fotos.values()], twrArs: rendimientos[0], twrMep: rendimientos[1] });
   const enBancos = historia.flatMap((h) => h.bancos ?? []).map(leerFoto);
   const bancos = enBancos.length ? armarSerie({ fotos: enBancos, twrArs: new Map(), twrMep: new Map() }) : null;
+  const todo = sumarSeries(serie, bancos);
+  const filas = juntar([...historia.map((h) => h.movimientos ?? []), ...[...paquetes, ...otras].map((p) => p.partes.movimientos?.filas ?? [])]);
   return {
-    leido, monedas, serie, bancos, todo: sumarSeries(serie, bancos), spy: [...spy.values()], informado: serie.dias[0] < informado ? informado : null, corregidos,
-    huecos: historia.flatMap((h) => h.huecos ?? []), controles: [...controlar(monedas, nuevas, twrArs, twrMep), ...historia.flatMap((h) => h.controles ?? [])],
+    leido, monedas, serie, bancos, todo, movimientos: completar(filas, ultimoHasta(todo.dias, todo.tcMep), dia), cierres: cierresDe(historia, paquetes), spy: [...spy.values()], informado: serie.dias[0] < informado ? informado : null, corregidos,
+    huecos: historia.flatMap((h) => h.huecos ?? []), controles: [...controlar(monedas, nuevas, twrArs, twrMep), ...(historia.some((h) => h.movimientos?.length) ? controlarMovimientos(filas, monedas.ars, huecos) : []), ...historia.flatMap((h) => h.controles ?? [])],
   };
+}
+
+/** Una función que da el último valor conocido hasta un día. Antes del primero, el primero. @param {string[]} dias @param {number[]} valores */
+function ultimoHasta(dias, valores) {
+  const lugares = new Map(dias.map((dia, i) => [dia, i]));
+  return (/** @type {string} */ dia) => {
+    if (dia >= dias[dias.length - 1]) return valores[valores.length - 1];
+    return valores[lugares.get(dia) ?? Math.max(0, dias.findLastIndex((d) => d <= dia))];
+  };
+}
+
+/** De qué estaba hecha la cartera al cerrar cada año: lo reconstruido y, desde que hay lecturas, la última del año. @param {any[]} historia @param {any[]} paquetes @returns {import("./cuentas-movimientos.js").Cierre[]} */
+function cierresDe(historia, paquetes) {
+  const cierres = new Map(historia.flatMap((h) => (h.cierre ? [[h.cierre.fecha.slice(0, 4), h.cierre]] : [])));
+  for (const { leido, partes } of paquetes.slice(1)) {
+    const fecha = diaDe(new Date(leido));
+    const { posiciones, efectivo } = leerCartera(partes.cartera_ars);
+    if (fecha.slice(5) < "12-15" || cierres.has(fecha.slice(0, 4))) continue;
+    /** @type {Record<string, number>} */
+    const clases = { Efectivo: efectivo };
+    for (const p of posiciones) clases[tipoCorto(p.tipo)] = (clases[tipoCorto(p.tipo)] ?? 0) + p.valor;
+    cierres.set(fecha.slice(0, 4), { fecha, mep: leerCartera(partes.cartera_mep).cambio, clases });
+  }
+  return [...cierres.values()].sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
+}
+
+/** Los movimientos tienen que explicar lo que hay. @param {import("./cuentas-movimientos.js").Fila[]} filas @param {import("./calculos.js").Cartera} cartera @param {string[]} huecos */
+function controlarMovimientos(filas, { posiciones }, huecos) {
+  const quedan = loQueQueda(filas);
+  const distintos = posiciones.filter((p) => {
+    const q = quedan.get(p.simbolo);
+    return tipoCorto(p.tipo) === "CEDEAR" && !(q && Math.abs(q.cantidad - p.cantidad) < 0.01 && Math.abs(q.promedio / p.promedio - 1) < 0.005);
+  });
+  /** @type {Cartera["controles"]} */
+  const controles = [{
+    nombre: "Los movimientos dan los CEDEARs que tenés, en cantidad y precio de compra", bien: !distintos.length,
+    ...(distintos.length ? { detalle: `No coincide en ${enumerar(distintos.map((p) => p.simbolo))}.` } : {}),
+  }];
+  if (huecos.length) controles.push({ nombre: "Están todos los movimientos", bien: false, detalle: `Faltan algunos desde el ${enumerar(huecos.map(fechaLarga))}: pasaron más de 30 días hasta la lectura siguiente.` });
+  return controles;
 }
 
 /** Los días que IOL informó mal, el rendimiento sale del valor corregido. @param {Map<string, number>[]} rendimientos @param {Map<string, import("./calculos.js").Foto>} fotos @param {string[]} dias */

@@ -165,6 +165,8 @@ test("se avisa qué falta subir mirando los nombres", () => {
   assert.equal(fechaDelNombre("Estado de Cuenta 01-07-2026.pdf"), "2026-07-01");
   assert.equal(fechaDelNombre("Caja - 2025-12-26.pdf"), "2025-12-26");
   assert.equal(fechaDelNombre("UnifiedReport (18).pdf"), "");
+  // Con las dos puntas vale la última: hasta ahí llega.
+  assert.equal(fechaDelNombre("Sur 2026-10-01 a 2027-01-01.pdf"), "2027-01-01");
   const de = (rama, mes) => ({ ruta: `Recibos de haberes - ${rama}/2026/${mes}.pdf`, mes });
   const contenido = {
     recibos: [de("Museo", "2026-12"), de("Radio", "2026-11"), de("Viejo", "2025-03")],

@@ -13,9 +13,9 @@ const AIRE = 1.06;
  * @typedef {{ mes: string, valores: Record<string, number> }} Barra
  * @typedef {readonly [clave: string, nombre: string, clase: string]} Parte
  * @param {HTMLElement} caja
- * @param {{ lista: Barra[], partes: readonly Parte[], elegido: string, monto: (v: number) => string, crecer?: boolean, alFinal?: (mes: string) => [string, string][] }} datos
+ * @param {{ lista: Barra[], partes: readonly Parte[], elegido: string, monto: (v: number) => string, crecer?: boolean, conTotal?: boolean, alFinal?: (mes: string) => [string, string][] }} datos
  */
-export function dibujarBarras(caja, { lista, partes, elegido, monto, crecer = true, alFinal = () => [] }) {
+export function dibujarBarras(caja, { lista, partes, elegido, monto, crecer = true, conTotal = partes.length > 1, alFinal = () => [] }) {
   const suma = (/** @type {Barra} */ b, /** @type {(v: number) => boolean} */ cuales) => sumar(partes.map(([clave]) => b.valores[clave] ?? 0).filter(cuales));
   const tope = Math.max(1, ...lista.map((b) => suma(b, (v) => v > 0))) * AIRE;
   const piso = Math.min(0, ...lista.map((b) => suma(b, (v) => v < 0))) * AIRE;
@@ -32,7 +32,7 @@ export function dibujarBarras(caja, { lista, partes, elegido, monto, crecer = tr
     const total = sumar(partes.map(([clave]) => b.valores[clave] ?? 0));
     return explicar(h("button", { type: "button", "data-mes": b.mes, "aria-pressed": String(b.mes === elegido), "aria-label": `${etiqueta(b.mes)} ${mesYAnio(b.mes)}, ${monto(total)}`.trim() },
       torre(b, true), torre(b, false), h("small", null, etiqueta(b.mes))), () => {
-      const filas = [...partes.flatMap(([clave, texto]) => (b.valores[clave] ? [[texto, monto(b.valores[clave])]] : [])), ...(partes.length > 1 ? [["Total", monto(total)]] : []), ...alFinal(b.mes)];
+      const filas = [...partes.flatMap(([clave, texto]) => (b.valores[clave] ? [[texto, monto(b.valores[clave])]] : [])), ...(conTotal ? [["Total", monto(total)]] : []), ...alFinal(b.mes)];
       return [h("b", null, tituloDelMes(b.mes)), h("table", null, h("tbody", null, ...filas.map(([x, y]) => h("tr", null, h("td", null, x), h("td", null, y)))))];
     });
   });

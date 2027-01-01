@@ -32,6 +32,27 @@ def importar(github: conftest.GitHubFalso) -> None:
     github.poner("importado/inversiones.json", sobre)
 
 
+def secciones(page: Page, foto: Callable[[str], None]) -> None:
+    """Las secciones que siguen al Resumen, con lo que cambia en cada una."""
+    page.get_by_role("link", name="Movimientos").click()
+    foto("7-movimientos")
+    elegir(page, foto, "#mov-que", {"Intereses": "7-movimientos-intereses"})
+    page.locator("#mov-anio").get_by_role("button", name="Todo").click()
+    page.locator("#mov-filtro").get_by_role("button", name="Plazos fijos").click()
+    elegir(page, foto, "#mov-que", {"Compras y ventas": "7-movimientos-todo"})
+    page.get_by_role("link", name="Mis ingresos").click()
+    foto("7-ingresos")
+    elegir(page, foto, "#ingresos-que", {"Sueldo": "7-ingresos-sueldo"})
+    elegir(page, foto, "#ingresos-rango", {"Todo": "7-ingresos-sueldo-todo"})
+    elegir(page, foto, "#ingresos-que", {"Inversiones": "7-ingresos-inversiones"})
+    page.get_by_role("link", name="Mis gastos").click()
+    foto("7-gastos")
+    page.locator("#gastos-rango").get_by_role("button", name="Todo").click()
+    foto("7-gastos-todo")
+    page.get_by_role("link", name="Ajustes").click()
+    foto("8-ajustes")
+
+
 def main(destino: Path) -> None:
     destino.mkdir(parents=True, exist_ok=True)
     with conftest.servir_sitio() as direccion, sync_playwright() as p:
@@ -79,17 +100,7 @@ def main(destino: Path) -> None:
                 page.locator("#torta-tabla tr").nth(1).hover()
                 page.wait_for_timeout(400)
                 page.screenshot(path=destino / f"6-ayuda-{tema}-{ancho}.png")
-                page.get_by_role("link", name="Mis ingresos").click()
-                foto("7-ingresos")
-                elegir(page, foto, "#ingresos-que", {"Sueldo": "7-ingresos-sueldo"})
-                elegir(page, foto, "#ingresos-rango", {"Todo": "7-ingresos-sueldo-todo"})
-                elegir(page, foto, "#ingresos-que", {"Inversiones": "7-ingresos-inversiones"})
-                page.get_by_role("link", name="Mis gastos").click()
-                foto("7-gastos")
-                page.locator("#gastos-rango").get_by_role("button", name="Todo").click()
-                foto("7-gastos-todo")
-                page.get_by_role("link", name="Ajustes").click()
-                foto("8-ajustes")
+                secciones(page, foto)
                 contexto.close()
         navegador.close()
 
