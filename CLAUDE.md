@@ -28,7 +28,7 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 ## De dónde salen los datos
 
 - **Cartera y movimientos:** tarea programada de Claude con el conector de IOL (solo lectura). Cifra con la clave pública y sube a `hornero-datos`.
-- **Gastos:** GitHub Actions baja de Drive las planillas (solo lectura, sin guardar claves). `tarea/gastos.py` toma lo de Matías y cifra un archivo por año. Los números de otras personas no se leen.
+- **Gastos e ingresos:** la página lee la carpeta `Hornero` de la PC, que Matías elige una vez en Ajustes (File System Access, solo lectura, solo Chrome). Abre los recibos de haberes, `Matías.xlsx` y `Gastos AAAA.xlsx`; de los extractos mira los nombres. Los archivos y los números de otras personas no se leen.
 - **Dólar, inflación y tasas:** la página los pide en el momento a DolarAPI y ArgentinaDatos.
 - Toda cifra tiene su fuente y su hora, en un botón de información o en Ajustes. Si una fuente falla, se muestra el último valor con su fecha, nunca un cero ni un valor inventado.
 
@@ -38,7 +38,7 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 - **Ingresos en dólares:** cada mes con el MEP de su cierre. La ganancia en dólares es la de la cartera medida en dólares, no la ganancia en pesos convertida.
 - **Un mes sin terminar** no se compara ni entra en promedios.
 - **Cambios de ratio:** IOL no ajusta los precios históricos. Ejemplo comprobado: SPY pasó de 20:1 a 60:1 el 29/05/2026. Usar la tabla de ratios y controlar que `precio en EE.UU. × CCL ÷ precio en pesos` dé el ratio.
-- **Ingresos:** el sueldo sale de los recibos y se completa a mano. Lo que ganan las inversiones en un mes es sin contar aportes, aunque no se haya vendido.
+- **Ingresos:** el sueldo es la suma de los netos de los recibos de cada mes, según el nombre del archivo. Un recibo vale si haberes menos descuentos da el neto. Lo que ganan las inversiones en un mes es sin contar aportes, aunque no se haya vendido.
 - **Aportes no son ganancia:** el rendimiento se calcula ponderado por tiempo (TWR) y se compara con el que informa IOL.
 - **Moneda:** guardar el valor original y el tipo de cambio usado. Nunca convertir con el dólar de otro día.
 - **Tres dólares distintos:** oficial (bancos), MEP y CCL (bolsa) y digital (ARQ). No mezclarlos en un mismo promedio.
@@ -52,7 +52,8 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 | Archivo | Quién escribe | Cómo está cifrado |
 |---|---|---|
 | `cartera/AAAA-MM-DD.json` | la tarea | sellado con la clave pública |
-| `gastos/AAAA.json` | GitHub Actions, con `tarea/gastos.py` | sellado con la clave pública |
+| `gastos/AAAA.json` | la página, de la carpeta | con una clave que sale de la privada |
+| `importado/ingresos.json` | la página, de la carpeta | con una clave que sale de la privada |
 | `importado/*.json` | Claude, con `tarea/sellar.py` | sellado con la clave pública; la página pregunta antes de sumarlo |
 | `personal.json` | la página | con una clave que sale de la privada |
 | `tarea/clave-publica.json` | la página, al crear el acceso | es pública |

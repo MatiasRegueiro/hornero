@@ -75,28 +75,37 @@ export function paraExcel(meses, ingresos) {
   return `\ufeff${filas.map((fila) => fila.map(celda).join(";")).join("\r\n")}\r\n`;
 }
 
-/** En qué rubro cae cada consumo, por palabras del detalle o del comercio. El primero que coincide gana. @type {[string, RegExp][]} */
+/**
+ * En qué rubro cae cada consumo, por palabras del detalle o del comercio. El
+ * primero que coincide gana. Estas son las de cualquiera; las propias van en los
+ * datos cifrados, porque cuentan en qué se gasta.
+ * @type {[string, RegExp][]}
+ */
 const RUBROS = [
-  ["Viajes", /pasaje|viaje|\btour|hotel|alojamiento|a[ée]rol|buquebus|airbnb|fly ?bondi|mendoza|bariloche|c[óo]rdoba|salta|jujuy|uruguay/i],
-  ["Teléfono", /cr[ée]dito|\bchip\b|\bdatos\b|tuenti|movistar|personal flow/i],
-  ["Salidas", /\bcine|teatro|museo|entrada|recital|pochoclo|m[úu]sica|spotify/i],
-  ["Comida", /comida|helado|merienda|bebida|torta|chocolate|factura|medialuna|ramen|queso|papas|gaseosa|fiambre|caf[ée]|supermercado|carrefour|\bcoto\b|\bd[íi]a\b/i],
-  ["Salud y cuidado", /gotas|gotitas|crema|shampoo|perfume|afeitadora|estudio|farma|anteojo|remedio|m[ée]dic|sanatorio/i],
-  ["Casa", /colch|sommier|s[áa]bana|acolchado|frazada|almohad|ventilador|cuadro|\bluces|cubre|mueble|botella/i],
-  ["Ropa", /jean|camisa|pantal|b[óo]xer|zapatilla|zueco|bermuda|collar|remera|campera/i],
-  ["Tecnología", /monitor|teclado|mouse|auricular|cargador|notebook/i],
-  ["Transporte", /\bauto\b|uber|cabify|taxi|\bsube\b|nafta/i],
+  ["Viajes", /pasaje|viaje|hotel|alojamiento|vuelo/i],
+  ["Teléfono", /tel[ée]fono|celular|\bchip\b/i],
+  ["Salidas", /\bcine|teatro|museo|recital/i],
+  ["Comida", /comida|restaurante|supermercado|helado|caf[ée]/i],
+  ["Salud y cuidado", /farmacia|m[ée]dic|anteojo|perfume/i],
+  ["Casa", /mueble|colch[óo]n|electrodom[ée]stico/i],
+  ["Ropa", /\bropa\b|zapatilla|camisa|pantal[óo]n/i],
+  ["Tecnología", /monitor|teclado|auricular|notebook/i],
+  ["Transporte", /\btaxi\b|\bauto\b|nafta|peaje/i],
   ["Regalos", /regalo/i],
 ];
 export const RUBRO_CASA = "Aporte a la casa";
 
-/** @param {Consumo} consumo */
-export function rubroDe({ concepto, detalle = "" }) {
-  return RUBROS.find(([, patron]) => patron.test(detalle))?.[0] ?? RUBROS.find(([, patron]) => patron.test(concepto))?.[0] ?? "Otros";
+/** Las palabras propias, que van antes que las de cualquiera. @param {unknown} crudos Pares de nombre y patrón. @returns {[string, RegExp][]} */
+export const leerRubros = (crudos) => (Array.isArray(crudos) ? crudos : []).map(([nombre, patron]) => [String(nombre), new RegExp(String(patron), "i")]);
+
+/** @param {Consumo} consumo @param {[string, RegExp][]} [propios] */
+export function rubroDe({ concepto, detalle = "" }, propios = []) {
+  const lista = [...propios, ...RUBROS];
+  return lista.find(([, patron]) => patron.test(detalle))?.[0] ?? lista.find(([, patron]) => patron.test(concepto))?.[0] ?? "Otros";
 }
 
-/** Los gastos de varios meses por rubro, de mayor a menor. @param {Mes[]} meses @param {(mes: string) => number} [factor] Para pasar cada mes a pesos de hoy. */
-export function porRubro(meses, factor = () => 1) {
+/** Los gastos de varios meses por rubro, de mayor a menor. @param {Mes[]} meses @param {(mes: string) => number} [factor] Para pasar cada mes a pesos de hoy. @param {[string, RegExp][]} [propios] */
+export function porRubro(meses, factor = () => 1, propios = []) {
   /** @type {Map<string, { nombre: string, monto: number, comercios: Map<string, number> }>} */
   const rubros = new Map();
   const anotar = (/** @type {string} */ nombre, /** @type {string} */ comercio, /** @type {number} */ monto) => {
@@ -108,7 +117,7 @@ export function porRubro(meses, factor = () => 1) {
   for (const { mes, casa, compras, tarjetas } of meses) {
     const f = factor(mes);
     if (casa) anotar(RUBRO_CASA, RUBRO_CASA, casa * f);
-    for (const c of [...compras, ...tarjetas.flatMap((t) => t.consumos)]) anotar(rubroDe(c), c.concepto, c.monto * f);
+    for (const c of [...compras, ...tarjetas.flatMap((t) => t.consumos)]) anotar(rubroDe(c, propios), c.concepto, c.monto * f);
   }
   return [...rubros.values()].filter((r) => r.monto > 0).sort((a, b) => b.monto - a.monto);
 }

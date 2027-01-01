@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import io
 import json
 import math
 import os
@@ -24,6 +25,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from openpyxl import Workbook
 
 ZONA = ZoneInfo("America/Argentina/Buenos_Aires")
 HOY = datetime.fromisoformat(os.environ.get("HOY") or "2027-03-16T15:00:00-03:00")
@@ -287,3 +289,128 @@ def fuentes() -> dict[str, Any]:
             for d in range(400, 0, -1)
         ],
     }
+
+
+# --- La carpeta de la PC ------------------------------------------------------------------
+
+
+def recibo(haberes: float, descuentos: float, *, neto: float | None = None) -> bytes:
+    """Un PDF de una página, como el de un recibo de haberes."""
+    pago = haberes - descuentos if neto is None else neto
+    renglones = [
+        "RECIBO DE HABERES INVENTADO",
+        f"TOTAL HABERES ${formato(haberes)} TOTAL DESCUENTOS ${formato(descuentos)}",
+        f"NETO A PAGAR *** $ {formato(pago)}",
+    ]
+    texto = "BT /F1 12 Tf 60 760 Td " + " 0 -20 Td ".join(f"({r}) Tj" for r in renglones) + " ET"
+    objetos = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R"
+        " /Resources << /Font << /F1 5 0 R >> >> >>",
+        f"<< /Length {len(texto)} >>\nstream\n{texto}\nendstream",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    ]
+    salida, lugares = "%PDF-1.4\n", []
+    for i, objeto in enumerate(objetos, 1):
+        lugares.append(len(salida))
+        salida += f"{i} 0 obj\n{objeto}\nendobj\n"
+    tabla = "".join(f"{lugar:010} 00000 n \n" for lugar in lugares)
+    cantidad = len(objetos) + 1
+    salida += (
+        f"xref\n0 {cantidad}\n0000000000 65535 f \n{tabla}"
+        f"trailer\n<< /Size {cantidad} /Root 1 0 R >>\nstartxref\n{len(salida)}\n%%EOF\n"
+    )
+    return salida.encode("latin-1")
+
+
+def formato(valor: float) -> str:
+    """1234.5 → «1.234,50»."""
+    return f"{valor:,.2f}".replace(",", "·").replace(".", ",").replace("·", ".")
+
+
+NOMBRES = [
+    "Enero",
+    "Febrero",
+    "Marzo",
+    "Abril",
+    "Mayo",
+    "Junio",
+    "Julio",
+    "Agosto",
+    "Septiembre",
+    "Octubre",
+    "Noviembre",
+    "Diciembre",
+]
+
+
+def en_bytes(libro: Workbook) -> bytes:
+    salida = io.BytesIO()
+    libro.save(salida)
+    return salida.getvalue()
+
+
+def planillas(anio: int, meses: list[dict[str, Any]], *, error: float = 0) -> tuple[bytes, bytes]:
+    """La planilla propia y la de la casa de un año, con los mismos datos que `gastos`."""
+    propia, casa = Workbook(), Workbook()
+    for i, nombre in enumerate(NOMBRES, 1):
+        hoja, de_casa = propia.create_sheet(nombre), casa.create_sheet(nombre)
+        mes = next((m for m in meses if m["mes"] == f"{anio}-{i:02}"), None)
+        if not mes:
+            continue
+        for j, tarjeta in enumerate(mes["tarjetas"]):
+            c = 1 + j * 6
+            hoja.cell(1, c, tarjeta["nombre"])
+            for k, titulo in enumerate(("Concepto", "Detalle", "Cuota", "Monto", "Total")):
+                hoja.cell(2, c + k, titulo)
+            total = sum(x["monto"] for x in tarjeta["consumos"])
+            hoja.cell(3, c + 4, round(total, 2) + error)
+            for fila, x in enumerate(tarjeta["consumos"], 3):
+                hoja.cell(fila, c, x["concepto"])
+                hoja.cell(fila, c + 1, x["detalle"])
+                if "de" in x:
+                    # Excel suele tomar «4/9» como el 4 de septiembre.
+                    hoja.cell(fila, c + 2, datetime(anio, x["de"], x["cuota"]))
+                hoja.cell(fila, c + 3, x["monto"])
+        de_casa["A3"], de_casa["B3"] = "Matías", mes["casa"]
+        de_casa["A4"], de_casa["B4"] = "Otra persona", 123456.78
+        for fila, x in enumerate(mes["compras"], 5):
+            de_casa.cell(fila, 1, f"Matías ({x['concepto']})")
+            de_casa.cell(fila, 2, x["monto"])
+        for k, titulo in enumerate(("Servicios", "Vencimiento", "Cierre", "¿Se pagó?")):
+            de_casa.cell(10, 4 + k, titulo)
+        for fila, t in enumerate(mes["tarjetas"], 11):
+            de_casa.cell(fila, 4, t["nombre"])
+            de_casa.cell(fila, 5, date.fromisoformat(t["vence"]))
+            if t["cierra"]:
+                de_casa.cell(fila, 6, date.fromisoformat(t["cierra"]))
+            de_casa.cell(fila, 7, "Sí" if t["pagada"] else "No")
+    return en_bytes(propia), en_bytes(casa)
+
+
+NO_SE_ABRE = b"Este archivo es de otra persona."
+
+
+def carpeta() -> dict[str, bytes]:
+    """Los archivos de la carpeta, por ruta."""
+    archivos: dict[str, bytes] = {
+        "Libros/Un libro.pdf": NO_SE_ABRE,
+        "Inversiones/Extractos - Banco Sur/Caja 2026-05-01.pdf": NO_SE_ABRE,
+        "Inversiones/Extractos - Banco Sur/Caja 2026-08-01.pdf": NO_SE_ABRE,
+    }
+    museo, radio = "Recibos de haberes - Museo", "Recibos de haberes - Radio"
+    for atras in range(4):
+        mes = mes_de(atras)
+        archivos[f"{museo}/{mes[:4]}/{mes}.pdf"] = recibo(1_500_000 + atras, 300_000)
+        if atras > 1:  # Falta el recibo del mes pasado.
+            archivos[f"{radio}/{mes[:4]}/{mes}.pdf"] = recibo(100_000, 0)
+    mes = mes_de(1)
+    archivos[f"{museo}/{mes[:4]}/{mes} Aguinaldo.pdf"] = recibo(700_000, 50_000)
+    archivos[f"{museo}/{mes[:4]}/{mes.replace('-', ' - ')}.pdf"] = recibo(1_500_001, 300_000)
+    for anio, paquete in gastos().items():
+        propia, casa = planillas(int(anio), paquete["meses"])
+        archivos[f"Servicios/Excel de tarjetas/{anio}/Matías.xlsx"] = propia
+        archivos[f"Servicios/Excel de tarjetas/{anio}/Gastos {anio}.xlsx"] = casa
+        archivos[f"Servicios/Excel de tarjetas/{anio}/Otra persona.xlsx"] = NO_SE_ABRE
+    return archivos

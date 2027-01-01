@@ -38,6 +38,9 @@ export function sumar(lista) {
   return total;
 }
 
+/** Los nombres seguidos: "A, B y C". @param {(string | number)[]} nombres */
+export const enumerar = (nombres) => (nombres.length < 2 ? nombres.join("") : `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`);
+
 // --- Números ---------------------------------------------------------------------------
 
 /** @type {Map<string, Intl.NumberFormat>} */

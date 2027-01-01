@@ -4,11 +4,13 @@ import * as acceso from "./acceso.js";
 import { prepararActualizar, traerFuentes } from "./actualizar.js";
 import { pintarAjustes, pintarAviso, prepararAjustes } from "./ajustes.js";
 import { esconder, prepararAyudas } from "./ayuda.js";
+import { elegida, permitida } from "./carpeta.js";
 import { datos } from "./datos.js";
 import { $, $$ } from "./dom.js";
 import { app } from "./estado.js";
 import { pintarGastos, prepararGastos } from "./gastos.js";
 import { pintarIngresos, prepararIngresos } from "./ingresos.js";
+import { leerCarpeta, leidaHoy } from "./lectura.js";
 import { avisar, prepararMenus, soltarReservas } from "./piezas.js";
 import { guardarPreferencia } from "./preferencias.js";
 import { anotar, anotarErrores } from "./registro.js";
@@ -74,9 +76,28 @@ function pintarOcultos() {
 
 const alDia = () => Promise.allSettled([datos.traer(), traerFuentes(false)]);
 
+/** La primera vez del día se lee la carpeta de la PC. @param {boolean} preguntar */
+async function leerPorPrimeraVez(preguntar) {
+  if (leidaHoy() || datos.error) return;
+  try {
+    const r = await leerCarpeta({ preguntar });
+    if (r?.novedades.length) avisar(`De tu carpeta: ${r.novedades.join(", ")}.`);
+    else if (!r && !preguntar && await elegida()) avisar("Falta leer tu carpeta de hoy.", { nombre: "Leer ahora", hacer: () => void leerPorPrimeraVez(true) });
+  } catch (error) {
+    avisar(error instanceof Error ? error.message : String(error));
+  }
+}
+
+/** El permiso se pide enseguida: Chrome deja preguntar solo justo después del clic en «Entrar». */
+async function pedirCarpeta() {
+  const carpeta = leidaHoy() ? null : await elegida().catch(() => null);
+  if (carpeta) await permitida(carpeta, true).catch(() => false);
+}
+
 async function alEntrar() {
   const inicio = performance.now();
   document.documentElement.classList.add("adentro");
+  const pedida = pedirCarpeta();
   await datos.abrirCopia();
   mostrarSeccion();
   anotar(`Entrada: copia a la vista en ${Math.round(performance.now() - inicio)} ms`);
@@ -86,7 +107,7 @@ async function alEntrar() {
     void datos.guardarPersonal(); // Si quedó algo sin guardar.
     if (Date.now() - ultimo < CADA) return;
     ultimo = Date.now();
-    void alDia();
+    void alDia().then(() => leerPorPrimeraVez(false)); // Por si quedó abierta de ayer.
   };
   setInterval(revisar, 30_000);
   addEventListener("focus", revisar);
@@ -100,6 +121,8 @@ async function alEntrar() {
   // Ya se sabe si algo falló: el aviso de Ajustes tiene que decirlo.
   if (seccion === "ajustes") pintar();
   else pintarAviso();
+  await pedida;
+  await leerPorPrimeraVez(false);
 }
 
 function preparar() {

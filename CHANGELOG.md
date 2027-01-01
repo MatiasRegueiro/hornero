@@ -2,7 +2,30 @@
 
 Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agregó, qué se corrigió, qué está probado y qué limitaciones se conocen.
 
-## 0.4.0 (sin publicar)
+## 0.5.0 (31/12/2026)
+
+### Agregado
+- **Hornero lee tu carpeta de la PC**, sin instalar nada. La eligís una vez en Ajustes y Chrome da permiso de solo lectura. La primera vez del día que entrás, y con «Actualizar ahora», abre lo que cambió, controla las sumas, lo cifra y lo guarda.
+  - **Recibos de haberes:** el neto de cada PDF, sumado por mes. Si los haberes menos los descuentos no dan el neto, no se usa y se avisa. Un recibo repetido se cuenta una vez.
+  - **Planillas de gastos:** los mismos controles de siempre. Si algo no cierra, queda lo anterior. Si falta la planilla de la casa, se conservan el aporte y los vencimientos que ya estaban.
+  - **Falta subir:** el recibo del mes pasado, la planilla del año y los extractos atrasados, mirando solo los nombres.
+- Aviso si la cartera guardada es más vieja que la última vista.
+
+### Cambiado
+- El sueldo sale de los recibos. Ya no se carga a mano.
+- Las palabras propias que definen los rubros van en los datos cifrados, no en el código.
+
+### Interno
+- pdf.js, de Mozilla, para leer los recibos. Son 1,7 MB que se bajan solo cuando hay un recibo nuevo. Las planillas se leen sin bibliotecas.
+
+### Probado
+- 50 pruebas de cálculos y cifrado, y 98 de uso. Las de la carpeta corren en Chrome, con archivos inventados.
+- Con los archivos reales, sin subirlos: 137 recibos y 7 planillas en 4 segundos, con los mismos montos que había mes por mes.
+
+### Sin probar
+- El permiso «en cada visita» en el Chrome de Matías.
+
+## 0.4.0 (31/12/2026)
 
 ### Agregado
 - **Mis ingresos en dólares.** Cada sueldo se pasa con el MEP del cierre de su mes. Las inversiones son lo que cambió la cartera medida en dólares, sin contar aportes. Se elige arriba y vale para toda la sección.

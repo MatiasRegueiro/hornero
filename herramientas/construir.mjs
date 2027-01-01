@@ -1,7 +1,8 @@
 // Arma la página que se publica, en sitio/, a partir de docs/: un archivo de
 // JavaScript y uno de CSS, achicados y con un resumen de su contenido en el
 // nombre; lo que casi no se usa, como la lista de palabras para una frase, en
-// archivos aparte; y argon2.js, el trabajador que estira la frase.
+// archivos aparte; y los dos programas que trabajan al costado: argon2.js, que
+// estira la frase, y pdf.js, que lee los recibos.
 //
 // Uso: npm run construir
 
@@ -19,6 +20,7 @@ const COPIAS = {
   "docs/fuentes/ARCHIVO-LICENCIA.txt": "LICENCIAS/archivo.txt",
   "node_modules/hash-wasm/LICENSE": "LICENCIAS/hash-wasm.txt",
   "node_modules/@scure/bip39/LICENSE": "LICENCIAS/scure-bip39.txt",
+  "node_modules/pdfjs-dist/LICENSE": "LICENCIAS/pdfjs.txt",
 };
 const CON_RESUMEN = "[name]-[hash]";
 
@@ -33,6 +35,7 @@ export async function construir(destino = join(RAIZ, "sitio")) {
     // inicio.js va antes de dibujar la página: no es un módulo.
     armar({ entryPoints: ["docs/js/inicio.js"], format: "iife", entryNames: CON_RESUMEN, metafile: true }),
     armar({ entryPoints: { argon2: "docs/js/argon2-trabajador.js" }, format: "iife" }),
+    armar({ entryPoints: { pdf: "node_modules/pdfjs-dist/build/pdf.worker.mjs" }, format: "esm", sourcemap: false }),
   ]);
   const nombres = new Map(); // "css/estilos.css" → "estilos-ABC123.css"
   /** Los archivos que la página necesita sí o sí: se piden junto con el primero. */

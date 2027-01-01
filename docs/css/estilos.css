@@ -87,6 +87,7 @@ html[data-ajena] body > .ajena { display: block !important; max-width: 40em; mar
 .pop li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line) }
 .pop li:first-child { border-top: 0 }
 .pop li div { min-height: 66px }
+.pop li > span { flex: none }
 .pop li small { display: block }
 .toast { position: fixed; left: 50%; bottom: 24px; translate: -50% 0; z-index: 20; background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 10px; opacity: 0; transform: translateY(10px); transition: .18s; pointer-events: none; max-width: calc(100vw - 32px) }
 .toast.on { opacity: 1; transform: none }
@@ -416,6 +417,10 @@ tfoot td { font-weight: 600 }
 .set { display: flex; justify-content: space-between; align-items: center; gap: 10px 24px; flex-wrap: wrap; min-height: 72px; padding: 12px 0; border-top: 1px solid var(--line) }
 .set > p { flex: 1 1 240px }
 #controles .set { min-height: 50px; padding: 8px 0 }
+.faltan { margin: 0; padding-left: 18px; font-size: 15px }
+.faltan li + li { margin-top: 4px }
+.set:has(.faltan) { align-items: start; flex-direction: column }
+.set:has(.faltan) > p { flex: none }
 .log { font-size: 14px; line-height: 1.7; padding: 0; list-style: none; overflow-wrap: anywhere }
 
 /* En pantallas anchas, el gráfico y las tenencias van a la par. */
