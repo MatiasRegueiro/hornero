@@ -2,7 +2,7 @@
 
 Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agregó, qué se corrigió, qué está probado y qué limitaciones se conocen.
 
-## 0.5.1 (sin publicar)
+## 0.5.1 (31/12/2026)
 
 ### Cambiado
 - **Un solo fondo.** Toda la página va sobre el mismo azul, igual que la entrada, y todos los paneles son iguales: blancos en claro y azul noche en oscuro. Antes, la mitad de arriba era azul y la de abajo, negra o blanca.
