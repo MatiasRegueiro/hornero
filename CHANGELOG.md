@@ -2,7 +2,7 @@
 
 Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agregó, qué se corrigió, qué está probado y qué limitaciones se conocen.
 
-## 0.6.0 (sin publicar)
+## 0.6.0 (31/12/2026)
 
 ### Agregado
 - **La historia de tus inversiones, desde noviembre de 2020.** IOL informa el valor de la cartera solo del último año. Lo anterior se reconstruyó con los movimientos y los precios de cada día, y se sumaron los plazos fijos y los fondos de los bancos.
