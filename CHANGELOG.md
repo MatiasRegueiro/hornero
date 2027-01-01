@@ -40,11 +40,9 @@ Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agr
 - Precios, dólar y cantidades de las pruebas inventados de nuevo, y fecha fija.
 
 ### Probado
-- 42 pruebas de cálculos y cifrado, y 90 de uso en Chrome, también con la fecha en el primer y el último día de un mes.
+- 42 pruebas de cálculos y cifrado, y 90 de uso en Chrome, Firefox y Safari. En Firefox y Safari no corren las de Windows Hello.
+- En Chrome, también con la fecha en el primer y el último día de un mes.
 - Capturas de todas las pantallas en claro y oscuro, a 1090, 1440 y 1920 px.
-
-### Sin probar
-- Firefox y Safari: corren en GitHub antes de publicar.
 
 ## 0.3.0 (31/12/2026)
 

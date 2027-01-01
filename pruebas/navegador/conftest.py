@@ -215,8 +215,9 @@ class Persona:
 
     def ir(self, seccion: str) -> None:
         """Abre una sección y espera a que termine de entrar."""
-        self.page.locator("#secciones").get_by_role("link", name=seccion).click()
-        expect(self.page.locator(".sky .page.on h1").first).to_be_visible()
+        enlace = self.page.locator("#secciones").get_by_role("link", name=seccion)
+        enlace.click()
+        expect(enlace).to_have_attribute("aria-current", "page")
         self.page.wait_for_function("() => document.getAnimations().length === 0")
 
     def volver(self) -> None:
