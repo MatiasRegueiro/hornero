@@ -11,7 +11,7 @@ import { inflacion } from "./fuentes.js";
 import { sueldos } from "./ingresos.js";
 import { mesActual, mesCorto, mesesEntre, mesMas, mesYAnio, nombreDelMes, RANGOS, rangosPara, terminado, tituloDelMes } from "./meses.js";
 import { aLaPar, alinear, explicarPesos, palabra, selector } from "./piezas.js";
-import { diaDe, fechaCorta, numero, porcentaje, sumar } from "./util.js";
+import { diaDe, enumerar, fechaCorta, numero, porcentaje, sumar } from "./util.js";
 
 /** @typedef {import("./cuentas-gastos.js").Mes} Mes */
 
@@ -28,8 +28,6 @@ const vista = {
 /** @param {string} mes @returns {number | undefined} */
 const ingreso = (mes) => sueldos()[mes];
 const deUnMes = (/** @type {string} */ mes) => /** @type {Mes} */ (datos.gastos.find((m) => m.mes === mes));
-/** Los nombres seguidos: "A, B y C". @param {string[]} nombres */
-const enumerar = (nombres) => (nombres.length < 2 ? nombres.join("") : `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`);
 
 /** El promedio de los últimos doce meses terminados, en pesos de hoy. */
 function promedioDelAnio() {
@@ -189,8 +187,8 @@ function pintarRubros() {
   const elegidos = vista.rubros === "Mes" ? datos.gastos.filter((m) => m.mes === vista.mes) : pasados.slice(-RANGOS[/** @type {keyof typeof RANGOS} */ (vista.rubros)]);
   const ajustar = vista.rubros !== "Mes";
   // Lugar para todos los rubros: al cambiar el período, lo de abajo no se mueve.
-  $("#rubros").style.minHeight = `${porRubro(datos.gastos).length * 41}px`;
-  pintarRenglones($("#rubros"), porRubro(elegidos, ajustar ? factor : undefined).map((r) => ({
+  $("#rubros").style.minHeight = `${porRubro(datos.gastos, undefined, datos.rubros).length * 41}px`;
+  pintarRenglones($("#rubros"), porRubro(elegidos, ajustar ? factor : undefined, datos.rubros).map((r) => ({
     nombre: r.nombre, monto: r.monto,
     ayuda: () => {
       const comercios = [...r.comercios].sort((a, b) => b[1] - a[1]);

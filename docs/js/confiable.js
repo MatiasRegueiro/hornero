@@ -1,8 +1,8 @@
 // "Trusted Types": con la política de seguridad de la página (ver index.html),
 // el navegador rechaza cualquier texto que se quiera usar como HTML o como
-// dirección de un programa. Lo único que se permite es este archivo propio.
+// dirección de un programa. Lo único que se permite son estos archivos propios.
 
-const PROGRAMAS = new Set(["argon2.js"]);
+const PROGRAMAS = new Set(["argon2.js", "pdf.js"]);
 
 /** @param {string} ruta */
 function revisar(ruta) {

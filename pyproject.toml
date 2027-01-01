@@ -2,7 +2,7 @@
 # pruebas en los navegadores (pruebas/navegador) y la revisión de los flujos.
 [project]
 name = "hornero-pagina"
-version = "0.4.0"
+version = "0.5.0"
 description = "Herramientas para probar la página de Hornero."
 requires-python = ">=3.12"
 dependencies = []
@@ -11,6 +11,7 @@ dependencies = []
 [dependency-groups]
 dev = [
     "cryptography>=46",
+    "openpyxl>=3.1",
     "playwright>=1.60",
     "pytest>=9",
     "pytest-xdist>=3.8",

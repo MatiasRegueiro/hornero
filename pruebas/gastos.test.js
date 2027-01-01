@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { aPesosDeHoy, comprometido, cuotasPendientes, paraExcel, porRubro, resumirMes, rubroDe } from "../docs/js/cuentas-gastos.js";
+import { aPesosDeHoy, comprometido, cuotasPendientes, leerRubros, paraExcel, porRubro, resumirMes, rubroDe } from "../docs/js/cuentas-gastos.js";
 import { mesesEntre, mesMas, rangosPara, terminado, tituloDelMes } from "../docs/js/meses.js";
 
 const cerca = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} no es ${b}`);
@@ -51,9 +51,14 @@ test("sin tarjetas no hay cuotas", () => {
 
 test("cada consumo cae en un rubro", () => {
   for (const [concepto, detalle, rubro] of [
-    ["Cualquiera", "Comida", "Comida"], ["Aerolínea", "Pasajes", "Viajes"], ["Tienda", "Queso crema", "Comida"], ["Tienda", "Crema", "Salud y cuidado"],
-    ["Uber", "Auto", "Transporte"], ["Comercio raro", "Cosa rara", "Otros"], ["Spotify", "", "Salidas"],
+    ["Cualquiera", "Comida", "Comida"], ["Aerolínea", "Pasajes", "Viajes"], ["Tienda", "Hotel y cena", "Viajes"], ["Mutual", "Médico", "Salud y cuidado"],
+    ["Remises", "Auto", "Transporte"], ["Comercio raro", "Cosa rara", "Otros"], ["Cine Sol", "", "Salidas"],
   ]) assert.equal(rubroDe({ concepto, detalle, monto: 1 }), rubro, detalle || concepto);
+  // Las palabras propias, que llegan cifradas, van primero.
+  const propios = leerRubros([["Mascota", "veterinaria|cine para perros"]]);
+  assert.equal(rubroDe({ concepto: "Cine para perros", monto: 1 }, propios), "Mascota");
+  assert.equal(rubroDe({ concepto: "Cine Sol", monto: 1 }, propios), "Salidas");
+  assert.deepEqual(leerRubros(undefined), []);
   const [primero, segundo] = porRubro([mes("2026-05", { Uno: [compra("Bar", 10, 0, 0, "Comida"), compra("Bar", 5, 0, 0, "Comida")] }, { casa: 100 })]);
   assert.equal(primero.nombre, "Aporte a la casa");
   assert.equal(segundo.monto, 15);

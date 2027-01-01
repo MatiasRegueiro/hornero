@@ -97,6 +97,16 @@ def test_lo_guardado_desde_otro_lado_no_se_pierde(adentro: Persona, github: GitH
     assert adentro.nombres() == ["IOL", "Primero", "Segundo"]
 
 
+def test_avisa_si_la_cartera_es_mas_vieja(adentro: Persona, github: GitHubFalso) -> None:
+    for ruta in [r for r in github.archivos if r.startswith("cartera/")]:
+        del github.archivos[ruta]
+    github.correr_tarea(atras=1)
+    adentro.volver()
+    expect(adentro.page.locator("#aviso-ajustes")).to_be_visible()
+    adentro.ir("Ajustes")
+    expect(adentro.page.locator("#ajustes-titulo")).to_contain_text("más vieja")
+
+
 def test_un_archivo_roto_no_frena_a_los_demas(adentro: Persona, github: GitHubFalso) -> None:
     roto = github.leer("importado/ingresos.json")
     github.poner("importado/ingresos.json", roto | {"datos": "AAAA" + roto["datos"][4:]})

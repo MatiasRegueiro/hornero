@@ -1,6 +1,6 @@
 {
   "name": "hornero",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Panel personal de inversiones. Solo muestra información, nunca opera.",
   "type": "module",
@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@scure/bip39": "2.5.0",
-    "hash-wasm": "4.13.0"
+    "hash-wasm": "4.13.0",
+    "pdfjs-dist": "6.5.438"
   }
 }

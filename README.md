@@ -10,7 +10,8 @@ Los datos personales no están en este repositorio. Viven cifrados en otro, priv
 
 1. Una tarea lee la cartera en solo lectura, controla que las sumas cierren y la cifra con una clave pública.
 2. La página baja lo cifrado y lo abre con la clave privada, que nunca sale del navegador.
-3. El dólar, la inflación y las tasas se piden en el momento a DolarAPI y ArgentinaDatos.
+3. Los recibos y las planillas de gastos se leen de una carpeta de la PC que se elige una vez. La página los controla, los cifra y los guarda; los originales no salen de la PC.
+4. El dólar, la inflación y las tasas se piden en el momento a DolarAPI y ArgentinaDatos.
 
 ## Seguridad
 
@@ -47,3 +48,4 @@ Cada cambio en `main` se prueba en los tres navegadores y, si pasa todo, se publ
 | [Archivo](https://github.com/Omnibus-Type/Archivo), la letra | OFL 1.1 |
 | [hash-wasm](https://github.com/Daninet/hash-wasm), para Argon2id | MIT |
 | [@scure/bip39](https://github.com/paulmillr/scure-bip39), la lista de palabras | MIT |
+| [pdf.js](https://github.com/mozilla/pdf.js), para leer los recibos | Apache 2.0 |

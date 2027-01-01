@@ -2,6 +2,7 @@
 
 import * as acceso from "./acceso.js";
 import { traerFuentes } from "./actualizar.js";
+import * as carpeta from "./carpeta.js";
 import { paraExcel } from "./cuentas-gastos.js";
 import { datos } from "./datos.js";
 import { $, h, llenar } from "./dom.js";
@@ -9,6 +10,7 @@ import { FUENTES, ultimaLectura } from "./fuentes.js";
 import { enlaceDelPermiso } from "./github.js";
 import { hayHello } from "./hello.js";
 import { sueldos } from "./ingresos.js";
+import { leerCarpeta, olvidar, ultima } from "./lectura.js";
 import { avisar, descargar, preguntar, selector } from "./piezas.js";
 import { guardarPreferencia, preferencia } from "./preferencias.js";
 import { loAnotado } from "./registro.js";
@@ -32,10 +34,12 @@ export function problemas() {
   if (datos.cartera) {
     const dias = diasEntre(diaDe(new Date(datos.cartera.leido)), diaDe());
     if (dias > DIAS_SIN_LECTURA) lista.push(`La cartera no se actualiza hace ${dias} días.`);
+    if (datos.cartera.leido < preferencia("vista", "")) lista.push("La cartera guardada es más vieja que la última que viste acá. No confíes en ella hasta revisarlo.");
     if (datos.cartera.controles.some((c) => !c.bien)) lista.push("Hay un control de los números para revisar.");
   }
   if (datos.tarea && datos.tarea.resultado !== "bien") lista.push("La última lectura de IOL terminó con errores.");
   if (datos.tareaGastos && datos.tareaGastos.resultado !== "bien") lista.push("La última lectura de tus gastos no cerró. Se ve lo anterior.");
+  for (const problema of ultima()?.problemas ?? []) lista.push(problema);
   for (const [cual, { nombre }] of Object.entries(FUENTES)) {
     if (ultimaLectura(/** @type {any} */ (cual))?.bien === false) lista.push(`${nombre}: se usa el último dato guardado.`);
   }
@@ -44,6 +48,8 @@ export function problemas() {
 
 /** El punto al lado de «Ajustes», que se ve desde cualquier sección. */
 export function pintarAviso() {
+  const leido = datos.cartera?.leido ?? "";
+  if (leido > preferencia("vista", "")) guardarPreferencia("vista", leido);
   $("#aviso-ajustes").hidden = !problemas().length;
 }
 
@@ -69,6 +75,50 @@ function pintarSeguridad() {
     renglon("Esta compu", "Borra el acceso y la copia de este navegador. Los datos siguen en GitHub", boton("Desvincular", desvincular)));
   void hayHello().then((hay) => {
     if (!hay && !hello) llenar(filaHello, h("p", null, "Windows Hello", h("small", { class: "bloque" }, "Este navegador no lo ofrece")));
+  });
+}
+
+/** Lo que se lee de la PC: qué carpeta es, cuándo se leyó y qué falta subir. */
+function pintarCarpeta() {
+  const caja = $("#carpeta");
+  const pintar = (/** @type {any} */ elegida) => {
+    const r = ultima();
+    const detalle = !carpeta.sePuede() ? "Solo se puede con Chrome o Edge, en una compu" : !elegida ? "Recibos de haberes y planillas de gastos. Solo lectura"
+      : r ? `Leída el ${momento(r.leida)}: ${r.recibos} recibos y planillas de ${r.planillas} años` : "Todavía no se leyó";
+    llenar(caja, renglon(elegida ? `«${elegida.name}»` : "Elegí la carpeta Hornero de tu PC", detalle,
+      ...(!carpeta.sePuede() ? [] : elegida ? [boton("Leer ahora", leerAhora), boton("Dejar de leer", dejarDeLeer, "lk")] : [boton("Elegir", elegirCarpeta)])),
+    elegida && r?.falta.length ? renglon("Falta subir", null, h("ul", { class: "faltan" }, ...r.falta.map((x) => h("li", null, x)))) : null);
+  };
+  void carpeta.elegida().then(pintar, () => pintar(null));
+}
+
+async function elegirCarpeta() {
+  try {
+    if (await carpeta.elegir()) await leerAhora();
+  } catch (error) {
+    avisar(error instanceof Error ? error.message : String(error));
+  }
+}
+
+async function leerAhora() {
+  const detalle = $("#carpeta small");
+  try {
+    const r = await leerCarpeta({ preguntar: true, avance: (texto) => { detalle.textContent = texto; } });
+    avisar(!r ? "Chrome no dejó leer la carpeta." : r.problemas.length ? "Se leyó, pero hay algo para mirar en Ajustes." : r.novedades.length ? `Listo: ${r.novedades.join(", ")}.` : "No hay nada nuevo en la carpeta.");
+  } catch (error) {
+    avisar(error instanceof Error ? error.message : String(error));
+  }
+  pintarAjustes();
+}
+
+function dejarDeLeer() {
+  preguntar({
+    titulo: "Dejar de leer la carpeta", ok: "Dejar de leer", texto: "Lo que ya se leyó queda guardado. Podés elegirla otra vez cuando quieras.",
+    async guardar() {
+      await carpeta.soltar();
+      olvidar();
+      pintarAjustes();
+    },
   });
 }
 
@@ -137,7 +187,8 @@ function pintarFuentes() {
   /** @type {[string, string, string, boolean | null][]} */
   const filas = [
     ["Cartera", "IOL", cartera ? momento(cartera.leido) : "Sin datos", tarea ? tarea.resultado === "bien" : cartera ? true : null],
-    ["Tus gastos", "Tus planillas", tareaGastos ? momento(tareaGastos.ultima_corrida) : "Sin datos", tareaGastos ? tareaGastos.resultado === "bien" : null],
+    ["Tus gastos", "Tu carpeta", tareaGastos ? momento(tareaGastos.ultima_corrida) : "Sin datos", tareaGastos ? tareaGastos.resultado === "bien" : null],
+    ["Tus ingresos", "Tu carpeta", datos.archivo("importado/ingresos.json")?.leido ? momento(datos.archivo("importado/ingresos.json").leido) : Object.keys(datos.recibos).length ? "A mano" : "Sin datos", Object.keys(datos.recibos).length ? true : null],
     ["Tus datos", "GitHub", datos.revisado ? momento(datos.revisado) : "Sin revisar", datos.error ? false : datos.revisado ? true : null],
     ...Object.entries(FUENTES).map(([cual, { nombre, origen, ultimo }]) => {
       const lectura = ultimaLectura(/** @type {any} */ (cual));
@@ -185,6 +236,7 @@ export function pintarAjustes() {
   const lista = problemas();
   $("#ajustes-titulo").textContent = lista.length ? lista[0] : "Todo al día.";
   $("#ajustes-detalle").textContent = lista.length > 1 ? lista.slice(1).join(" ") : datos.cartera ? `Cartera leída el ${momento(datos.cartera.leido)}.` : "Todavía no hay una lectura de la cartera.";
+  pintarCarpeta();
   pintarSeguridad();
   pintarFuentes();
   pintarControles();

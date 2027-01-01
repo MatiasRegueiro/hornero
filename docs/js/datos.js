@@ -4,6 +4,7 @@
 import * as almacen from "./almacen.js";
 import { armarSerie, encadenar, leerCartera, leerFoto, netoDelDia, rendimientoPropio, sumaCierra } from "./calculos.js";
 import { abrir, abrirPropio, cifrarPropio, huella } from "./cripto.js";
+import { leerRubros } from "./cuentas-gastos.js";
 import { ErrorDeConflicto, GitHub } from "./github.js";
 import { combinar, personalVacio } from "./personal.js";
 import { anotar } from "./registro.js";
@@ -50,11 +51,13 @@ class Datos extends EventTarget {
   /** @type {Personal} */ personal = personalVacio();
   /** Lo último que se sabe que está en GitHub. @type {Personal} */ #base = personalVacio();
   /** @type {string | null} */ #shaPersonal = null;
+  /** El identificador de cada archivo que se está usando. @type {Map<string, string>} */ #shas = new Map();
   /** Versiones que esta página ya reemplazó: una lista atrasada no las puede traer de vuelta. @type {Set<string>} */ #reemplazadas = new Set();
   /** @type {EstadoTarea | null} */ tarea = null;
   /** @type {EstadoTarea | null} */ tareaGastos = null;
   /** @type {Importado[]} */ importados = [];
   /** @type {import("./cuentas-gastos.js").Mes[]} */ gastos = [];
+  /** Las palabras propias de cada rubro. @type {[string, RegExp][]} */ rubros = [];
   /** Ingresos netos por mes, de los recibos. @type {Record<string, number>} */ recibos = {};
   /** Lo ya abierto, por sha, para no descifrar dos veces lo mismo. @type {Map<string, any>} */ #abiertos = new Map();
   /** Los archivos que no se pudieron abrir y por qué. @type {Map<string, string>} */ fallas = new Map();
@@ -165,13 +168,16 @@ class Datos extends EventTarget {
     return JSON.stringify([this.cartera?.leido, this.cartera?.serie.dias.length, this.#shaPersonal, this.personalListo, this.tarea?.ultima_corrida, this.tareaGastos?.ultima_corrida, this.importados.map((i) => i.id), this.clavePropia, this.gastos.length, Object.keys(this.recibos).length, [...this.#abiertos.keys()].sort(), [...this.fallas.keys()]]);
   }
 
-  /** Lee todo a la vez. Devuelve los archivos que se usan. @param {Archivo[]} archivos @param {boolean} soloCopia */
-  async #leerTodo(archivos, soloCopia) {
+  /** Lee todo a la vez. Devuelve los archivos que se usan. @param {Archivo[]} lista @param {boolean} soloCopia */
+  async #leerTodo(lista, soloCopia) {
     const antes = this.#firma();
+    // Si la lista es de antes de guardar algo desde acá, vale lo que se guardó.
+    const archivos = lista.map((a) => (a.path !== PERSONAL && this.#reemplazadas.has(a.sha) ? { path: a.path, sha: this.#shas.get(a.path) ?? a.sha } : a));
     const carteras = carterasQueSirven(archivos);
     const usados = [...archivos.filter((a) => !esCartera(a)), ...carteras];
     const copias = await almacen.leer("copia", ...usados.map((a) => a.path));
     const leidos = new Map(await Promise.all(usados.map(async (archivo, i) => /** @type {[string, any]} */ ([archivo.path, await this.#abrir(archivo, copias[i], soloCopia)]))));
+    for (const { path, sha } of usados) this.#shas.set(path, sha);
 
     this.tarea = leidos.get(ESTADO) ?? this.tarea;
     this.tareaGastos = leidos.get(ESTADO_GASTOS) ?? this.tareaGastos;
@@ -202,6 +208,7 @@ class Datos extends EventTarget {
     for (const { path, sha } of archivos.filter((a) => a.path.startsWith("importado/"))) {
       const contenido = leidos.get(path);
       if (Array.isArray(contenido?.dinero)) importados.push({ id: `${path}@${sha.slice(0, 8)}`, ...contenido });
+      if (Array.isArray(contenido?.rubros)) this.rubros = leerRubros(contenido.rubros);
       if (Array.isArray(contenido?.meses)) this.recibos = Object.fromEntries(contenido.meses.map((/** @type {any} */ m) => [String(m.mes), Number(m.monto)]));
     }
     this.importados = importados;
@@ -317,6 +324,46 @@ class Datos extends EventTarget {
     this.#base = copiaDe(otra);
     this.#shaPersonal = archivo.sha;
     return true;
+  }
+
+  /** Lo que hay guardado en un archivo, ya abierto. @param {string} path @returns {any} */
+  archivo(path) {
+    return this.#abiertos.get(this.#shas.get(path) ?? "") ?? null;
+  }
+
+  /**
+   * Guarda lo que se leyó de la carpeta. `armar` recibe lo que hay guardado y
+   * devuelve lo nuevo; si otra compu guardó antes, se arma otra vez.
+   * @param {string} path @param {(guardado: any) => unknown} armar
+   */
+  async guardarArchivo(path, armar) {
+    if (!this.github || !this.#privada) return false;
+    for (let intento = 0; intento < 3; intento += 1) {
+      const sha = this.#shas.get(path) ?? null;
+      const cifrado = !SIN_CIFRAR.has(path);
+      if (cifrado && sha && !this.#abiertos.has(sha)) throw new Error(`no se pudo abrir lo que ya estaba guardado en ${path}`);
+      const contenido = armar(this.archivo(path));
+      const sobre = cifrado ? await cifrarPropio(this.#privada, this.#publica, contenido, contextoDe(path)) : contenido;
+      try {
+        const nuevo = await this.github.guardar(path, sobre, sha, "Lectura de la carpeta");
+        if (sha) this.#reemplazadas.add(sha);
+        this.#shas.set(path, nuevo);
+        if (cifrado) this.#abiertos.set(nuevo, contenido);
+        await this.#copiar(path, nuevo, sobre).catch((error) => anotar(`No se pudo dejar la copia: ${mensajeDe(error)}`));
+        await this.#releer();
+        return true;
+      } catch (error) {
+        if (!(error instanceof ErrorDeConflicto)) throw error;
+        await this.traer();
+      }
+    }
+    throw new Error("se guardó desde otro lado varias veces seguidas");
+  }
+
+  /** Vuelve a armar lo que se ve con lo que ya está abierto. */
+  async #releer() {
+    const [lista] = await almacen.leer("copia", LISTA);
+    if (lista) await this.#leerTodo(lista, true);
   }
 
   /** Deja en la copia lo que se acaba de guardar, para verlo al instante la próxima vez. @param {string} path @param {string} sha @param {unknown} contenido */
