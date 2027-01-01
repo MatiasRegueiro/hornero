@@ -2,7 +2,7 @@
 
 Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agregó, qué se corrigió, qué está probado y qué limitaciones se conocen.
 
-## 0.5.0 (sin publicar)
+## 0.5.0 (31/12/2026)
 
 ### Agregado
 - **Hornero lee tu carpeta de la PC**, sin instalar nada. La eligís una vez en Ajustes y Chrome da permiso de solo lectura. La primera vez del día que entrás, y con «Actualizar ahora», abre lo que cambió, controla las sumas, lo cifra y lo guarda.
@@ -25,7 +25,7 @@ Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agr
 ### Sin probar
 - El permiso «en cada visita» en el Chrome de Matías.
 
-## 0.4.0 (sin publicar)
+## 0.4.0 (31/12/2026)
 
 ### Agregado
 - **Mis ingresos en dólares.** Cada sueldo se pasa con el MEP del cierre de su mes. Las inversiones son lo que cambió la cartera medida en dólares, sin contar aportes. Se elige arriba y vale para toda la sección.
