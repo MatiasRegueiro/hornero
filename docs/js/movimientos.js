@@ -23,7 +23,7 @@ const QUE = /** @type {const} */ ({
   dividendos: { nombre: "Dividendos", partes: [["dividendos", "Dividendos", "kr", "Lo que pagaron tus CEDEARs, en el día en que llegó. IOL los acredita en dólares."]] },
   intereses: {
     nombre: "Intereses",
-    partes: [["plazos", "Plazos fijos", "kb2", "El interés, el día en que venció. En Mis ingresos se cuenta por día."], ["fondos", "Fondos", "kr", "Lo que ganaste o perdiste al rescatar. Lo que todavía tenés no está."], ["cauciones", "Cauciones", "kn", "El interés de las cauciones y lo que IOL paga por el saldo."]],
+    partes: [["plazos", "Plazos fijos", "kb2", "El interés, el día en que venció. En Mis ingresos se cuenta por día."], ["fondos", "Fondos", "kr", "Lo que ganaste o perdiste al rescatar. Lo que todavía tenés no está."], ["cauciones", "Cauciones", "kn", "El interés de las cauciones y lo que IOL paga por el saldo."], ["billetera", "Billetera", "kd", "Lo que rindió la plata de tu billetera virtual, día por día. El saldo no cuenta como aporte."]],
   },
   comisiones: { nombre: "Comisiones", partes: [["comisiones", "Al operar", "kc", "La comisión de IOL, los derechos de mercado y el IVA de cada compra y cada venta."], ["deDividendos", "De los dividendos", "kr", "Lo que IOL cobra en pesos por acreditar cada dividendo."]] },
 });
@@ -31,7 +31,7 @@ const QUE = /** @type {const} */ ({
 
 const FILTROS = /** @type {[string, string, string[]][]} */ ([
   ["todos", "Todos", []], ["operaciones", "Compras y ventas", ["compra", "venta", "ratio"]], ["dividendos", "Dividendos", ["dividendo"]], ["plazos", "Plazos fijos", ["plazo"]],
-  ["fondos", "Fondos", ["suscripcion", "rescate"]], ["cauciones", "Cauciones", ["caucion", "vuelta"]], ["traspasos", "Depósitos y retiros", ["deposito", "retiro"]],
+  ["fondos", "Fondos", ["suscripcion", "rescate"]], ["cauciones", "Cauciones", ["caucion", "vuelta"]], ["rendimientos", "Billetera", ["rendimiento"]], ["traspasos", "Depósitos y retiros", ["deposito", "retiro"]],
 ]);
 
 const vista = {
@@ -111,7 +111,7 @@ function respuesta(c) {
         pagos.length > 1 ? `Fueron ${veces} pagos de ${pagos.length} activos. El que más pagó es ${pagos[0].simbolo}, ${conMoneda(pagos[0].cobrado)}.` : pagos.length ? `Pagó ${pagos[0].simbolo}.` : ""];
     }
     case "intereses": {
-      const total = s.plazos + s.fondos + s.cauciones;
+      const total = s.plazos + s.fondos + s.cauciones + s.billetera;
       const partes = QUE.intereses.partes.flatMap(([clave, nombre]) => (Math.abs(s[clave]) >= 0.005 ? [`${nombre.toLowerCase()}, ${conMoneda(s[clave])}`] : []));
       return [partes.length ? `${cuando} ${ganaste(total)} ${total < 0 ? "con plazos y fondos" : "de intereses"}.` : `${cuando} no cobraste intereses.`, partes.length > 1 ? `${partes.join("; ")}.`.replace(/^./, (x) => x.toUpperCase()) : ""];
     }
@@ -164,7 +164,7 @@ const COLUMNAS = [
   ["ventas", "Vendiste", (s) => s.ventas, "CEDEARs, acciones y bonos, con la comisión descontada."],
   ["vendido", "Ganaste al vender", (s) => s.vendido, "Lo que cobraste por cada venta menos el precio promedio al que habías comprado, con todas las comisiones.", true],
   ["dividendos", "Dividendos", (s) => s.dividendos, QUE.dividendos.partes[0][3]],
-  ["intereses", "Intereses", (s) => s.plazos + s.fondos + s.cauciones, "Lo que dejaron los plazos fijos y las cauciones al vencer y los fondos al rescatar.", true],
+  ["intereses", "Intereses", (s) => s.plazos + s.fondos + s.cauciones + s.billetera, "Lo que dejaron los plazos fijos y las cauciones al vencer, los fondos al rescatar y tu billetera virtual cada día.", true],
   ["costos", "Comisiones", (s) => s.comisiones + s.deDividendos, "Lo que cobró IOL por operar y por acreditar dividendos."],
 ];
 
@@ -201,6 +201,7 @@ function detalleDe(m) {
   if (tipo === "caucion") return [donde, m.abierto ? "Todavía no volvió" : `Volvió el ${fechaLarga(String(vence))}`];
   if (tipo === "ratio") return [String(simbolo), `De ${numero(Number(m.cantidad) / Number(m.por))} a ${numero(Number(m.cantidad))} CEDEARs`];
   if (tipo === "suscripcion" || tipo === "rescate") return simbolo ? [simbolo, nombre] : [nombre, donde];
+  if (tipo === "rendimiento") return [donde, `${m.dias?.length ?? 1} días de ${nombreDelMes(m.fecha)}`];
   if (tipo === "credito") return [donde, "Por el saldo de la cuenta"];
   if (simbolo) return [simbolo, nombre];
   return [donde, m.detalle ?? ""];

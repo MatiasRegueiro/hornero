@@ -218,6 +218,12 @@ def movimientos() -> list[dict[str, Any]]:
         vence = str(hoy().date() - timedelta(days=desde - 30))
         datos = {"donde": "Banco Sur", "clase": "Plazo fijo", "vence": vence, "uva": meses % 5 == 4}
         filas.append(fila(desde, "plazo", capital, cobrado=round(capital * 1.03, 2), **datos))
+    # Una billetera que rinde 100 por día en los últimos doce meses terminados.
+    for meses in range(1, 13):
+        mes = mes_de(meses)
+        rinde = [[f"{mes}-{dia:02}", 100.0] for dia in range(1, 21)]
+        datos = {"donde": "Billetera Azul", "moneda": "ARS", "monto": 2000.0, "dias": rinde}
+        filas.append({"fecha": f"{mes}-20", "tipo": "rendimiento"} | datos)
     fondo = {"donde": "Banco Norte", "nombre": "Fondo Austral", "clase": "Fondo"}
     filas.append(fila(300, "suscripcion", 500_000.0, cuotas=1000, **fondo))
     filas.append(fila(120, "rescate", 290_000.0, cuotas=500, **fondo))

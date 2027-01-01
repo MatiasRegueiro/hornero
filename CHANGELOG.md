@@ -2,7 +2,7 @@
 
 Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agregó, qué se corrigió, qué está probado y qué limitaciones se conocen.
 
-## 0.7.0 (31/12/2026)
+## 0.7.0 (01/01/2027)
 
 ### Agregado
 - **Movimientos**, una sección nueva con todo lo que hiciste.
@@ -15,18 +15,23 @@ Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agr
 - La historia empieza un mes antes, en octubre de 2020, y suma lo que apareció al revisar los extractos.
 - Lo que **falta subir** puede decir también qué hacer para conseguirlo.
 - Un control nuevo compara tus movimientos con los CEDEARs que informa IOL, en cantidad y en precio de compra.
+- **Lo que rindió tu billetera virtual** se suma a Mis ingresos y a Movimientos. Cuenta solo el rendimiento de cada día: el saldo es plata de uso diario y no entra en los aportes.
+
+### Cambiado
+- **El ícono**, otra vez con el hornero sobre el nido, en la entrada y arriba a la izquierda. En la pestaña queda solo el nido, porque a ese tamaño el pájaro no se distingue.
 
 ### Corregido
 - El aviso de extractos que faltan mira hasta qué día llega cada archivo, no desde cuándo.
 
 ### Probado
-- 61 pruebas de cálculos y cifrado, y 124 de uso. El programa que ordena los movimientos tiene siete propias.
+- 62 pruebas de cálculos y cifrado, y 124 de uso. El programa que ordena los movimientos tiene siete propias.
 - Con los datos reales: cada peso y cada dólar que se movió en IOL desde 2021 está en la lista, y el precio de compra de cada CEDEAR da igual al que informa IOL.
 
 ### Limitaciones
 - IOL no informa las fechas de los próximos dividendos. En su lugar se ven los meses en los que pagó cada activo.
 - Cómo paga impuestos cada cosa va a ir en Normativa, con las normas a la vista.
-- Del fondo de un banco no se sabe el valor de cada día: lo que ganó se reparte parejo.
+- De uno de los fondos de los bancos no hay valores diarios publicados: lo que ganó se reparte parejo.
+- El rendimiento de la billetera llega hasta el último extracto cargado. Todavía no se lee solo desde la carpeta.
 
 ## 0.6.0 (31/12/2026)
 

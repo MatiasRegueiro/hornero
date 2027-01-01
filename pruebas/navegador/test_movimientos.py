@@ -55,7 +55,7 @@ def test_los_totales_son_los_de_los_movimientos(movimientos: Persona) -> None:
     interes = sum(f["cobrado"] - f["monto"] for f in plazos)
     assert len(plazos) == 59  # El último todavía no venció.
     fondos = 290_000 + 240_000 - 500_000
-    assert numero(total[6]) == pytest.approx(interes + fondos + 1900 + 1.25 * 29, abs=1)
+    assert numero(total[6]) == pytest.approx(interes + fondos + 1900 + 1.25 * 29 + 24000, abs=1)
     operar = sum(f["costos"]["ARS"] for f in filas if f["tipo"] in {"compra", "venta"})
     dividendos = sum(f["costos"]["ARS"] for f in filas if f["tipo"] == "dividendo")
     assert numero(total[7]) == pytest.approx(operar + dividendos, abs=1)
@@ -103,7 +103,11 @@ def test_cada_medida_responde(movimientos: Persona) -> None:
     for medida, respuesta, mas in (
         ("Compras y ventas", "Desde 2021 compraste $", "y ganaste $"),
         ("Dividendos", "Desde 2021 cobraste $", "Fueron 29 pagos de 3 activos."),
-        ("Intereses", "Desde 2021 ganaste $", "fondos, $30.000"),
+        (
+            "Intereses",
+            "Desde 2021 ganaste $",
+            "fondos, $30.000; cauciones, $1.936; billetera, $24.000",
+        ),
         ("Comisiones", "Desde 2021 pagaste $", "el 1,00% de lo que compraste y vendiste"),
     ):
         elegir(movimientos, "#mov-que", medida)
@@ -176,6 +180,9 @@ def test_buscar_y_filtrar(movimientos: Persona) -> None:
     assert abierta[2] == "IOL Todavía no volvió"
     assert abierta[7] == ""
     assert cerrada[7] == "+$1.900,00"
+    elegir(movimientos, "#mov-filtro", "Billetera")
+    expect(filas).to_have_count(12)
+    assert celdas(filas.first)[1:3] == ["Rendimiento", "Billetera Azul 20 días de febrero"]
     elegir(movimientos, "#mov-filtro", "Plazos fijos")
     buscador.fill("banco sur")
     expect(filas).to_have_count(60)

@@ -44,6 +44,7 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 - **Huecos:** si falta un extracto, esos meses se muestran sin datos y con el motivo. Nunca una parte como si fuera todo.
 - **Ingresos:** el sueldo es la suma de los netos de los recibos de cada mes, según el nombre del archivo. Un recibo vale si haberes menos descuentos da el neto. Lo que ganan las inversiones en un mes es sin contar aportes, aunque no se haya vendido.
 - **Ganancia al vender:** lo cobrado menos el precio promedio de compra, con las comisiones de los dos lados. En dólares, cada parte usa el MEP de su día. El interés de un plazo fijo es, en Movimientos, del día en que vence; en Mis ingresos se cuenta por día.
+- **Billetera virtual:** cuenta solo lo que rindió, no el saldo. No entra en los aportes ni en el rendimiento en porcentaje.
 - **Un ratio que cambia** hay que sumarlo a `ratios` y volver a correr `historia.py`. Si no, el control de los CEDEARs avisa.
 - **Aportes no son ganancia:** el rendimiento se calcula ponderado por tiempo (TWR) y se compara con el que informa IOL.
 - **Moneda:** guardar el valor original y el tipo de cambio usado. Nunca convertir con el dólar de otro día.

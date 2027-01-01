@@ -28,7 +28,7 @@ const INVERSIONES = {
 };
 /** @type {Parte[]} */
 const DE_DONDE = [
-  { clave: "bancos", nombre: "Bancos", tono: "kb2", valor: (m) => m.bancos, ayuda: "Plazos fijos y fondos en tus bancos. El interés se cuenta por día, no al vencer." },
+  { clave: "bancos", nombre: "Bancos", tono: "kb2", valor: (m) => m.bancos, ayuda: "Plazos fijos y fondos en tus bancos, y lo que rindió tu billetera virtual. El interés se cuenta por día, no al vencer." },
   { clave: "iol", nombre: "IOL", tono: "kr", valor: (m) => m.iol, ayuda: "Tu cartera de IOL. Lo que IOL no informa se reconstruyó con tus movimientos y los precios de cada día." },
 ];
 
@@ -147,7 +147,7 @@ function columnas(cuales) {
 /** La celda de una de esas columnas. @param {Columna} columna @param {number | undefined} valor @param {any} [aclaracion] */
 const celdaDe = ({ clase, ganancia }, valor, aclaracion) => h("td", { class: `${ganancia ? color(valor ?? 0) : ""}${clase === "total" ? " b" : ""}`.trim() }, celda(valor, ganancia ? ganado : solo), aclaracion);
 
-const AYUDA_RENDIMIENTO = () => palabra("Rendimiento", `Lo que rindió todo junto, ${vista.unidad === "usd" ? "en dólares" : "en pesos"}, sin importar cuánto aportaste.`);
+const AYUDA_RENDIMIENTO = () => palabra("Rendimiento", `Lo que rindió todo junto, ${vista.unidad === "usd" ? "en dólares" : "en pesos"}, sin importar cuánto aportaste. Tu billetera virtual no entra en este porcentaje.`);
 const AYUDA_APORTES = () => palabra("Aportaste", "Lo que pusiste menos lo que sacaste. Renovar un plazo fijo o pasar plata del banco a IOL no cuenta.");
 
 /** @param {MesGanado[]} lista */

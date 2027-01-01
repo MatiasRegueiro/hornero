@@ -8,7 +8,7 @@ import { mover } from "./util.js";
 /**
  * @typedef {{ mes: string, ganancia: number, rendimiento: number, aportes: number }} MesInvertido
  * @typedef {{ mes: string, sueldo: number | undefined, inversiones: number | undefined, iol?: number, bancos?: number, rendimiento: number, aportes: number, total: number | undefined, trabajos: Record<string, number> }} MesGanado En trabajos, el sueldo separado.
- * @typedef {{ serie: import("./calculos.js").Serie, bancos: import("./calculos.js").Serie | null, todo: import("./calculos.js").Serie, huecos: { desde: string, hasta: string }[] }} Historia
+ * @typedef {{ serie: import("./calculos.js").Serie, bancos: import("./calculos.js").Serie | null, todo: import("./calculos.js").Serie, huecos: { desde: string, hasta: string }[], movimientos?: import("./cuentas-movimientos.js").Movimiento[] }} Historia En movimientos, lo que rindió la billetera.
  * @typedef {"mes" | "hoy" | "usd"} Unidad Pesos de cada mes, pesos de hoy o dólares.
  */
 
@@ -32,11 +32,18 @@ export function inversionesPorMes(serie, moneda = "ars") {
   return salida;
 }
 
-/** Lo mismo con la historia entera: la suma y cada parte. Un mes del que falta algo no se muestra. @param {Historia} historia @param {import("./calculos.js").Moneda} moneda */
-export function ganadoPorMes({ serie, bancos, todo, huecos }, moneda) {
+/** Lo mismo con la historia entera: la suma y cada parte. Un mes del que falta algo no se muestra. De la billetera cuenta lo que rindió y no el saldo, que es plata de todos los días. @param {Historia} historia @param {import("./calculos.js").Moneda} moneda */
+export function ganadoPorMes({ serie, bancos, todo, huecos, movimientos = [] }, moneda) {
+  /** @type {Map<string, number>} */
+  const billetera = new Map();
+  for (const m of movimientos) if (m.tipo === "rendimiento") billetera.set(m.fecha.slice(0, 7), (billetera.get(m.fecha.slice(0, 7)) ?? 0) + m.total[moneda]);
   const [iol, otros] = [serie, bancos].map((s) => new Map((s && bancos ? inversionesPorMes(s, moneda) : []).map((i) => [i.mes, i.ganancia])));
   return inversionesPorMes(todo, moneda).filter(({ mes }) => !huecos.some((h) => mes >= h.desde && mes <= h.hasta))
-    .map((i) => ({ ...i, iol: iol.get(i.mes), bancos: otros.get(i.mes) }));
+    .map((i) => {
+      const rindio = billetera.get(i.mes);
+      const enBancos = otros.get(i.mes);
+      return { ...i, ganancia: i.ganancia + (rindio ?? 0), iol: iol.get(i.mes), bancos: rindio === undefined ? enBancos : (enBancos ?? 0) + rindio };
+    });
 }
 
 /** Une los sueldos con las inversiones, mes por mes y sin saltear ninguno. @param {Record<string, number>} sueldos @param {(MesInvertido & { iol?: number, bancos?: number })[]} inversiones @returns {MesGanado[]} */

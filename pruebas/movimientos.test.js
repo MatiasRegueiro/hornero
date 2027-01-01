@@ -94,6 +94,12 @@ test("plazos fijos, cauciones, fondos y dividendos", () => {
   cerca(sumasPorMes(lista, "mep", HOY).get("2026-01").plazos, 1030 / 200 - 1000 / 100);
 });
 
+test("la billetera suma lo que rindió cada día, con el dólar de ese día", () => {
+  const [m] = completar([fila("2026-01-02", "rendimiento", 300, { donde: "Billetera", dias: [["2025-12-31", 100], ["2026-01-02", 200]] })], cambio, HOY);
+  assert.deepEqual(m.ganancia, { ars: 300, mep: 2 });
+  assert.equal(sumasPorMes([m], "mep", HOY).get("2026-01").billetera, 2);
+});
+
 test("los dividendos de cada activo, y en qué meses suele pagar", () => {
   const pago = (fecha, simbolo, monto) => fila(fecha, "dividendo", monto, { moneda: "USD", simbolo, nombre: `Empresa ${simbolo}`, costos: { ARS: 10 } });
   const lista = completar([pago("2025-01-10", "AAA", 1), pago("2025-06-10", "AAA", 2), pago("2025-09-10", "BBB", 5), pago("2025-09-11", "BBB", -5), pago("2025-09-12", "BBB", 5), pago("2025-12-10", "AAA", 2)], cambio, HOY);

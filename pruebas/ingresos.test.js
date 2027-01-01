@@ -65,6 +65,10 @@ test("lo de los bancos se suma a IOL, y un mes con un hueco no se muestra", () =
   assert.deepEqual([enero.mes, enero.ganancia, enero.iol, enero.bancos, enero.aportes], ["2026-01", 130, 100, 30, -30]);
   assert.deepEqual([febrero.ganancia, febrero.iol, febrero.bancos], [-10, -10, undefined]);
   assert.equal(marzo.ganancia, 209);
+  // De la billetera se suma lo que rindió, y los aportes y el rendimiento quedan igual.
+  const movimientos = [{ fecha: "2026-02-20", tipo: "rendimiento", total: { ars: 7, mep: 0.07 } }, { fecha: "2026-02-21", tipo: "compra", total: { ars: 99, mep: 1 } }];
+  const conBilletera = ganadoPorMes({ ...historia, movimientos }, "ars")[1];
+  assert.deepEqual([conBilletera.ganancia, conBilletera.iol, conBilletera.bancos, conBilletera.aportes, conBilletera.rendimiento], [-3, -10, 7, febrero.aportes, febrero.rendimiento]);
   assert.deepEqual(ganadoPorMes({ ...historia, huecos: [{ desde: "2026-01", hasta: "2026-02" }] }, "ars").map((m) => m.mes), ["2026-03"]);
   // Después de que se terminan los bancos, el rendimiento es el de IOL.
   cerca(historia.todo.indice.ars.at(-1) / historia.todo.indice.ars[historia.todo.dias.indexOf("2026-02-28")], serie.indice.ars.at(-1) / serie.indice.ars[3]);

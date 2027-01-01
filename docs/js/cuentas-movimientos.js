@@ -5,11 +5,11 @@ import { enCsv } from "./csv.js";
 import { mover } from "./util.js";
 
 /**
- * @typedef {"compra" | "venta" | "dividendo" | "deposito" | "retiro" | "suscripcion" | "rescate" | "caucion" | "vuelta" | "credito" | "plazo" | "ratio" | "otro"} Tipo
+ * @typedef {"compra" | "venta" | "dividendo" | "deposito" | "retiro" | "suscripcion" | "rescate" | "caucion" | "vuelta" | "credito" | "rendimiento" | "plazo" | "ratio" | "otro"} Tipo
  * @typedef {{
  *   fecha: string, hora?: string, tipo: Tipo, donde: string, moneda: "ARS" | "USD", monto: number, simbolo?: string, nombre?: string, clase?: string,
- *   cantidad?: number, cuotas?: number, precio?: number, costos?: { ARS?: number, USD?: number }, cobrado?: number, vence?: string, uva?: boolean, por?: number, detalle?: string,
- * }} Fila Como la guarda la tarea.
+ *   cantidad?: number, cuotas?: number, precio?: number, costos?: { ARS?: number, USD?: number }, cobrado?: number, vence?: string, uva?: boolean, por?: number, detalle?: string, dias?: [string, number][],
+ * }} Fila Como la guarda la tarea. En dias, lo que rindió una billetera cada día del mes.
  * @typedef {Record<import("./calculos.js").Moneda, number>} EnDos Un monto en pesos y en dólares, cada uno con el dólar de su día.
  * @typedef {Fila & { cambio: number, total: EnDos, costo: EnDos, ganancia: EnDos | null, cuando: string, abierto?: boolean }} Movimiento En cuando, el día en que se cobra la ganancia. Una caución abierta todavía no volvió.
  * @typedef {{ fecha: string, mep: number, clases: Record<string, number> }} Cierre
@@ -17,7 +17,7 @@ import { mover } from "./util.js";
 
 /** Cómo se llama cada tipo. */
 export const NOMBRES = /** @type {Record<string, string>} */ ({
-  compra: "Compra", venta: "Venta", dividendo: "Dividendo", deposito: "Depósito", retiro: "Retiro", suscripcion: "Suscripción", rescate: "Rescate", caucion: "Caución", vuelta: "Caución", credito: "Crédito", plazo: "Plazo fijo", ratio: "Cambio de ratio", otro: "Otro",
+  compra: "Compra", venta: "Venta", dividendo: "Dividendo", deposito: "Depósito", retiro: "Retiro", suscripcion: "Suscripción", rescate: "Rescate", caucion: "Caución", vuelta: "Caución", credito: "Crédito", rendimiento: "Rendimiento", plazo: "Plazo fijo", ratio: "Cambio de ratio", otro: "Otro",
 });
 
 /** Los días que trae cada lectura de la tarea. */
@@ -146,6 +146,10 @@ export function completar(filas, cambioDe, hoy) {
         m.ganancia = menos(enDos(f.moneda, cobrado, cambioDe(vence)), m.total);
         break;
       }
+      case "rendimiento":
+        m.total = (f.dias ?? [[f.fecha, f.monto]]).map(([dia, monto]) => enDos(f.moneda, monto, cambioDe(dia))).reduce(mas, nada());
+        m.ganancia = m.total;
+        break;
       case "dividendo": case "credito":
         m.ganancia = menos(m.total, aparte);
         break;
@@ -175,7 +179,7 @@ export function loQueQueda(filas) {
 // --- Sumas por período ----------------------------------------------------------------
 
 /** Lo que se suma de cada período. Cada medida dice qué día cuenta y cuánto. */
-export const MEDIDAS = /** @type {const} */ (["compras", "ventas", "operado", "vendido", "dividendos", "plazos", "fondos", "cauciones", "comisiones", "deDividendos"]);
+export const MEDIDAS = /** @type {const} */ (["compras", "ventas", "operado", "vendido", "dividendos", "plazos", "fondos", "cauciones", "billetera", "comisiones", "deDividendos"]);
 /** @typedef {Record<typeof MEDIDAS[number], number>} Sumas */
 
 /** Lo que aporta cada movimiento, y el día en que cuenta. @param {Movimiento} m @param {import("./calculos.js").Moneda} moneda @returns {[string, keyof Sumas, number][]} */
@@ -191,6 +195,7 @@ function aportesDe(m, moneda) {
   if (m.tipo === "plazo") salida.push([m.cuando, "plazos", gano]);
   if (m.tipo === "rescate") salida.push([m.fecha, "fondos", gano]);
   if (m.tipo === "caucion" || m.tipo === "credito") salida.push([m.cuando, "cauciones", gano]);
+  if (m.tipo === "rendimiento") salida.push([m.fecha, "billetera", gano]);
   if (m.costo[moneda]) salida.push([m.fecha, m.tipo === "dividendo" ? "deDividendos" : "comisiones", m.costo[moneda]]);
   return salida;
 }
