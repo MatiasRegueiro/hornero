@@ -5,7 +5,6 @@ import * as almacen from "./almacen.js";
 import { abrir, abrirBoveda, abrirConHello, cerrarConHello, crearBoveda, crearPar, ErrorAlAbrir, importarDispositivo, importarPrivada, ordenarFrase, sellar } from "./cripto.js";
 import { datos } from "./datos.js";
 import { $, h, llenar } from "./dom.js";
-import { generarFrase, MINIMO, problemaDeFrase } from "./frase.js";
 import { enlaceDelPermiso, ErrorDePermiso, GitHub, revisarPermiso } from "./github.js";
 import { crearHello, descartarHello, hayGestor, hayHello, secretoDeHello } from "./hello.js";
 import { descargar } from "./piezas.js";
@@ -47,7 +46,7 @@ export const comprobarFrase = async (frase) => void (await abrirConFrase(frase))
 
 /** La clave de dispositivo, que está sellada para poder ponerla en un kit nuevo. @param {Uint8Array<ArrayBuffer>} pkcs8 */
 async function dispositivoEnClaro(pkcs8) {
-  const sobre = await almacen.leer("acceso", "dispositivo-sellado");
+  const [sobre] = await almacen.leer("acceso", "dispositivo-sellado");
   return String((await abrir(await importarPrivada(pkcs8), sobre, CONTEXTO_DISPOSITIVO)).clave);
 }
 
@@ -71,7 +70,7 @@ export async function cambiarFrase(frase, nueva) {
   const pkcs8 = await abrirConFrase(frase);
   const { publica } = /** @type {Boveda} */ (guardado.boveda);
   const boveda = await crearBoveda(nueva, /** @type {CryptoKey} */ (guardado.dispositivo), { pkcs8, publica });
-  await almacen.guardar("acceso", "boveda", boveda);
+  await almacen.guardar("acceso", { boveda });
   guardado.boveda = boveda;
   return kit(boveda, await dispositivoEnClaro(pkcs8));
 }
@@ -87,7 +86,7 @@ export async function cambiarPermiso(permiso) {
 /** @param {string} token @param {string} publica */
 async function guardarPermiso(token, publica) {
   const vence = mover(diaDe(), { dias: DIAS_DEL_PERMISO });
-  await almacen.guardar("acceso", "permiso", { vence, sobre: await sellar(publica, { token }, CONTEXTO_PERMISO) });
+  await almacen.guardar("acceso", { permiso: { vence, sobre: await sellar(publica, { token }, CONTEXTO_PERMISO) } });
   guardado.vence = vence;
 }
 
@@ -97,7 +96,7 @@ export async function activarHello(frase) {
   const { credencial, secreto } = await crearHello();
   const { publica } = /** @type {Boveda} */ (guardado.boveda);
   const hello = { credencial, publica, privada: await cerrarConHello(secreto, /** @type {CryptoKey} */ (guardado.dispositivo), { pkcs8, publica }) };
-  await almacen.guardar("acceso", "hello", hello);
+  await almacen.guardar("acceso", { hello });
   guardado.hello = hello;
 }
 
@@ -126,10 +125,10 @@ const minutosDeBloqueo = () => {
 /** @param {number} minutos */
 export const ponerBloqueo = (minutos) => guardarPreferencia("bloqueo", minutos);
 
-/** Guarda lo pendiente y recarga: así no queda nada abierto en la memoria. */
+/** Recarga la página: así no queda nada abierto en la memoria. Lo que no llegó a GitHub ya está cifrado en la copia y se retoma al entrar. */
 export async function bloquear() {
   document.documentElement.classList.add("cerrando");
-  if (datos.hayPendientes) await Promise.race([datos.guardarPersonal(), new Promise((r) => setTimeout(r, 5000))]);
+  if (datos.hayPendientes) await Promise.race([datos.guardarPersonal(), new Promise((r) => setTimeout(r, 3000))]);
   location.reload();
 }
 
@@ -160,7 +159,7 @@ async function terminar(pkcs8, publica, token) {
 /** @param {Uint8Array<ArrayBuffer>} pkcs8 @param {string} publica */
 async function entrarConClave(pkcs8, publica) {
   let token = "";
-  const permiso = await almacen.leer("acceso", "permiso");
+  const [permiso] = await almacen.leer("acceso", "permiso");
   if (permiso) {
     guardado.vence = permiso.vence;
     token = String((await abrir(await importarPrivada(pkcs8), permiso.sobre, CONTEXTO_PERMISO)).token);
@@ -171,9 +170,8 @@ async function entrarConClave(pkcs8, publica) {
 /** @param {() => void} entrar */
 export async function empezar(entrar) {
   alEntrar = entrar;
-  await almacen.limpiarRestos();
   try {
-    const [boveda, dispositivo, hello] = await Promise.all(["boveda", "dispositivo", "hello"].map((clave) => almacen.leer("acceso", clave)));
+    const [boveda, dispositivo, hello] = await almacen.leer("acceso", "boveda", "dispositivo", "hello");
     Object.assign(guardado, { boveda: boveda ?? null, dispositivo: dispositivo ?? null, hello: hello ?? null });
   } catch (error) {
     anotar(`No se pudo leer el acceso: ${error}`);
@@ -269,7 +267,9 @@ function pantallaInicio() {
       h("button", { type: "button", class: "btn q", onclick: conKit }, "Ya tengo un kit")));
 }
 
-function pasoFrase() {
+async function pasoFrase() {
+  // La lista de palabras pesa y se usa una sola vez: se baja recién acá.
+  const { generarFrase, MINIMO, problemaDeFrase } = await import("./frase.js");
   const { entrada, campo } = campoFrase("Tu frase", "frase", "new-password", true);
   const repetida = campoFrase("Repetila", "otra", "new-password");
   const ayuda = h("p", { class: "s ayuda", "aria-live": "polite" }, `Mínimo ${MINIMO} caracteres. No hacen falta símbolos ni mayúsculas.`);
@@ -329,20 +329,18 @@ function pasoPermiso(nuevo, conocida = false) {
     await new GitHub(token).comprobar();
     await datos.entrar({ privada: await importarPrivada(nuevo.par.pkcs8), publica: nuevo.boveda.publica, token });
     const publicada = await datos.claveEnGitHub();
-    if (publicada && !publicada.prueba && !publicada.mia) {
+    if (publicada && !publicada.mia) {
       throw new Error("En hornero-datos ya hay un acceso creado con otra clave. Volvé a empezar con «Ya tengo un kit».");
     }
-    if (!publicada?.mia) {
+    if (!publicada) {
       try {
-        await datos.publicarClave(publicada?.sha ?? null);
+        await datos.publicarClave(null);
       } catch (error) {
         if (error instanceof ErrorDePermiso) throw new Error("El permiso puede leer pero no guardar. Creá otro con el enlace de arriba.", { cause: error });
         throw error;
       }
     }
-    await almacen.guardar("acceso", "boveda", nuevo.boveda);
-    await almacen.guardar("acceso", "dispositivo", nuevo.dispositivo);
-    await almacen.guardar("acceso", "dispositivo-sellado", await sellar(nuevo.boveda.publica, { clave: nuevo.clave }, CONTEXTO_DISPOSITIVO));
+    await almacen.guardar("acceso", { boveda: nuevo.boveda, dispositivo: nuevo.dispositivo, "dispositivo-sellado": await sellar(nuevo.boveda.publica, { clave: nuevo.clave }, CONTEXTO_DISPOSITIVO) });
     await guardarPermiso(token, nuevo.boveda.publica);
     Object.assign(guardado, { boveda: nuevo.boveda, dispositivo: nuevo.dispositivo });
     void navigator.storage?.persist?.(); // Pide que el navegador no borre el acceso por falta de espacio.
@@ -360,7 +358,7 @@ async function pasoHello(nuevo, token) {
     const { credencial, secreto } = await crearHello();
     const { publica } = nuevo.boveda;
     guardado.hello = { credencial, publica, privada: await cerrarConHello(secreto, nuevo.dispositivo, nuevo.par) };
-    await almacen.guardar("acceso", "hello", guardado.hello);
+    await almacen.guardar("acceso", { hello: guardado.hello });
     await entrar();
   }, h("button", { type: "button", class: "btn q", onclick: () => void entrar() }, "Ahora no")));
 }
@@ -381,8 +379,9 @@ function conKit() {
     let pkcs8;
     try {
       pkcs8 = await abrirBoveda(boveda, entrada.value, dispositivo);
-    } catch {
-      throw new Error("La frase no corresponde a ese kit.");
+    } catch (error) {
+      if (!(error instanceof ErrorAlAbrir)) throw error;
+      throw new Error("La frase no corresponde a ese kit.", { cause: error });
     }
     pasoPermiso({ par: { pkcs8, publica: boveda.publica }, boveda, dispositivo, clave }, true);
   }, h("button", { type: "button", class: "btn q", onclick: pantallaInicio }, "Volver")));

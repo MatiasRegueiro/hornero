@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { aPesosDeHoy, comprometido, cuotasPendientes, mesesEntre, mesMas, paraExcel, porRubro, resumirMes, rubroDe } from "../docs/js/cuentas-gastos.js";
+import { aPesosDeHoy, comprometido, cuotasPendientes, paraExcel, porRubro, resumirMes, rubroDe } from "../docs/js/cuentas-gastos.js";
+import { mesesEntre, mesMas, rangosPara, terminado, tituloDelMes } from "../docs/js/meses.js";
 
 const cerca = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} no es ${b}`);
 const mes = (cual, tarjetas = {}, { casa = 0, compras = [] } = {}) =>
@@ -77,4 +78,19 @@ test("la copia para Excel usa coma decimal y no deja pasar fórmulas", () => {
     '"2026-05";"Ingreso";"Sueldo";"";"";"";9000,00',
     "",
   ]);
+});
+
+test("un mes termina en su último día", () => {
+  assert.equal(terminado("2026-11", "2026-12-01"), true);
+  assert.equal(terminado("2026-12", "2026-12-30"), false);
+  assert.equal(terminado("2026-12", "2026-12-31"), true);
+  assert.equal(terminado("2028-02", "2028-02-28"), false); // Año bisiesto.
+  assert.equal(terminado("2027-01", "2026-12-31"), false);
+  assert.equal(tituloDelMes("2026-09"), "Septiembre de 2026");
+});
+
+test("los rangos que no cambian nada no se ofrecen", () => {
+  assert.deepEqual(rangosPara(10), ["1A", "Todo"]);
+  assert.deepEqual(rangosPara(37), ["1A", "2A", "Todo"]);
+  assert.deepEqual(rangosPara(67), ["1A", "2A", "5A", "Todo"]);
 });

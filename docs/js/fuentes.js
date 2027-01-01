@@ -1,6 +1,7 @@
 // Datos públicos que la página pide en el momento: dólar, inflación y tasas.
 // Si una fuente falla se usa lo último guardado, con su fecha. Nunca un cero.
 
+import { aPesosDeHoy } from "./cuentas-gastos.js";
 import { guardarPreferencia, preferencia } from "./preferencias.js";
 import { anotar } from "./registro.js";
 import { diaDe, mover } from "./util.js";
@@ -17,10 +18,13 @@ const esPrecio = (valor) => typeof valor === "number" && Number.isFinite(valor) 
 
 /** @param {any} lista @param {number} [meses] Cuánta historia se guarda. @returns {Punto[]} */
 function puntos(lista, meses = 14) {
-  const buenos = (Array.isArray(lista) ? lista : []).filter((p) => /^\d{4}-\d\d-\d\d$/.test(p?.fecha) && typeof p.valor === "number" && Number.isFinite(p.valor));
-  if (!buenos.length) throw new Error("no trajo datos");
   const desde = mover(diaDe(), { meses: -meses });
-  return buenos.filter((p) => p.fecha >= desde).map(({ fecha, valor }) => ({ fecha, valor }));
+  const buenos = (Array.isArray(lista) ? lista : [])
+    .filter((p) => /^\d{4}-\d\d-\d\d$/.test(p?.fecha) && p.fecha >= desde && typeof p.valor === "number" && Number.isFinite(p.valor))
+    .map(({ fecha, valor }) => ({ fecha, valor }))
+    .sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
+  if (!buenos.length) throw new Error("no trajo datos");
+  return buenos;
 }
 
 export const FUENTES = {
@@ -38,7 +42,7 @@ export const FUENTES = {
           salida[String(casa.casa)] = { compra: Number(casa.compra) || casa.venta, venta: casa.venta, hora: String(casa.fechaActualizacion) };
         }
       }
-      if (!salida.oficial || !salida.bolsa || !salida.contadoconliqui) throw new Error("faltan cotizaciones");
+      if (!salida.oficial || !salida.bolsa) throw new Error("faltan cotizaciones");
       return salida;
     },
     /** @param {any} datos */
@@ -61,10 +65,23 @@ export const FUENTES = {
     nombre: "Inflación",
     origen: "ArgentinaDatos",
     url: "https://api.argentinadatos.com/v1/finanzas/indices/inflacion",
-    cada: 6 * 3_600_000,
-    version: 2, // Desde que se guardan cinco años, para Mis gastos.
+    cada: 12 * 3_600_000,
+    version: 3, // Desde que se guardan todos los meses desde 2020.
     /** @param {any} crudo */
-    leer: (crudo) => puntos(crudo, 60),
+    leer: (crudo) => puntos(crudo, 84),
+    /** @param {Punto[]} datos */
+    ultimo: (datos) => datos[datos.length - 1].fecha,
+  },
+  mepDelMes: {
+    nombre: "Dólar MEP de cada mes",
+    origen: "ArgentinaDatos",
+    url: "https://api.argentinadatos.com/v1/cotizaciones/dolares/bolsa",
+    cada: 12 * 3_600_000,
+    /** Alcanza con el último precio de cada mes. @param {any} crudo */
+    leer(crudo) {
+      const diarios = puntos((Array.isArray(crudo) ? crudo : []).map((p) => ({ fecha: p?.fecha, valor: p?.venta })), 84);
+      return diarios.filter(({ fecha }, i) => fecha.slice(0, 7) !== diarios[i + 1]?.fecha.slice(0, 7));
+    },
     /** @param {Punto[]} datos */
     ultimo: (datos) => datos[datos.length - 1].fecha,
   },
@@ -72,7 +89,7 @@ export const FUENTES = {
     nombre: "Plazo fijo",
     origen: "ArgentinaDatos",
     url: "https://api.argentinadatos.com/v1/finanzas/tasas/depositos30Dias",
-    cada: 6 * 3_600_000,
+    cada: 12 * 3_600_000,
     /** @param {any} crudo */
     leer: (crudo) => puntos(crudo),
     /** @param {Punto[]} datos */
@@ -84,6 +101,11 @@ export const FUENTES = {
 
 /** @param {Fuente} cual @returns {Lectura | null} */
 export const ultimaLectura = (cual) => preferencia(`fuente:${cual}`, null);
+
+/** Para pasar un monto de cada mes a pesos de hoy. */
+export const inflacion = () => aPesosDeHoy(ultimaLectura("inflacion")?.datos ?? []);
+/** El dólar MEP con el que cerró un mes, o el último si está en curso. @param {string} mes @returns {number | undefined} */
+export const mepDe = (mes) => /** @type {Punto[]} */ (ultimaLectura("mepDelMes")?.datos ?? []).find(({ fecha }) => fecha.startsWith(mes))?.valor;
 
 /** Pide una fuente. Con `forzar`, aunque se haya leído recién. @param {Fuente} cual @param {boolean} [forzar] @returns {Promise<Lectura | null>} */
 export async function leerFuente(cual, forzar = false) {

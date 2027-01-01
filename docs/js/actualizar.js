@@ -1,102 +1,52 @@
-// El botón «Actualizar ahora». El dólar se pide desde la página; la cartera, con
-// un pedido (issue) en hornero-datos que despierta a la tarea que lee IOL.
+// El botón «Actualizar ahora». El dólar, la inflación y las tasas se piden en el
+// momento. La cartera la lee una tarea los días hábiles a la noche: acá se busca
+// si ya llegó algo nuevo y se dice cuándo es la próxima.
 
 import { datos } from "./datos.js";
 import { $, h, llenar } from "./dom.js";
-import { FUENTES, leerFuente } from "./fuentes.js";
-import { anotar } from "./registro.js";
-import { momento } from "./util.js";
-
-const CADA = 12_000;
-const COMO_MUCHO = 8 * 60_000; // Menos que el bloqueo automático de diez minutos.
-const ENTRE_PEDIDOS = 10 * 60_000;
-const PEDIDO_VIEJO = 15 * 60_000;
+import { FUENTES, leerFuente, ultimaLectura } from "./fuentes.js";
+import { diaDe, momento, proximaLectura } from "./util.js";
 
 /** @typedef {"" | "yendo" | "bien" | "mal"} Paso */
-const avance = {
-  /** @type {Paso} */ publicos: "",
-  textoPublicos: "",
-  /** @type {Paso} */ cartera: "",
-  textoCartera: "",
-};
-let siguiendo = false;
+/** @type {Record<"publicos" | "cartera", [Paso, string]>} */
+const avance = { publicos: ["", ""], cartera: ["", ""] };
 /** @type {() => void} */
 let repintar = () => {};
 
-/** Las fuentes públicas. @param {boolean} forzar */
+/** Las fuentes públicas. Avisa solo si cambió algún dato. @param {boolean} forzar */
 export async function traerFuentes(forzar) {
-  const lecturas = await Promise.all(Object.keys(FUENTES).map((cual) => leerFuente(/** @type {any} */ (cual), forzar)));
-  const mal = Object.values(FUENTES).filter((_, i) => !lecturas[i]?.bien).map(({ nombre }) => nombre.toLowerCase());
-  avance.publicos = mal.length ? "mal" : "bien";
-  avance.textoPublicos = mal.length ? `Falló ${mal.join(" y ")}. Se usa lo último guardado.` : "Al día.";
-  repintar();
+  const cuales = /** @type {import("./fuentes.js").Fuente[]} */ (Object.keys(FUENTES));
+  const foto = () => JSON.stringify(cuales.map((cual) => [ultimaLectura(cual)?.datos, ultimaLectura(cual)?.bien]));
+  const antes = foto();
+  const lecturas = await Promise.all(cuales.map((cual) => leerFuente(cual, forzar)));
+  const mal = cuales.filter((_, i) => !lecturas[i]?.bien).map((cual) => FUENTES[cual].nombre.toLowerCase());
+  avance.publicos = mal.length ? ["mal", `Falló ${mal.join(" y ")}. Se usa lo último guardado.`] : ["bien", "Al día."];
+  if (foto() !== antes) repintar();
 }
 
-/** @param {any} error */
-const mensaje = (error) => (error instanceof Error ? error.message : String(error));
-const espera = (/** @type {number} */ ms) => new Promise((resolver) => setTimeout(resolver, ms));
+/** Cuándo se leyó la cartera y cuándo toca otra vez. */
+function cuando() {
+  const proxima = proximaLectura();
+  const dias = { [diaDe()]: "hoy a las 21:10" };
+  const sigue = `La próxima lectura es ${dias[diaDe(proxima)] ?? `el ${momento(proxima)}`}.`;
+  return datos.cartera ? `Leída el ${momento(datos.cartera.leido)}. ${sigue}` : sigue;
+}
 
 async function traerCartera() {
-  if (siguiendo) return;
-  const { github } = datos;
-  if (!github) return;
-  siguiendo = true;
-  avance.cartera = "yendo";
-  avance.textoCartera = "Buscando si hay algo nuevo…";
-  pintar();
   try {
     await datos.traer();
-    const leido = datos.cartera ? Date.parse(datos.cartera.leido) : 0;
-    if (Date.now() - leido < ENTRE_PEDIDOS) {
-      avance.cartera = "bien";
-      avance.textoCartera = `Leída el ${momento(leido)}. Se puede pedir otra vez a los 10 minutos.`;
-      return;
-    }
-    let pedido = await github.pedidoAbierto();
-    if (pedido && Date.now() - Date.parse(pedido.creado) > PEDIDO_VIEJO) {
-      await github.cerrarPedido(pedido.numero); // La tarea no lo atendió: se pide de nuevo.
-      pedido = null;
-    }
-    await seguirPedido(github, pedido ?? (await github.pedirCartera()));
+    avance.cartera = ["bien", cuando()];
   } catch (error) {
-    avance.cartera = "mal";
-    avance.textoCartera = mensaje(error);
-  } finally {
-    siguiendo = false;
-    pintar();
-    repintar();
+    avance.cartera = ["mal", error instanceof Error ? error.message : String(error)];
   }
-}
-
-/** Espera a que la tarea termine. @param {import("./github.js").GitHub} github @param {{ numero: number, creado: string }} pedido */
-async function seguirPedido(github, { numero, creado }) {
-  const empezo = Date.now();
-  while (Date.now() - empezo < COMO_MUCHO) {
-    const segundos = Math.round((Date.now() - empezo) / 1000);
-    avance.textoCartera = `Claude está leyendo IOL. Suele tardar uno o dos minutos. Van ${segundos < 60 ? `${segundos} s` : `${Math.floor(segundos / 60)} min`}.`;
-    pintar();
-    await espera(CADA);
-    if (document.hidden) continue; // Con la pestaña oculta no hace falta preguntar.
-    const nueva = await datos.traer();
-    const termino = Date.parse(datos.tarea?.ultima_corrida ?? "") >= Date.parse(creado);
-    if (!nueva && !termino) continue;
-    await github.cerrarPedido(numero);
-    if (!nueva) throw new Error("La tarea terminó con errores. El detalle está en Ajustes.");
-    avance.cartera = "bien";
-    avance.textoCartera = `Leída el ${momento(datos.cartera?.leido ?? 0)}.`;
-    anotar("Cartera: actualizada con un pedido");
-    return;
-  }
-  throw new Error("La tarea todavía no respondió. Los datos van a aparecer cuando termine.");
 }
 
 function pintar() {
-  const caja = $("#avance");
   const signo = { "": "", yendo: "…", bien: "Listo", mal: "Con problemas" };
-  const fila = (/** @type {string} */ nombre, /** @type {Paso} */ paso, /** @type {string} */ texto) =>
+  const fila = (/** @type {string} */ nombre, /** @type {[Paso, string]} */ [paso, texto]) =>
     h("li", null, h("div", null, h("b", null, nombre), h("small", null, texto)), h("span", { class: paso === "mal" ? "down b" : paso === "bien" ? "up b" : "" }, signo[paso]));
-  llenar(caja, h("ul", null, fila("Dólar, inflación y tasas", avance.publicos, avance.textoPublicos), fila("Tu cartera en IOL", avance.cartera, avance.textoCartera)));
-  $("#actualizar").classList.toggle("gira", avance.cartera === "yendo" || avance.publicos === "yendo");
+  llenar($("#avance"), h("ul", null, fila("Dólar, inflación y tasas", avance.publicos), fila("Tu cartera en IOL", avance.cartera)));
+  $("#actualizar").classList.toggle("gira", avance.cartera[0] === "yendo" || avance.publicos[0] === "yendo");
 }
 
 /** @param {() => void} alCambiar */
@@ -111,12 +61,12 @@ export function prepararActualizar(alCambiar) {
   boton.addEventListener("click", () => {
     const abierta = caja.classList.contains("on");
     abrir(!abierta);
-    if (abierta || siguiendo) return;
-    avance.publicos = "yendo";
-    avance.textoPublicos = "Pidiendo…";
+    if (abierta || avance.cartera[0] === "yendo") return;
+    avance.publicos = ["yendo", "Pidiendo…"];
+    avance.cartera = ["yendo", "Buscando si hay algo nuevo…"];
     pintar();
     void traerFuentes(true).then(pintar);
-    void traerCartera();
+    void traerCartera().then(pintar);
   });
   document.addEventListener("click", (/** @type {any} */ e) => {
     if (!e.target.closest("#avance, #actualizar")) abrir(false);

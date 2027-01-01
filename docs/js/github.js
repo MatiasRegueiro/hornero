@@ -7,14 +7,14 @@ import { aBase64, aBytes, deBytes } from "./util.js";
 
 const API = "https://api.github.com";
 const VERSION_API = "2026-03-10";
-export const DUENIO = "MatiasRegueiro";
-export const REPO = "hornero-datos";
+const DUENIO = "MatiasRegueiro";
+const REPO = "hornero-datos";
 const BASE = `/repos/${DUENIO}/${REPO}`;
 const PLAZO = 30_000;
 const SE_LEEN = [/^cartera\/\d{4}-\d{2}-\d{2}\.json$/, /^importado\/[a-z-]+\.json$/, /^personal\.json$/, /^gastos\/\d{4}\.json$/, /^estado(-gastos)?\.json$/, /^tarea\/clave-publica\.json$/];
 const SE_ESCRIBEN = [/^personal\.json$/, /^tarea\/clave-publica\.json$/];
 
-export class ErrorDeGitHub extends Error {
+class ErrorDeGitHub extends Error {
   name = "ErrorDeGitHub";
   /** @param {string} mensaje @param {number} [estado] */
   constructor(mensaje, estado = 0) {
@@ -50,7 +50,6 @@ export function enlaceDelPermiso() {
     target_name: DUENIO,
     expires_in: "90",
     contents: "write",
-    issues: "write",
   });
   return `https://github.com/settings/personal-access-tokens/new?${datos}`;
 }
@@ -133,31 +132,7 @@ export class GitHub {
     });
     return String(datos.content.sha);
   }
-
-  // --- El pedido que despierta a la tarea ------------------------------------------------
-
-  /** El pedido de actualización abierto, si hay. @returns {Promise<{ numero: number, creado: string } | null>} */
-  async pedidoAbierto() {
-    const lista = await this.#pedir("GET", `${BASE}/issues?state=open&per_page=30`);
-    const pedido = (lista ?? []).find((/** @type {any} */ i) => i.title === TITULO_DEL_PEDIDO && !i.pull_request);
-    return pedido ? { numero: pedido.number, creado: pedido.created_at } : null;
-  }
-
-  /** @returns {Promise<{ numero: number, creado: string }>} */
-  async pedirCartera() {
-    const datos = await this.#pedir("POST", `${BASE}/issues`, {
-      cuerpo: { title: TITULO_DEL_PEDIDO, body: "Lo abrió el botón «Actualizar ahora» de Hornero. Se cierra solo cuando llegan los datos." },
-    });
-    return { numero: datos.number, creado: datos.created_at };
-  }
-
-  /** @param {number} numero */
-  async cerrarPedido(numero) {
-    await this.#pedir("PATCH", `${BASE}/issues/${Number(numero)}`, { cuerpo: { state: "closed" } });
-  }
 }
-
-export const TITULO_DEL_PEDIDO = "Actualizar cartera";
 
 /** @param {Response} respuesta @param {string} mensaje */
 function errorDe({ status, headers }, mensaje) {

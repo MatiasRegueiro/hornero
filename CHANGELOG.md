@@ -2,6 +2,50 @@
 
 Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agregó, qué se corrigió, qué está probado y qué limitaciones se conocen.
 
+## 0.4.0 (sin publicar)
+
+### Agregado
+- **Mis ingresos en dólares.** Cada sueldo se pasa con el MEP del cierre de su mes. Las inversiones son lo que cambió la cartera medida en dólares, sin contar aportes. Se elige arriba y vale para toda la sección.
+- Mis ingresos muestra centavos y suma 5A cuando hay más de cinco años.
+- Explicación de «Pesos de cada mes» y «Pesos de hoy». Usan la inflación del INDEC, no UVA.
+- Enlace a los informes de cada fondo, en su detalle.
+- «Deshacer» al borrar un monto.
+- Las inversiones de los meses de años anteriores se conservan, aunque IOL informe solo el último año.
+
+### Cambiado
+- Cada sector va en su recuadro.
+- Tenencias: la moneda va una vez, en el título de la columna, y los filtros son solo los tipos que hay en la cartera.
+- El dólar es siempre el MEP. Se sacó el CCL.
+- Se sacaron «Son $…, con el MEP a…», «Invertiste…, hoy vale…», «En los últimos 12 meses fueron…» y «Cargar sueldo».
+- Un mes que no terminó dice «En enero van…» y no se compara con el anterior ni entra en los promedios.
+- «Actualizar ahora» dice cuándo se leyó la cartera y cuándo toca la próxima lectura. El permiso de GitHub ya no incluye pedidos.
+- Ajustes: un interruptor para ocultar montos, controles más compactos y un informe con más datos.
+- La primera entrada baja todo a la vez: de 2,7 a 1,1 segundos, con 150 ms por pedido. La pantalla se rehace solo si cambió algo.
+
+### Corregido
+- Se podía perder lo cargado sin conexión, o si se cortaba justo al guardar. Ahora queda cifrado en el navegador y se guarda solo al volver.
+- Una lista de archivos atrasada hacía desaparecer lo último guardado.
+- Un archivo dañado frenaba la lectura de los demás.
+- El punto de aviso al lado de «Ajustes» no aparecía en las otras secciones.
+- Escribir `1500.50` cargaba 150.050, y al corregir por el medio el cursor saltaba.
+- «Tu parte» con decimales se redondeaba al editar.
+- La línea del gráfico salteaba días y el eje, meses.
+- En Mis gastos, la tabla del año no marcaba el mes elegido y el promedio contaba meses que no pasaron. Una tarjeta vencida decía «vencen».
+- Las ventanas se cerraban al seleccionar un texto y soltar afuera.
+- Un CEDEAR de una empresa caía en la región «Oro y otros».
+
+### Interno
+- Un solo flujo de GitHub: se publica solo si pasan las pruebas en Chrome, Firefox y Safari.
+- `resumen.js` se separó en cuatro. Sin la clave de prueba ni la limpieza del sitio anterior.
+- Precios, dólar y cantidades de las pruebas inventados de nuevo, y fecha fija.
+
+### Probado
+- 42 pruebas de cálculos y cifrado, y 90 de uso en Chrome, también con la fecha en el primer y el último día de un mes.
+- Capturas de todas las pantallas en claro y oscuro, a 1090, 1440 y 1920 px.
+
+### Sin probar
+- Firefox y Safari: corren en GitHub antes de publicar.
+
 ## 0.3.0 (31/12/2026)
 
 ### Agregado

@@ -1,9 +1,9 @@
 // El arranque: acceso, secciones, tema, montos ocultos y actualización sola.
 
 import * as acceso from "./acceso.js";
-import { prepararAyudas } from "./ayuda.js";
 import { prepararActualizar, traerFuentes } from "./actualizar.js";
-import { pintarAjustes, prepararAjustes } from "./ajustes.js";
+import { pintarAjustes, pintarAviso, prepararAjustes } from "./ajustes.js";
+import { esconder, prepararAyudas } from "./ayuda.js";
 import { datos } from "./datos.js";
 import { $, $$ } from "./dom.js";
 import { app } from "./estado.js";
@@ -11,33 +11,44 @@ import { pintarGastos, prepararGastos } from "./gastos.js";
 import { pintarIngresos, prepararIngresos } from "./ingresos.js";
 import { avisar, prepararMenus, soltarReservas } from "./piezas.js";
 import { guardarPreferencia } from "./preferencias.js";
-import { anotarErrores } from "./registro.js";
+import { anotar, anotarErrores } from "./registro.js";
 import { pintarResumen, prepararResumen } from "./resumen.js";
 
-const SECCIONES = ["resumen", "ingresos", "gastos", "ajustes"];
-const TITULOS = { resumen: "", ingresos: "Mis ingresos, ", gastos: "Mis gastos, ", ajustes: "Ajustes, " };
+/** @type {Record<string, { titulo: string, pintar: () => void }>} */
+const SECCIONES = {
+  resumen: { titulo: "Hornero", pintar: pintarResumen },
+  ingresos: { titulo: "Mis ingresos, Hornero", pintar: pintarIngresos },
+  gastos: { titulo: "Mis gastos, Hornero", pintar: pintarGastos },
+  ajustes: { titulo: "Ajustes, Hornero", pintar: pintarAjustes },
+};
 const CADA = 5 * 60_000;
 let seccion = "resumen";
-let primera = true;
 
-function pintar(animar = false) {
+function pintar() {
   if (!datos.abierto) return;
-  if (seccion === "resumen") pintarResumen(animar);
-  else if (seccion === "ingresos") pintarIngresos();
-  else if (seccion === "gastos") pintarGastos();
-  else pintarAjustes();
+  esconder(); // La explicación abierta puede ser de algo que se rehace.
+  pintarAviso();
+  SECCIONES[seccion].pintar();
+}
+
+/** Junta en una sola vez los pedidos de pintar que llegan seguidos. */
+let pedido = 0;
+function pedirPintar() {
+  pedido ||= requestAnimationFrame(() => {
+    pedido = 0;
+    pintar();
+  });
 }
 
 function mostrarSeccion() {
   const pedida = location.hash.slice(1);
-  seccion = SECCIONES.includes(pedida) ? pedida : "resumen";
+  seccion = pedida in SECCIONES ? pedida : "resumen";
   for (const caja of $$("[data-p]")) caja.classList.toggle("on", caja.dataset.p === seccion);
   for (const enlace of $$("#secciones a")) {
-    const actual = enlace.getAttribute("href") === `#${seccion}`;
-    if (actual) enlace.setAttribute("aria-current", "page");
+    if (enlace.getAttribute("href") === `#${seccion}`) enlace.setAttribute("aria-current", "page");
     else enlace.removeAttribute("aria-current");
   }
-  document.title = `${TITULOS[/** @type {keyof typeof TITULOS} */ (seccion)]}Hornero`;
+  document.title = SECCIONES[seccion].titulo;
   subrayar();
   scrollTo(0, 0);
   pintar();
@@ -45,10 +56,12 @@ function mostrarSeccion() {
 
 function subrayar() {
   const enlace = $("#secciones [aria-current]");
-  const raya = $("#secciones i");
   if (!enlace) return;
-  raya.style.width = `${enlace.offsetWidth - 26}px`;
-  raya.style.transform = `translateX(${enlace.offsetLeft + 13}px)`;
+  const raya = $("#secciones i");
+  const { paddingLeft, paddingRight } = getComputedStyle(enlace);
+  const izquierda = Number.parseFloat(paddingLeft);
+  raya.style.width = `${enlace.offsetWidth - izquierda - Number.parseFloat(paddingRight)}px`;
+  raya.style.transform = `translateX(${enlace.offsetLeft + izquierda}px)`;
 }
 
 function pintarOcultos() {
@@ -59,27 +72,34 @@ function pintarOcultos() {
   boton.title = texto;
 }
 
-async function alDia() {
-  await Promise.allSettled([datos.traer(), traerFuentes(false)]);
-  pintar();
-}
+const alDia = () => Promise.allSettled([datos.traer(), traerFuentes(false)]);
 
 async function alEntrar() {
+  const inicio = performance.now();
   document.documentElement.classList.add("adentro");
   await datos.abrirCopia();
   mostrarSeccion();
-  if (primera) {
-    primera = false;
-    let ultimo = Date.now();
-    const revisar = () => {
-      if (document.hidden || Date.now() - ultimo < CADA) return;
-      ultimo = Date.now();
-      void alDia();
-    };
-    setInterval(revisar, 30_000);
-    addEventListener("focus", revisar);
-  }
+  anotar(`Entrada: copia a la vista en ${Math.round(performance.now() - inicio)} ms`);
+  let ultimo = Date.now();
+  const revisar = () => {
+    if (document.hidden) return;
+    void datos.guardarPersonal(); // Si quedó algo sin guardar.
+    if (Date.now() - ultimo < CADA) return;
+    ultimo = Date.now();
+    void alDia();
+  };
+  setInterval(revisar, 30_000);
+  addEventListener("focus", revisar);
+  addEventListener("online", () => {
+    ultimo = 0;
+    revisar();
+  });
   await alDia();
+  void datos.guardarPersonal();
+  anotar(`Entrada: todo al día en ${Math.round(performance.now() - inicio)} ms`);
+  // Ya se sabe si algo falló: el aviso de Ajustes tiene que decirlo.
+  if (seccion === "ajustes") pintar();
+  else pintarAviso();
 }
 
 function preparar() {
@@ -90,12 +110,16 @@ function preparar() {
   prepararResumen();
   prepararIngresos();
   prepararGastos();
-  prepararAjustes(() => pintar());
-  prepararActualizar(() => pintar());
+  prepararAjustes();
+  prepararActualizar(pedirPintar);
   pintarOcultos();
-  datos.addEventListener("cambio", () => {
-    pintar();
-    if (datos.guardado === "error") avisar(`No se pudo guardar. ${datos.error}`);
+  let fallaba = false;
+  datos.addEventListener("cambio", (/** @type {any} */ { detail }) => {
+    if (detail.propio) pintar();
+    else pedirPintar();
+    const falla = datos.guardado === "error";
+    if (falla && !fallaba) avisar(`Quedó guardado en esta compu. ${datos.error} Se reintenta solo.`);
+    fallaba = falla;
   });
   $("#ocultar").addEventListener("click", () => {
     app.ocultos = !app.ocultos;
@@ -103,8 +127,8 @@ function preparar() {
     pintar();
   });
   $("#tema").addEventListener("click", () => {
-    const oscuro = getComputedStyle(document.documentElement).colorScheme === "dark"
-      || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+    const { theme } = document.documentElement.dataset;
+    const oscuro = theme ? theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
     guardarPreferencia("tema", oscuro ? "light" : "dark");
     dispatchEvent(new Event("hornero:tema"));
     prepararTemas();
@@ -123,11 +147,6 @@ function preparar() {
       pintar();
     }, 120);
   });
-  // Con cambios sin guardar, el navegador avisa antes de cerrar.
-  addEventListener("beforeunload", (e) => {
-    if (datos.hayPendientes && !document.documentElement.classList.contains("cerrando")) e.preventDefault();
-  });
-  void document.fonts?.ready.then(() => pintar());
   void acceso.empezar(() => void alEntrar());
 }
 

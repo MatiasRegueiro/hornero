@@ -5,7 +5,6 @@ import { traerFuentes } from "./actualizar.js";
 import { paraExcel } from "./cuentas-gastos.js";
 import { datos } from "./datos.js";
 import { $, h, llenar } from "./dom.js";
-import { problemaDeFrase } from "./frase.js";
 import { FUENTES, ultimaLectura } from "./fuentes.js";
 import { enlaceDelPermiso } from "./github.js";
 import { hayHello } from "./hello.js";
@@ -15,27 +14,37 @@ import { guardarPreferencia, preferencia } from "./preferencias.js";
 import { loAnotado } from "./registro.js";
 import { diaDe, diasEntre, fechaCorta, fechaLarga, momento } from "./util.js";
 
-const UN_CONTROL_POR_DIA = 4;
+/** Un fin de semana largo sin mercado no es un problema. */
+const DIAS_SIN_LECTURA = 4;
+const DIAS_DE_AVISO = 10;
+/** "hoy", "mañana" o "en 5 días". @param {number} dias */
+const enDias = (dias) => (dias === 0 ? "hoy" : dias === 1 ? "mañana" : `en ${dias} días`);
 
 /** Si algo necesita atención, lo primero que se ve en Ajustes. */
 export function problemas() {
   const lista = [];
   if (datos.clavePropia === false) lista.push("La clave con la que cifra la tarea no es la tuya. No confíes en los datos nuevos hasta revisarlo.");
   if (datos.error) lista.push(datos.error);
+  if (datos.fallas.size) lista.push(`No se ${datos.fallas.size === 1 ? "pudo abrir un archivo guardado" : `pudieron abrir ${datos.fallas.size} archivos guardados`}. El detalle está en el informe.`);
   const { vence } = acceso.situacion();
   const faltan = vence ? diasEntre(diaDe(), vence) : null;
-  if (faltan !== null && faltan <= 10) lista.push(faltan < 0 ? "Venció el permiso de GitHub." : `El permiso de GitHub vence en ${faltan} días.`);
+  if (faltan !== null && faltan <= DIAS_DE_AVISO) lista.push(faltan < 0 ? "Venció el permiso de GitHub: renovalo en Seguridad." : `El permiso de GitHub vence ${enDias(faltan)}: renovalo en Seguridad.`);
   if (datos.cartera) {
     const dias = diasEntre(diaDe(new Date(datos.cartera.leido)), diaDe());
-    if (dias > UN_CONTROL_POR_DIA) lista.push(`La cartera no se actualiza hace ${dias} días.`);
-    if (datos.cartera.controles.some((c) => !c.bien)) lista.push("Un control de los números no cierra.");
+    if (dias > DIAS_SIN_LECTURA) lista.push(`La cartera no se actualiza hace ${dias} días.`);
+    if (datos.cartera.controles.some((c) => !c.bien)) lista.push("Hay un control de los números para revisar.");
   }
-  if (datos.tarea && datos.tarea.resultado !== "bien") lista.push("La última corrida de la tarea terminó con errores.");
-  if (datos.tareaGastos && datos.tareaGastos.resultado !== "bien") lista.push("La última lectura de tus planillas de gastos no cerró. Se ve lo anterior.");
+  if (datos.tarea && datos.tarea.resultado !== "bien") lista.push("La última lectura de IOL terminó con errores.");
+  if (datos.tareaGastos && datos.tareaGastos.resultado !== "bien") lista.push("La última lectura de tus gastos no cerró. Se ve lo anterior.");
   for (const [cual, { nombre }] of Object.entries(FUENTES)) {
     if (ultimaLectura(/** @type {any} */ (cual))?.bien === false) lista.push(`${nombre}: se usa el último dato guardado.`);
   }
   return lista;
+}
+
+/** El punto al lado de «Ajustes», que se ve desde cualquier sección. */
+export function pintarAviso() {
+  $("#aviso-ajustes").hidden = !problemas().length;
 }
 
 /** @param {string} titulo @param {string | null} detalle @param {any[]} acciones */
@@ -84,6 +93,7 @@ function cambiarFrase() {
       { clave: "otra", nombre: "Repetila", tipo: "password", autocompletar: "new-password" },
     ]],
     async guardar({ frase, nueva, otra }) {
+      const { problemaDeFrase } = await import("./frase.js");
       const problema = problemaDeFrase(nueva);
       if (problema) throw new Error(problema);
       if (nueva !== otra) throw new Error("Las dos frases no son iguales.");
@@ -126,9 +136,8 @@ function pintarFuentes() {
   const { cartera, tarea, tareaGastos } = datos;
   /** @type {[string, string, string, boolean | null][]} */
   const filas = [
-    ["Cartera", "IOL", cartera ? momento(cartera.leido) : "Sin datos", cartera ? true : null],
-    ["Tarea de IOL", "Claude", tarea ? momento(tarea.ultima_corrida) : "Sin datos", tarea ? tarea.resultado === "bien" : null],
-    ["Tus gastos", "Drive", tareaGastos ? momento(tareaGastos.ultima_corrida) : "Sin datos", tareaGastos ? tareaGastos.resultado === "bien" : null],
+    ["Cartera", "IOL", cartera ? momento(cartera.leido) : "Sin datos", tarea ? tarea.resultado === "bien" : cartera ? true : null],
+    ["Tus gastos", "Tus planillas", tareaGastos ? momento(tareaGastos.ultima_corrida) : "Sin datos", tareaGastos ? tareaGastos.resultado === "bien" : null],
     ["Tus datos", "GitHub", datos.revisado ? momento(datos.revisado) : "Sin revisar", datos.error ? false : datos.revisado ? true : null],
     ...Object.entries(FUENTES).map(([cual, { nombre, origen, ultimo }]) => {
       const lectura = ultimaLectura(/** @type {any} */ (cual));
@@ -149,21 +158,25 @@ function pintarControles() {
     ...(tarea ? [{ nombre: "IOL en solo lectura", bien: tarea.controles["IOL en solo lectura"] === true, detalle: "Si no lo está, la tarea no lee ni guarda nada." }] : []),
     ...(cartera?.controles ?? []),
     ...Object.entries(tareaGastos?.controles ?? {}).map(([nombre, bien]) => ({ nombre: `Gastos: ${nombre}`, bien })),
-    ...(clavePropia === null ? [] : [{ nombre: "La tarea cifra con tu clave", bien: clavePropia }]),
+    ...(clavePropia === null ? [] : [{ nombre: "Los datos nuevos se cifran con tu clave", bien: clavePropia }]),
   ];
   llenar($("#controles"), ...(lista.length
-    ? lista.map(({ nombre, bien, detalle }) => h("div", { class: "set" }, h("p", null, nombre, detalle && h("small", { class: "bloque" }, detalle)), h("b", { class: bien ? "up" : "down" }, bien ? "Bien" : "No cierra")))
+    ? lista.map(({ nombre, bien, detalle }) => h("div", { class: "set" }, h("p", null, nombre, detalle && h("small", { class: "bloque" }, detalle)), h("b", { class: bien ? "up" : "down" }, bien ? "Bien" : "Revisar")))
     : [h("p", { class: "s" }, "Aparecen con la primera lectura de la cartera.")]));
 }
 
 /** Sin montos ni tenencias. */
 function informe() {
   const { tarea, cartera } = datos;
+  const { vence, hello } = acceso.situacion();
   return [
     `Hornero ${document.documentElement.dataset.version ?? "sin publicar"}, ${fechaLarga(diaDe())}`,
     navigator.userAgent, `Ventana de ${innerWidth} × ${innerHeight}`,
     `Cartera leída: ${cartera ? momento(cartera.leido) : "no"}. Tarea: ${tarea ? `${tarea.resultado}, ${momento(tarea.ultima_corrida)}` : "sin datos"}`,
-    ...(cartera?.controles ?? []).map((c) => `${c.bien ? "bien" : "NO CIERRA"}: ${c.nombre}`),
+    `Días con historia: ${cartera?.serie.dias.length ?? 0}. Meses con gastos: ${datos.gastos.length}. Meses con recibo: ${Object.keys(datos.recibos).length}`,
+    `Permiso de GitHub: ${vence ? `vence el ${fechaLarga(vence)}` : "sin permiso"}. Windows Hello: ${hello ? "sí" : "no"}. Sin guardar: ${datos.hayPendientes ? "sí" : "no"}`,
+    ...(cartera?.controles ?? []).map((c) => `${c.bien ? "Bien" : "Revisar"}: ${c.nombre}${c.bien ? "" : `. ${c.detalle ?? ""}`}`),
+    ...[...datos.fallas].map(([archivo, motivo]) => `No abre ${archivo}: ${motivo}`),
     ...problemas().map((p) => `Atención: ${p}`), "", ...loAnotado(),
   ].join("\n");
 }
@@ -172,15 +185,13 @@ export function pintarAjustes() {
   const lista = problemas();
   $("#ajustes-titulo").textContent = lista.length ? lista[0] : "Todo al día.";
   $("#ajustes-detalle").textContent = lista.length > 1 ? lista.slice(1).join(" ") : datos.cartera ? `Cartera leída el ${momento(datos.cartera.leido)}.` : "Todavía no hay una lectura de la cartera.";
-  $("#aviso-ajustes").hidden = !lista.length;
   pintarSeguridad();
   pintarFuentes();
   pintarControles();
   llenar($("#registro"), ...loAnotado().slice(-8).reverse().map((texto) => h("li", null, texto)));
 }
 
-/** @param {() => void} alCambiar */
-export function prepararAjustes(alCambiar) {
+export function prepararAjustes() {
   selector($("#temas"), [["", "Como el sistema"], ["light", "Claro"], ["dark", "Oscuro"]], preferencia("tema", ""), (v) => {
     guardarPreferencia("tema", v || undefined);
     dispatchEvent(new Event("hornero:tema"));
@@ -192,8 +203,9 @@ export function prepararAjustes(alCambiar) {
     e.target.disabled = true;
     await Promise.allSettled([traerFuentes(true), datos.traer()]);
     e.target.disabled = false;
-    alCambiar();
-    avisar("Fuentes revisadas.");
+    pintarAjustes();
+    const cuantos = problemas().length;
+    avisar(cuantos ? `Revisado: ${cuantos === 1 ? "hay algo" : `hay ${cuantos} cosas`} para mirar.` : "Todo al día.");
   });
   $("#copiar-informe").addEventListener("click", async () => {
     try {
@@ -219,5 +231,4 @@ export function prepararAjustes(alCambiar) {
       descargar(`hornero-datos-${diaDe()}.json`, { bajado: new Date().toISOString(), propio: datos.personal, cartera: datos.cartera, gastos: datos.gastos, ingresos: datos.recibos });
     },
   }));
-
 }

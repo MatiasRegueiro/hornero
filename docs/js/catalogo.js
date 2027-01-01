@@ -21,7 +21,8 @@ export const REGIONES = {
   emergentes: ["Emergentes", "--c2"],
   argentina: ["Argentina", "--c4"],
   mundo: ["Todo el mundo", "--c5"],
-  otra: ["Oro y otros", "--c6"],
+  materias: ["Oro y materias primas", "--c7"],
+  otra: ["Sin clasificar", "--c6"],
 };
 
 /** @typedef {keyof typeof CLASES} Clase */
@@ -30,11 +31,15 @@ export const REGIONES = {
 
 /** @type {[Clase, Region, string][]} */
 const ETF = [
+  // Empresas con CEDEAR, según el país donde está su casa central. Las que falten se clasifican a mano.
+  ["cedears", "eeuu", "AAPL ABBV ABNB ABT ADBE AMAT AMD AMGN AMZN AVGO AXP BA BAC BKNG BMY BRKB C CAT COIN COST CRM CSCO CVX DE DIS DOCU EBAY F FDX GE GILD GM GOOGL GS HAL HD HON IBM INTC INTU ISRG JNJ JPM KMB KO LLY LMT LRCX MA MCD MDLZ META MMM MO MRK MS MSFT MSTR MU NFLX NKE NVDA ORCL OXY PANW PEP PFE PG PINS PLTR PM PYPL QCOM RBLX RTX SBUX SCHW SNAP SNOW T TGT TMUS TSLA TXN UBER UNH UNP UPS USB V VZ WFC WMT XOM ZM"],
+  ["cedears", "desarrollados", "ASML AZN BP GSK HMC HSBC NVS RIO SAP SHEL SONY SPOT TM TTE UL"],
+  ["cedears", "emergentes", "ABEV BABA BBD BIDU BSBR ERJ GGB ITUB JD MELI NIO NU PBR PDD SID TSM TXR UGP VALE VIV"],
   ["cedears", "eeuu", "SPY IVV QQQ DIA IWM VIG XLF XLE XLK XLV XLU XLP XLY XLI XLB XLC XLRE SH PSQ TQQQ SPXL ARKK SMH IBB IVW IVE RSP ITA USMV"],
   ["cedears", "desarrollados", "VEA EFA IEUR EWJ"],
   ["cedears", "emergentes", "IEMG EEM EWZ FXI INDA EWY ILF MCHI"],
   ["cedears", "mundo", "ACWI URTH"],
-  ["oro", "otra", "GLD SLV GDX USO COPX URA"],
+  ["oro", "materias", "GLD SLV GDX USO COPX URA"],
   ["otra", "otra", "IBIT ETHA"],
 ];
 
@@ -45,7 +50,7 @@ const FONDOS = [
   ["fijaDolares", "argentina", "ADCGLOA ADCUSAD IOLDOLD BAVBALDA"],
   ["mixta", "argentina", "PRREMIB IOLPORA GESESTRA"],
   ["otra", "argentina", "CONRETO"],
-  ["oro", "otra", "PCOMAGB"],
+  ["oro", "materias", "PCOMAGB"],
 ];
 
 /** @type {Map<string, Clasificacion>} */
@@ -82,3 +87,12 @@ export function clasificar({ simbolo, tipo, moneda }) {
 
 /** En qué moneda queda tu plata: los pesos caen si sube el dólar. @param {Clase} clase */
 export const atadoAlDolar = (clase) => ["cedears", "oro", "fijaDolares"].includes(clase);
+
+const ADCAP = "https://asset.ad-cap.com.ar/familia-de-fondos";
+/** La página oficial de cada familia de fondos, donde están la ficha, el reglamento y los informes (revisado el 31/12/2026). @type {[RegExp, (nombre: string) => string][]} */
+const FAMILIAS = [
+  [/^(adcap|iol)\b/i, (nombre) => `${ADCAP}/${nombre.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "-")}`],
+  [/^premier\b/i, () => "https://www.fondospremier.com.ar/informes"],
+];
+/** @param {{ nombre: string, tipo: string }} instrumento */
+export const enlaceDeFondo = ({ nombre, tipo }) => (tipoCorto(tipo) === "Fondo" ? FAMILIAS.find(([patron]) => patron.test(nombre))?.[1](nombre) : undefined);

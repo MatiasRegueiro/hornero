@@ -2,16 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  armarSerie, completarDias, enPesos, hayQueRevisar, indiceDeInflacion, indiceDePlazoFijo, leerCartera,
+  armarSerie, completarDias, encadenar, enPesos, hayQueRevisar, indiceDeInflacion, indiceDePlazoFijo, leerCartera,
   netoDelDia, rendimientoPropio, resumir, sumaCierra, tramo, ultimoCambio,
 } from "../docs/js/calculos.js";
 import { clasificar } from "../docs/js/catalogo.js";
-import { marcas } from "../docs/js/grafico.js";
-import { leerNumero, mover, porcentaje } from "../docs/js/util.js";
+import { diasDibujados, marcas, marcasDeTiempo } from "../docs/js/grafico.js";
+import { diaDe, formatoAlEscribir, leerNumero, mover, porcentaje, proximaLectura } from "../docs/js/util.js";
 
 const cerca = (a, b, tolerancia = 1e-9) => assert.ok(Math.abs(a - b) <= tolerancia, `${a} no es ${b}`);
-const foto = (fecha, ars, tcMep, { netoArs = 0, netoUsd = 0, tcCcl = tcMep * 1.05 } = {}) =>
-  ({ fecha, ars, mep: ars / tcMep, ccl: ars / tcCcl, tcMep, tcCcl, netoArs, netoUsd });
+const foto = (fecha, ars, tcMep, { netoArs = 0, netoUsd = 0 } = {}) =>
+  ({ fecha, ars, mep: ars / tcMep, tcMep, netoArs, netoUsd });
 const sinIol = { twrArs: new Map(), twrMep: new Map() };
 
 test("un aporte no es ganancia", () => {
@@ -37,7 +37,6 @@ test("si sube el dólar y los pesos no cambian, se pierde en dólares", () => {
   const serie = armarSerie({ fotos: [foto("2026-01-01", 1000, 100), foto("2026-01-02", 1000, 125)], ...sinIol });
   cerca(resumir(serie, "ars", 0, 1).rendimiento, 0);
   cerca(resumir(serie, "mep", 0, 1).rendimiento, -0.2);
-  cerca(resumir(serie, "ccl", 0, 1).rendimiento, -0.2);
 });
 
 test("un aporte en dólares se convierte con el dólar de ese día", () => {
@@ -54,7 +53,6 @@ test("se usa el rendimiento de IOL y el último día se completa", () => {
   });
   cerca(serie.indice.ars[1], 1.099);
   cerca(serie.indice.ars[2], 1.099 * 1.1);
-  assert.equal(serie.desdeIol, 1);
 });
 
 test("los períodos arrancan donde corresponde", () => {
@@ -67,6 +65,8 @@ test("los períodos arrancan donde corresponde", () => {
   assert.equal(desde("1A"), "2025-12-31");
   assert.deepEqual(tramo(dias, "Elegir", { desde: "2026-02-01", hasta: "2026-02-10" }).map((i) => dias[i]), ["2026-02-01", "2026-02-10"]);
   assert.deepEqual(tramo(dias, "Elegir", { desde: "2026-12-30", hasta: "2026-01-01" }).map((i) => dias[i]), ["2026-12-23", "2026-12-30"]);
+  // Un período que empieza después del último dato no se puede dibujar: queda la última semana.
+  assert.deepEqual(tramo(dias, "Elegir", { desde: "2027-01-05", hasta: "2027-01-09" }).map((i) => dias[i]), ["2026-12-23", "2026-12-30"]);
   assert.equal(mover("2026-03-31", { meses: -1 }), "2026-02-28");
 });
 
@@ -126,8 +126,9 @@ test("mi dinero, con tu parte y la moneda de cada monto", () => {
 test("clasificación por defecto", () => {
   // Un CEDEAR es del exterior; una acción, de la bolsa argentina.
   assert.deepEqual(clasificar({ simbolo: "ZZZ", tipo: "CEDEARS", moneda: "ARS" }), { clase: "cedears", region: "otra" });
+  assert.deepEqual(clasificar({ simbolo: "MSFT", tipo: "CEDEARS", moneda: "ARS" }), { clase: "cedears", region: "eeuu" });
   assert.deepEqual(clasificar({ simbolo: "ZZZ", tipo: "Acciones", moneda: "ARS" }), { clase: "acciones", region: "argentina" });
-  assert.deepEqual(clasificar({ simbolo: "GLD", tipo: "CEDEARS", moneda: "ARS" }), { clase: "oro", region: "otra" });
+  assert.deepEqual(clasificar({ simbolo: "GLD", tipo: "CEDEARS", moneda: "ARS" }), { clase: "oro", region: "materias" });
   assert.deepEqual(clasificar({ simbolo: "ZZZ", tipo: "Obligaciones Negociables ON", moneda: "USD" }), { clase: "fijaDolares", region: "argentina" });
   assert.equal(clasificar({ simbolo: "ZZZ", tipo: "Fondo Común de Inversión", moneda: "ARS" }).clase, "otra");
 });
@@ -138,5 +139,45 @@ test("números en formato argentino", () => {
   assert.equal(porcentaje(-0.05, 0), "−5%");
   assert.equal(leerNumero("$ 1.234.567,89"), 1234567.89);
   assert.equal(leerNumero(""), 0);
-  assert.deepEqual(marcas(0, 1, 4), [0, 0.25, 0.5, 0.75, 1]);
+  assert.deepEqual(marcas(0, 100, 4), [0, 20, 40, 60, 80, 100]);
+  // Siempre hay más de una guía, aunque el rango quede entre dos pasos.
+  assert.deepEqual(marcas(-500, 1800, 4), [-500, 0, 500, 1000, 1500]);
+});
+
+test("un monto se corrige por el medio sin que el cursor salte", () => {
+  assert.deepEqual(formatoAlEscribir("1234567", 7), { texto: "1.234.567", cursor: 9 });
+  assert.deepEqual(formatoAlEscribir("123.9456", 5), { texto: "1.239.456", cursor: 5 });
+  assert.deepEqual(formatoAlEscribir("1500,505", 8), { texto: "1.500,50", cursor: 8 });
+  assert.deepEqual(formatoAlEscribir(",5", 2), { texto: "0,5", cursor: 3 });
+  assert.deepEqual(formatoAlEscribir("", 0), { texto: "", cursor: 0 });
+});
+
+test("la próxima lectura es el siguiente día hábil a las 21:10", () => {
+  const proxima = (ahora) => proximaLectura(new Date(ahora)).toISOString();
+  assert.equal(proxima("2026-12-31T21:09:00-03:00"), "2027-01-01T00:10:00.000Z"); // Jueves, hoy mismo.
+  assert.equal(proxima("2026-12-31T21:11:00-03:00"), "2027-01-02T00:10:00.000Z");
+  assert.equal(proxima("2027-01-02T10:00:00-03:00"), "2027-01-05T00:10:00.000Z"); // Sábado: el lunes.
+  assert.equal(diaDe(new Date("2027-01-01T01:00:00Z")), "2026-12-31");
+});
+
+test("la historia de un año viejo se une con la nueva", () => {
+  // El rendimiento de cada lectura arranca de cero: se empalman en el primer día en común.
+  const viejo = new Map([["2026-01-01", 0], ["2026-01-02", 0.1], ["2026-01-03", 0.21]]);
+  const nuevo = new Map([["2026-01-02", 0], ["2026-01-03", 0.1], ["2026-01-04", 0.21]]);
+  const junto = encadenar(viejo, nuevo);
+  assert.deepEqual([...junto.keys()].sort(), ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"]);
+  cerca(junto.get("2026-01-02"), 0.1);
+  cerca(junto.get("2026-01-04"), 1.1 * 1.21 - 1);
+  assert.deepEqual(encadenar(new Map(), nuevo), nuevo);
+});
+
+test("el gráfico pasa por todos los días y el eje no saltea meses", () => {
+  assert.equal(diasDibujados(10, 374).length, 365);
+  assert.deepEqual(diasDibujados(3, 6), [3, 4, 5, 6]);
+  assert.equal(diasDibujados(0, 3000).length, 900);
+  const dias = Array.from({ length: 365 }, (_, i) => mover("2026-01-15", { dias: i }));
+  const meses = marcasDeTiempo(dias, 0, 364, 7).map((m) => m.texto);
+  assert.deepEqual(meses, ["mar 26", "may 26", "jul 26", "sep 26", "nov 26", "ene 27"]);
+  const cortas = marcasDeTiempo(dias, 0, 29, 7).map((m) => m.i);
+  assert.equal(new Set(cortas.slice(1).map((i, k) => i - cortas[k])).size, 1);
 });

@@ -2,30 +2,44 @@
 // memoria de esta página y se borran al bloquear (la página se recarga).
 
 import * as almacen from "./almacen.js";
-import { armarSerie, leerCartera, leerFoto, netoDelDia, rendimientoPropio, sumaCierra } from "./calculos.js";
+import { armarSerie, encadenar, leerCartera, leerFoto, netoDelDia, rendimientoPropio, sumaCierra } from "./calculos.js";
 import { abrir, abrirPropio, cifrarPropio, huella } from "./cripto.js";
 import { ErrorDeConflicto, GitHub } from "./github.js";
+import { combinar, personalVacio } from "./personal.js";
 import { anotar } from "./registro.js";
 import { diaDe } from "./util.js";
 
 /**
  * @typedef {import("./calculos.js").Dinero} Dinero
  * @typedef {import("./calculos.js").Moneda} Moneda
- * @typedef {import("./catalogo.js").Clasificacion} Clasificacion
- * @typedef {{ v: 1, dinero: (Dinero | { id: "iol" })[], clases: Record<string, Clasificacion>, importados: string[], ingresos: Record<string, number> }} Personal
+ * @typedef {import("./personal.js").Personal} Personal
+ * @typedef {import("./github.js").Archivo} Archivo
  * @typedef {{ id: string, origen: string, fecha: string, dinero: Dinero[] }} Importado
  * @typedef {{ leido: string, monedas: Record<Moneda, import("./calculos.js").Cartera>, serie: import("./calculos.js").Serie, spy: { fecha: string, valor: number }[], controles: { nombre: string, bien: boolean, detalle?: string }[] }} Cartera
  * @typedef {{ ultima_corrida: string, resultado: string, controles: Record<string, boolean> }} EstadoTarea
  */
 
-const RUTA_PERSONAL = "personal.json";
-const RUTA_PUBLICA = "tarea/clave-publica.json";
-const RUTA_ESTADO = "estado.json";
-const RUTA_ESTADO_GASTOS = "estado-gastos.json";
+const PERSONAL = "personal.json";
+const PUBLICA = "tarea/clave-publica.json";
+const ESTADO = "estado.json";
+const ESTADO_GASTOS = "estado-gastos.json";
+const SIN_CIFRAR = new Set([PUBLICA, ESTADO, ESTADO_GASTOS]);
+/** Claves de la copia que no son archivos del repositorio. */
+const LISTA = "archivos";
+const PENDIENTE = "pendiente";
 const ESPERA_PARA_GUARDAR = 700;
 
-/** @returns {Personal} */
-const personalVacio = () => ({ v: 1, dinero: [{ id: "iol" }], clases: {}, importados: [], ingresos: {} });
+const contextoDe = (/** @type {string} */ path) => path.replace(/\.json$/, "");
+const esCartera = (/** @type {Archivo} */ { path }) => path.startsWith("cartera/");
+const copiaDe = (/** @type {Personal} */ p) => /** @type {Personal} */ (JSON.parse(JSON.stringify(p)));
+const mensajeDe = (/** @type {unknown} */ error) => (error instanceof Error ? error.message : String(error));
+
+/** Las lecturas de la cartera que hacen falta: la última y la del final de cada año anterior, porque IOL informa solo los últimos 365 días. @param {Archivo[]} archivos */
+export function carterasQueSirven(archivos) {
+  const orden = archivos.filter(esCartera).sort((a, b) => (a.path < b.path ? 1 : -1));
+  const anio = (/** @type {Archivo} */ a) => a.path.slice(8, 12);
+  return orden.filter((a, i) => !i || anio(a) !== anio(orden[i - 1]));
+}
 
 class Datos extends EventTarget {
   /** @type {CryptoKey | null} */ #privada = null;
@@ -34,13 +48,16 @@ class Datos extends EventTarget {
   /** @type {GitHub | null} */ github = null;
   /** @type {Cartera | null} */ cartera = null;
   /** @type {Personal} */ personal = personalVacio();
+  /** Lo último que se sabe que está en GitHub. @type {Personal} */ #base = personalVacio();
   /** @type {string | null} */ #shaPersonal = null;
+  /** Versiones que esta página ya reemplazó: una lista atrasada no las puede traer de vuelta. @type {Set<string>} */ #reemplazadas = new Set();
   /** @type {EstadoTarea | null} */ tarea = null;
   /** @type {EstadoTarea | null} */ tareaGastos = null;
   /** @type {Importado[]} */ importados = [];
   /** @type {import("./cuentas-gastos.js").Mes[]} */ gastos = [];
   /** Ingresos netos por mes, de los recibos. @type {Record<string, number>} */ recibos = {};
   /** Lo ya abierto, por sha, para no descifrar dos veces lo mismo. @type {Map<string, any>} */ #abiertos = new Map();
+  /** Los archivos que no se pudieron abrir y por qué. @type {Map<string, string>} */ fallas = new Map();
   /** @type {boolean | null} */ clavePropia = null;
   /** @type {number} */ revisado = 0;
   /** @type {string} */ error = "";
@@ -63,226 +80,294 @@ class Datos extends EventTarget {
     return this.#privada !== null;
   }
 
-  avisar() {
-    this.dispatchEvent(new Event("cambio"));
+  /** @param {boolean} [propio] Si lo cambiaste vos recién: se pinta en el momento. */
+  avisar(propio = false) {
+    this.dispatchEvent(new CustomEvent("cambio", { detail: { propio } }));
   }
 
-  /** Muestra al instante lo último que se bajó. */
+  // --- Leer ------------------------------------------------------------------------------
+
+  /** Muestra al instante lo último que se bajó, con lo que haya quedado sin guardar. */
   async abrirCopia() {
     try {
-      const lista = await almacen.leer("copia", "archivos");
+      const [lista, pendiente] = await almacen.leer("copia", LISTA, PENDIENTE);
       if (lista) await this.#leerTodo(lista, true);
+      if (pendiente) await this.#retomar(pendiente);
     } catch (error) {
       anotar(`No se pudo abrir la copia: ${error}`);
     }
   }
 
+  /** @type {Promise<boolean> | null} */ #trayendo = null;
   /** Trae lo que cambió. Devuelve si hay una lectura nueva de la cartera. */
-  async traer() {
+  traer() {
+    this.#trayendo ??= this.#traer().finally(() => { this.#trayendo = null; });
+    return this.#trayendo;
+  }
+
+  async #traer() {
     if (!this.github) return false;
     const antes = this.cartera?.leido;
     try {
       const lista = await this.github.archivos();
-      await this.#leerTodo(lista, false);
-      await almacen.guardar("copia", "archivos", lista);
+      const usados = await this.#leerTodo(lista, false);
+      await almacen.guardar("copia", { [LISTA]: usados });
+      await almacen.podar("copia", new Set([...usados.map((a) => a.path), LISTA, PENDIENTE]));
       this.revisado = Date.now();
       if (this.error) {
         this.error = "";
         this.avisar();
       }
     } catch (error) {
-      this.error = error instanceof Error ? error.message : String(error);
-      this.avisar();
+      const mensaje = mensajeDe(error);
+      if (mensaje !== this.error) {
+        this.error = mensaje;
+        this.avisar();
+      }
       throw error;
     }
     return this.cartera?.leido !== antes;
   }
 
-  /** @param {{ path: string, sha: string }} archivo @param {boolean} soloCopia */
-  async #bajar({ path, sha }, soloCopia) {
-    const copia = await almacen.leer("copia", path);
+  /** Baja un archivo, o lo toma de la copia si no cambió. @param {Archivo} archivo @param {any} copia @param {boolean} soloCopia */
+  async #bajar({ path, sha }, copia, soloCopia) {
     if (copia?.sha === sha) return copia.contenido;
     if (soloCopia || !this.github) return null;
     const contenido = await this.github.contenido({ path, sha });
-    await almacen.guardar("copia", path, { sha, contenido });
+    await almacen.guardar("copia", { [path]: { sha, contenido } });
     return contenido;
   }
 
-  /** Baja y descifra un archivo sellado para esta clave. @param {{ path: string, sha: string }} archivo @param {boolean} soloCopia @returns {Promise<any>} */
-  async #abrir(archivo, soloCopia) {
-    const abierto = this.#abiertos.get(archivo.sha);
-    if (abierto) return abierto;
-    const sobre = await this.#bajar(archivo, soloCopia);
-    if (!sobre || sobre.para !== this.#huella) return null;
-    const contenido = await abrir(/** @type {CryptoKey} */ (this.#privada), sobre, archivo.path.replace(/\.json$/, ""));
-    this.#abiertos.set(archivo.sha, contenido);
-    return contenido;
+  /** El contenido de un archivo, ya abierto. Si uno está dañado, se anota y los demás se leen igual. @param {Archivo} archivo @param {any} copia @param {boolean} soloCopia @returns {Promise<any>} */
+  async #abrir(archivo, copia, soloCopia) {
+    const { path, sha } = archivo;
+    if (this.#abiertos.has(sha)) return this.#abiertos.get(sha);
+    const sobre = await this.#bajar(archivo, copia, soloCopia);
+    if (!sobre) return null;
+    if (SIN_CIFRAR.has(path)) return sobre;
+    const privada = /** @type {CryptoKey} */ (this.#privada);
+    try {
+      // Lo que se cifró para otra clave (de antes, o de otra persona) no se puede abrir.
+      if (sobre.para !== this.#huella) throw new Error("está cifrado con otra clave");
+      const contenido = sobre.efimera ? await abrir(privada, sobre, contextoDe(path)) : await abrirPropio(privada, this.#publica, sobre, contextoDe(path));
+      this.#abiertos.set(sha, contenido);
+      this.fallas.delete(path);
+      return contenido;
+    } catch (error) {
+      if (!this.fallas.has(path)) anotar(`No se pudo abrir ${path}: ${mensajeDe(error)}`);
+      this.fallas.set(path, mensajeDe(error));
+      return null;
+    }
   }
 
   /** Cambia solo cuando hay algo distinto para mostrar. */
   #firma() {
-    return JSON.stringify([this.cartera?.leido, this.#shaPersonal, this.personalListo, this.tarea?.ultima_corrida, this.importados.map((i) => i.id), this.clavePropia, this.tareaGastos?.ultima_corrida, this.#abiertos.size]);
+    return JSON.stringify([this.cartera?.leido, this.cartera?.serie.dias.length, this.#shaPersonal, this.personalListo, this.tarea?.ultima_corrida, this.tareaGastos?.ultima_corrida, this.importados.map((i) => i.id), this.clavePropia, this.gastos.length, Object.keys(this.recibos).length, [...this.#abiertos.keys()].sort(), [...this.fallas.keys()]]);
   }
 
-  /** @param {{ path: string, sha: string }[]} archivos @param {boolean} soloCopia */
+  /** Lee todo a la vez. Devuelve los archivos que se usan. @param {Archivo[]} archivos @param {boolean} soloCopia */
   async #leerTodo(archivos, soloCopia) {
     const antes = this.#firma();
-    const privada = /** @type {CryptoKey} */ (this.#privada);
-    const uno = (/** @type {string} */ ruta) => archivos.find((a) => a.path === ruta);
+    const carteras = carterasQueSirven(archivos);
+    const usados = [...archivos.filter((a) => !esCartera(a)), ...carteras];
+    const copias = await almacen.leer("copia", ...usados.map((a) => a.path));
+    const leidos = new Map(await Promise.all(usados.map(async (archivo, i) => /** @type {[string, any]} */ ([archivo.path, await this.#abrir(archivo, copias[i], soloCopia)]))));
 
-    const estado = uno(RUTA_ESTADO);
-    if (estado) this.tarea = (await this.#bajar(estado, soloCopia)) ?? this.tarea;
-
-    const estadoGastos = uno(RUTA_ESTADO_GASTOS);
-    if (estadoGastos) this.tareaGastos = (await this.#bajar(estadoGastos, soloCopia)) ?? this.tareaGastos;
-
-    const publicada = uno(RUTA_PUBLICA);
-    const clave = publicada && (await this.#bajar(publicada, soloCopia));
+    this.tarea = leidos.get(ESTADO) ?? this.tarea;
+    this.tareaGastos = leidos.get(ESTADO_GASTOS) ?? this.tareaGastos;
+    const clave = leidos.get(PUBLICA);
     if (clave) this.clavePropia = clave.publica === this.#publica;
 
-    const personal = uno(RUTA_PERSONAL);
-    if (personal && personal.sha !== this.#shaPersonal && !this.#pendientes.length) {
-      const sobre = await this.#bajar(personal, soloCopia);
-      if (sobre) {
-        this.personal = { ...personalVacio(), ...(await abrirPropio(privada, this.#publica, sobre, "personal")) };
-        this.#shaPersonal = personal.sha;
-      }
-    }
+    const personal = archivos.find((a) => a.path === PERSONAL);
+    if (personal && leidos.get(PERSONAL)) this.#recibirPersonal(leidos.get(PERSONAL), personal.sha);
     if (!soloCopia || personal) this.personalListo = true;
 
-    // La lectura más nueva que se cifró para esta clave.
-    const carteras = archivos.filter((a) => a.path.startsWith("cartera/")).sort((a, b) => (a.path < b.path ? 1 : -1));
-    for (const archivo of carteras.slice(0, 5)) {
-      const sobre = await this.#bajar(archivo, soloCopia);
-      if (!sobre || sobre.para !== this.#huella) continue;
-      const paquete = await abrir(privada, sobre, archivo.path.replace(/\.json$/, ""));
-      if (paquete.leido !== this.cartera?.leido) this.cartera = armarCartera(paquete);
-      break;
+    let abiertas = carteras.filter((a) => leidos.get(a.path));
+    if (carteras.length && abiertas[0] !== carteras[0] && !soloCopia) {
+      // La última no se pudo abrir: sirve la anterior que sí.
+      const anterior = await this.#primeraQueAbra(archivos.filter(esCartera).sort((a, b) => (a.path < b.path ? 1 : -1)).slice(1, 6));
+      if (anterior) {
+        abiertas = [anterior, ...abiertas.filter((a) => a.path < anterior.path)];
+        usados.push(anterior);
+      }
+    }
+    const cuales = abiertas.map((a) => a.sha).join();
+    if (cuales && cuales !== this.#cuales) {
+      this.cartera = armarCartera(abiertas.map((a) => this.#abiertos.get(a.sha)));
+      this.#cuales = cuales;
     }
 
     /** @type {Importado[]} */
     const importados = [];
-    for (const archivo of archivos.filter((a) => a.path.startsWith("importado/"))) {
-      const contenido = await this.#abrir(archivo, soloCopia);
-      if (Array.isArray(contenido?.dinero)) importados.push({ id: `${archivo.path}@${archivo.sha.slice(0, 8)}`, ...contenido });
+    for (const { path, sha } of archivos.filter((a) => a.path.startsWith("importado/"))) {
+      const contenido = leidos.get(path);
+      if (Array.isArray(contenido?.dinero)) importados.push({ id: `${path}@${sha.slice(0, 8)}`, ...contenido });
       if (Array.isArray(contenido?.meses)) this.recibos = Object.fromEntries(contenido.meses.map((/** @type {any} */ m) => [String(m.mes), Number(m.monto)]));
     }
     this.importados = importados;
 
     /** @type {import("./cuentas-gastos.js").Mes[]} */
-    const gastos = [];
-    for (const archivo of archivos.filter((a) => /^gastos\/\d{4}\.json$/.test(a.path))) gastos.push(...((await this.#abrir(archivo, soloCopia))?.meses ?? []));
+    const gastos = [...leidos].filter(([path]) => path.startsWith("gastos/")).flatMap(([, contenido]) => contenido?.meses ?? []);
     if (gastos.length) this.gastos = gastos.sort((a, b) => (a.mes < b.mes ? -1 : 1));
     if (this.#firma() !== antes) this.avisar();
+    return usados;
   }
 
-  // --- Lo que se carga a mano ------------------------------------------------------------
+  /** Qué lecturas se unieron en la cartera que se ve. */
+  #cuales = "";
 
-  /** @type {((personal: Personal) => void)[]} */
-  #pendientes = [];
-  #reloj = 0;
+  /** @param {Archivo[]} archivos */
+  async #primeraQueAbra(archivos) {
+    for (const archivo of archivos) {
+      const [copia] = await almacen.leer("copia", archivo.path);
+      if (await this.#abrir(archivo, copia, false)) return archivo;
+    }
+    return null;
+  }
+
+  // --- Lo que cargás ---------------------------------------------------------------------
+
+  /** Lo que hay en GitHub, junto con lo que esta página todavía no guardó. @param {Personal} otra @param {string} sha */
+  #recibirPersonal(otra, sha) {
+    if (sha === this.#shaPersonal || this.#reemplazadas.has(sha) || this.guardado === "guardando") return;
+    const recibida = { ...personalVacio(), ...copiaDe(otra) };
+    this.personal = this.hayPendientes ? combinar(this.#base, this.personal, recibida) : recibida;
+    this.#base = copiaDe(recibida);
+    this.#shaPersonal = sha;
+  }
+
+  /** Lo que quedó sin guardar en la visita anterior. @param {any} sobre */
+  async #retomar(sobre) {
+    const { base, mia } = await abrirPropio(/** @type {CryptoKey} */ (this.#privada), this.#publica, sobre, PENDIENTE);
+    this.personal = combinar({ ...personalVacio(), ...base }, { ...personalVacio(), ...mia }, this.#base);
+    if (!this.hayPendientes) return void (await almacen.borrar("copia", PENDIENTE));
+    anotar("Había cambios sin guardar: se retoman");
+    this.avisar();
+  }
+
   /** @type {"" | "guardando" | "error"} */ guardado = "";
+  #reloj = 0;
 
-  /**
-   * Cambia lo tuyo y lo guarda cifrado. `cambio` se puede aplicar dos veces: si otro
-   * dispositivo guardó antes, se relee lo de allá y se vuelve a aplicar.
-   * @param {(personal: Personal) => void} cambio
-   */
+  get hayPendientes() {
+    return JSON.stringify(this.personal) !== JSON.stringify(this.#base);
+  }
+
+  /** Cambia lo tuyo. Queda cifrado en este navegador en el momento y en GitHub enseguida. @param {(personal: Personal) => void} cambio */
   cambiar(cambio) {
     cambio(this.personal);
-    this.#pendientes.push(cambio);
-    this.avisar();
+    this.avisar(true);
+    void this.#anotarPendiente();
     clearTimeout(this.#reloj);
     this.#reloj = window.setTimeout(() => void this.guardarPersonal(), ESPERA_PARA_GUARDAR);
   }
 
-  get hayPendientes() {
-    return this.#pendientes.length > 0;
+  async #anotarPendiente() {
+    if (!this.#privada) return;
+    try {
+      await almacen.guardar("copia", { [PENDIENTE]: await cifrarPropio(this.#privada, this.#publica, { base: this.#base, mia: this.personal }, PENDIENTE) });
+    } catch (error) {
+      anotar(`No se pudo anotar lo pendiente: ${mensajeDe(error)}`);
+    }
   }
 
+  /** Guarda lo pendiente en GitHub. Si otro dispositivo guardó antes, junta los dos cambios y prueba de nuevo. */
   async guardarPersonal() {
-    if (!this.#pendientes.length || !this.github || !this.#privada || this.guardado === "guardando") return;
+    if (!this.hayPendientes || !this.github || !this.#privada || this.guardado === "guardando") return;
+    const fallaba = this.guardado === "error";
     this.guardado = "guardando";
     let releido = false;
-    for (let intento = 0; intento < 3; intento += 1) {
-      const cuantos = this.#pendientes.length;
-      try {
-        const sobre = await cifrarPropio(this.#privada, this.#publica, this.personal, "personal");
-        this.#shaPersonal = await this.github.guardar(RUTA_PERSONAL, sobre, this.#shaPersonal, "Datos propios");
-        await this.#copiar(RUTA_PERSONAL, this.#shaPersonal, sobre);
-        this.#pendientes.splice(0, cuantos);
-        this.guardado = "";
-        if (this.#pendientes.length) this.#reloj = window.setTimeout(() => void this.guardarPersonal(), ESPERA_PARA_GUARDAR);
-        break;
-      } catch (error) {
-        if (error instanceof ErrorDeConflicto) {
-          const archivo = (await this.github.archivos()).find((a) => a.path === RUTA_PERSONAL);
-          if (archivo) {
-            const sobre = await this.github.contenido(archivo);
-            this.personal = { ...personalVacio(), ...(await abrirPropio(this.#privada, this.#publica, sobre, "personal")) };
-            this.#shaPersonal = archivo.sha;
-            for (const cambio of this.#pendientes) cambio(this.personal);
-            releido = true;
-          }
-          continue;
+    try {
+      for (let intento = 0; intento < 3 && this.guardado === "guardando"; intento += 1) {
+        const enviado = copiaDe(this.personal);
+        const sobre = await cifrarPropio(this.#privada, this.#publica, enviado, contextoDe(PERSONAL));
+        try {
+          const sha = await this.github.guardar(PERSONAL, sobre, this.#shaPersonal, "Datos propios");
+          if (this.#shaPersonal) this.#reemplazadas.add(this.#shaPersonal);
+          this.#shaPersonal = sha;
+          this.#base = enviado;
+          this.#abiertos.set(sha, enviado);
+          this.guardado = "";
+          await this.#copiar(PERSONAL, sha, sobre).catch((error) => anotar(`No se pudo dejar la copia: ${mensajeDe(error)}`));
+        } catch (error) {
+          if (!(error instanceof ErrorDeConflicto)) throw error;
+          releido = await this.#releerPersonal();
         }
-        this.guardado = "error";
-        this.error = error instanceof Error ? error.message : String(error);
-        anotar(`No se pudieron guardar tus datos: ${this.error}`);
-        break;
       }
+      if (this.guardado === "guardando") throw new Error("Se guardó desde otro lado varias veces seguidas.");
+      if (this.hayPendientes) this.#reloj = window.setTimeout(() => void this.guardarPersonal(), ESPERA_PARA_GUARDAR);
+      else await almacen.borrar("copia", PENDIENTE);
+    } catch (error) {
+      this.guardado = "error";
+      this.error = mensajeDe(error);
+      anotar(`No se pudieron guardar tus datos: ${this.error}`);
     }
-    if (this.guardado === "guardando") this.guardado = "error";
-    // Si salió bien, en la pantalla ya está lo que se guardó.
-    if (this.guardado === "error" || releido) this.avisar();
+    if (releido || fallaba || this.guardado === "error") this.avisar();
+  }
+
+  /** Trae lo que se guardó desde otro lado y le suma lo de esta página. */
+  async #releerPersonal() {
+    const archivo = (await /** @type {GitHub} */ (this.github).archivos()).find((a) => a.path === PERSONAL);
+    if (!archivo) {
+      this.#shaPersonal = null;
+      return false;
+    }
+    const sobre = await /** @type {GitHub} */ (this.github).contenido(archivo);
+    const otra = { ...personalVacio(), ...(await abrirPropio(/** @type {CryptoKey} */ (this.#privada), this.#publica, sobre, contextoDe(PERSONAL))) };
+    this.personal = combinar(this.#base, this.personal, otra);
+    this.#base = copiaDe(otra);
+    this.#shaPersonal = archivo.sha;
+    return true;
   }
 
   /** Deja en la copia lo que se acaba de guardar, para verlo al instante la próxima vez. @param {string} path @param {string} sha @param {unknown} contenido */
   async #copiar(path, sha, contenido) {
-    await almacen.guardar("copia", path, { sha, contenido });
-    const lista = ((await almacen.leer("copia", "archivos")) ?? []).filter((/** @type {any} */ a) => a.path !== path);
-    await almacen.guardar("copia", "archivos", [...lista, { path, sha }]);
+    const [lista] = await almacen.leer("copia", LISTA);
+    await almacen.guardar("copia", { [path]: { sha, contenido }, [LISTA]: [...(lista ?? []).filter((/** @type {any} */ a) => a.path !== path), { path, sha }] });
   }
 
-  /** Publica la clave con la que la tarea cifra. @param {string | null} sha */
+  // --- La clave con la que cifra la tarea ------------------------------------------------
+
+  /** @param {string | null} sha */
   async publicarClave(sha) {
-    await this.github?.guardar(RUTA_PUBLICA, { publica: this.#publica, creada: diaDe() }, sha, "Clave pública de Hornero");
+    await this.github?.guardar(PUBLICA, { publica: this.#publica, creada: diaDe() }, sha, "Clave pública de Hornero");
     this.clavePropia = true;
   }
 
-  /** La clave pública que hay en el repositorio: { sha, publica, prueba } o null. */
+  /** Qué clave pública hay en el repositorio. @returns {Promise<{ sha: string, mia: boolean } | null>} */
   async claveEnGitHub() {
-    const archivo = (await this.github?.archivos())?.find((a) => a.path === RUTA_PUBLICA);
+    const archivo = (await this.github?.archivos())?.find((a) => a.path === PUBLICA);
     if (!archivo) return null;
-    const contenido = await this.github?.contenido(archivo);
-    return { sha: archivo.sha, publica: String(contenido?.publica), prueba: contenido?.prueba === true, mia: contenido?.publica === this.#publica };
+    return { sha: archivo.sha, mia: (await this.github?.contenido(archivo))?.publica === this.#publica };
   }
 }
 
 export const datos = new Datos();
 
-/** @param {any} paquete @returns {Cartera} */
-export function armarCartera({ leido, partes }) {
-  const monedas = {
-    ars: leerCartera(partes.cartera_ars),
-    mep: leerCartera(partes.cartera_mep),
-    ccl: leerCartera(partes.cartera_ccl),
-  };
-  const fotos = partes.patrimonio.snapshots.map(leerFoto);
+/** Une varias lecturas, de la más nueva a la más vieja. La cartera es la de la primera; la historia, la de todas. @param {any[]} paquetes @returns {Cartera} */
+export function armarCartera(paquetes) {
+  const [{ leido, partes }] = paquetes;
+  const monedas = { ars: leerCartera(partes.cartera_ars), mep: leerCartera(partes.cartera_mep) };
+  const nuevas = partes.patrimonio.snapshots.map(leerFoto);
   const dia = diaDe(new Date(leido));
-  if (!fotos.some((/** @type {any} */ f) => f.fecha >= dia)) {
+  if (!nuevas.some((/** @type {any} */ f) => f.fecha >= dia)) {
     // IOL cierra la foto del día al otro día: la de hoy es la cartera recién leída.
     const neto = netoDelDia(partes.movimientos?.movements, dia);
-    fotos.push({
-      fecha: dia, ars: monedas.ars.total, mep: monedas.mep.total, ccl: monedas.ccl.total,
-      tcMep: monedas.mep.cambio, tcCcl: monedas.ccl.cambio, netoArs: neto.ars, netoUsd: neto.usd,
-    });
+    nuevas.push({ fecha: dia, ars: monedas.ars.total, mep: monedas.mep.total, tcMep: monedas.mep.cambio, netoArs: neto.ars, netoUsd: neto.usd });
   }
   const twr = (/** @type {any} */ parte) => new Map((parte?.points ?? []).map((/** @type {any} */ p) => [String(p.date), Number(p.twr)]));
-  const twrArs = twr(partes.rendimiento_ars);
-  const twrMep = twr(partes.rendimiento_mep);
-  const serie = armarSerie({ fotos, twrArs, twrMep });
-  return { leido, monedas, serie, spy: partes.spy ?? [], controles: controlar(monedas, fotos, twrArs, twrMep) };
+  const [twrArs, twrMep] = [twr(partes.rendimiento_ars), twr(partes.rendimiento_mep)];
+
+  const fotos = new Map();
+  const spy = new Map();
+  /** @type {Map<string, number>[]} */
+  let rendimientos = [new Map(), new Map()];
+  for (const { partes: p } of [...paquetes].reverse()) {
+    for (const f of p === partes ? nuevas : p.patrimonio.snapshots.map(leerFoto)) fotos.set(f.fecha, f);
+    for (const precio of p.spy ?? []) spy.set(precio.fecha, precio);
+    rendimientos = [encadenar(rendimientos[0], twr(p.rendimiento_ars)), encadenar(rendimientos[1], twr(p.rendimiento_mep))];
+  }
+  const serie = armarSerie({ fotos: [...fotos.values()], twrArs: rendimientos[0], twrMep: rendimientos[1] });
+  return { leido, monedas, serie, spy: [...spy.values()], controles: controlar(monedas, nuevas, twrArs, twrMep) };
 }
 
 /** Los números de IOL tienen que cerrar entre sí. @param {Cartera["monedas"]} monedas @param {any[]} fotos @param {Map<string, number>} twrArs @param {Map<string, number>} twrMep */

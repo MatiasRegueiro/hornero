@@ -15,7 +15,6 @@ from playwright.sync_api import expect
 
 CONTRASTE = (Path(__file__).parent / "contraste.js").read_text()
 AXE = (RAIZ / "node_modules/axe-core/axe.min.js").read_text()
-CAJAS = "() => [...document.querySelectorAll('h2, #filtro, #tenencias-caja, #agrupar')].filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().top + scrollY))"  # noqa: E501
 TABLAS_ENTERAS = (
     "() => [...document.querySelectorAll('.scroll')].every((e) => e.scrollWidth <= e.clientWidth)"
 )
@@ -24,6 +23,18 @@ SALIDOS = """() => [innerWidth, document.body.clientWidth, document.body.scrollW
     .map((e) => [`${e.tagName}#${e.id}.${e.getAttribute('class')}`, e.getBoundingClientRect()])
     .filter(([, r]) => r.width && r.right > document.body.clientWidth + 0.5)
     .map(([n, r]) => `${n} ${Math.round(r.left)}-${Math.round(r.right)}`)].slice(0, 20)"""
+# Los títulos que no están a la mitad de su columna de números, con cuánto les falta.
+CORRIDOS = """(id) => {
+  const tabla = document.querySelector(id);
+  const medio = (e) => { const r = e.getBoundingClientRect(); return (r.left + r.right) / 2; };
+  const primera = tabla.tBodies[0].rows[0].cells;
+  return [...tabla.tHead.rows[0].cells].slice(1).flatMap((titulo, i) => {
+    const adentro = titulo.querySelector("button, span") ?? titulo;
+    const numeros = primera[i + 1].querySelector(".n") ?? primera[i + 1];
+    const falta = medio(adentro) - medio(numeros);
+    return Math.abs(falta) > 1.5 ? [`${titulo.innerText}: ${falta.toFixed(1)} px`] : [];
+  });
+}"""
 SECCIONES = ("Resumen", "Mis ingresos", "Mis gastos", "Ajustes")
 DESBORDE = "document.body.scrollWidth <= document.body.clientWidth"
 
@@ -43,14 +54,12 @@ def test_el_total_es_el_de_iol(adentro: Persona) -> None:
     total = adentro.page.locator("#total")
     for boton, texto in (
         ("Dólar MEP", f"USD {miles(inventados.cartera(inventados.MEP)['total_valuation'])}"),
-        ("CCL", f"USD {miles(inventados.cartera(inventados.CCL)['total_valuation'])}"),
         ("Pesos", f"${miles(inventados.cartera(1)['total_valuation'])}"),
     ):
         adentro.page.locator("#moneda").get_by_role("button", name=boton).click()
         expect(total).to_contain_text(re.compile(rf"^{re.escape(texto[:-1])}"))
         expect(adentro.page.locator("#dinero .ln").first).to_contain_text(texto)
-    adentro.page.reload()
-    adentro.entrar()
+    adentro.volver()
     expect(total).to_have_text(re.compile(r"^\$"))  # Recuerda la última moneda.
     assert adentro.errores == []
 
@@ -62,7 +71,7 @@ def test_los_rendimientos_son_los_de_iol(adentro: Persona, github: GitHubFalso) 
     # El último día lo completa la página, así que puede diferir apenas.
     assert abs(float(texto) / 100 - puntos[-1]["twr"]) < 0.02
     adentro.page.get_by_role("link", name="Ajustes").click()
-    expect(adentro.page.locator("#controles")).not_to_contain_text("No cierra")
+    expect(adentro.page.locator("#controles")).not_to_contain_text("Revisar")
 
 
 def test_periodos_y_comparaciones(adentro: Persona) -> None:
@@ -84,10 +93,13 @@ def test_periodos_y_comparaciones(adentro: Persona) -> None:
     assert comparar.locator("option").all_inner_texts() == [
         "SPY, sin dividendos",
         "Plazo fijo en pesos",
-        "nada",
+        "Nada",
     ]
     page.locator("#moneda").get_by_role("button", name="Pesos").click()
     comparar.select_option(label="Inflación")
+    # La línea pasa por todos los días elegidos, sin saltear ninguno.
+    puntos = page.locator("#panel-valor .linea").last.get_attribute("d")
+    assert len(re.findall("[ML]", str(puntos))) == 61
     page.locator("#panel-valor").hover(position={"x": 300, "y": 80})
     expect(page.locator("#cartel")).to_contain_text("Inflación")
     expect(page.locator("#cartel")).to_contain_text("Saldo inicial más aportes")
@@ -113,20 +125,20 @@ def test_ocultar_los_montos(adentro: Persona) -> None:
 
 def test_nada_se_mueve_al_filtrar_ordenar_o_agrupar(adentro: Persona) -> None:
     page = adentro.page
-    antes = page.evaluate(CAJAS)
+    antes = adentro.lugares()
     alto = page.evaluate("document.documentElement.scrollHeight")
     for nombre in ("Región", "Moneda", "Activo", "Clase"):
         page.locator("#agrupar").get_by_role("button", name=nombre).click()
-        assert page.evaluate(CAJAS) == antes, nombre
+        assert adentro.lugares() == antes, nombre
     for nombre in ("CEDEARs", "Fondos", "Renta fija", "Todos"):
         page.locator("#filtro").get_by_role("button", name=nombre).click()
-        assert page.evaluate(CAJAS) == antes, nombre
+        assert adentro.lugares() == antes, nombre
         assert page.evaluate("document.documentElement.scrollHeight") == alto, nombre
     page.locator("#tenencias").get_by_role("button", name="Activo").click()
     nombres = page.locator("tr.h b").all_inner_texts()
     assert nombres == sorted(nombres)
     page.locator("#tenencias").get_by_role("button", name="Ganancia").click()
-    assert page.evaluate(CAJAS) == antes
+    assert adentro.lugares() == antes
 
 
 def test_cambiar_la_clase_de_un_activo(adentro: Persona, github: GitHubFalso) -> None:
@@ -136,35 +148,15 @@ def test_cambiar_la_clase_de_un_activo(adentro: Persona, github: GitHubFalso) ->
     page.locator("dialog [name=clase]").select_option(label="Renta mixta")
     adentro.boton("Guardar").click()
     expect(page.locator("#torta-tabla")).to_contain_text("Renta mixta")
-    page.wait_for_timeout(1200)
-    assert "personal.json" in github.escrituras
+    adentro.guardado()
     assert b"SLV" not in github.archivos["personal.json"]
-
-
-def agregar(
-    persona: Persona, nombre: str, monto: str, *, moneda: str = "Dólares", parte: str = "100"
-) -> None:
-    page = persona.page
-    persona.boton("Agregar").click()
-    page.locator("dialog [name=nombre]").fill(nombre)
-    page.locator("dialog [name=moneda]").select_option(label=moneda)
-    page.locator("dialog [name=monto]").press_sequentially(monto)
-    page.locator("dialog [name=parte]").fill(parte)
-    persona.boton("Guardar").click()
-    expect(page.locator("dialog")).not_to_be_visible()
-
-
-def nombres(persona: Persona) -> list[str]:
-    filas = persona.page.locator("#dinero .ln > div:nth-child(2)")
-    expect(filas.first).to_be_visible()
-    return filas.evaluate_all("(lista) => lista.map((e) => e.firstChild.textContent)")
 
 
 def test_todo_mi_dinero(adentro: Persona, github: GitHubFalso) -> None:
     page = adentro.page
-    agregar(adentro, "Billetera", "1000")
-    agregar(adentro, "Casa", "60000", parte="50")
-    agregar(adentro, "Uruguay", "12000,50", moneda="Pesos uruguayos")
+    adentro.agregar("Billetera", "1000")
+    adentro.agregar("Casa", "60000", parte="50")
+    adentro.agregar("Uruguay", "12000,50", moneda="Pesos uruguayos")
     expect(page.locator("#dinero")).to_contain_text("USD 30.000")
     expect(page.locator("#dinero")).to_contain_text("tu parte 50%")
     total = (
@@ -177,7 +169,7 @@ def test_todo_mi_dinero(adentro: Persona, github: GitHubFalso) -> None:
 
     # Con las flechas del teclado, arrastrando y desde el menú.
     page.get_by_role("button", name="Mover Uruguay").press("ArrowUp")
-    assert nombres(adentro) == ["IOL", "Billetera", "Uruguay", "Casa"]
+    assert adentro.nombres() == ["IOL", "Billetera", "Uruguay", "Casa"]
     manija = page.get_by_role("button", name="Mover Casa").bounding_box()
     destino = page.locator("#dinero .ln").first.bounding_box()
     assert manija
@@ -186,27 +178,32 @@ def test_todo_mi_dinero(adentro: Persona, github: GitHubFalso) -> None:
     page.mouse.down()
     page.mouse.move(manija["x"] + 8, destino["y"] + 4, steps=8)
     page.mouse.up()
-    assert nombres(adentro) == ["Casa", "IOL", "Billetera", "Uruguay"]
+    assert adentro.nombres() == ["Casa", "IOL", "Billetera", "Uruguay"]
+    page.get_by_role("button", name="Opciones de Billetera").click()
+    page.get_by_role("menuitem", name="Borrar").click()
+    assert adentro.nombres() == ["Casa", "IOL", "Uruguay"]
+    adentro.boton("Deshacer").click()
+    assert adentro.nombres() == ["Casa", "IOL", "Billetera", "Uruguay"]
     page.get_by_role("button", name="Opciones de Billetera").click()
     page.get_by_role("menuitem", name="Borrar").click()
     page.get_by_role("button", name="Opciones de Casa").click()
     page.get_by_role("menuitem", name="Editar").click()
     page.locator("dialog [name=nombre]").fill("Departamento")
     adentro.boton("Guardar").click()
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(1000)
+    adentro.guardado()
     assert b"Departamento" not in github.archivos["personal.json"]
 
-    page.reload()
-    adentro.entrar()
+    adentro.volver()
     expect(page.locator("#dinero")).to_contain_text("Departamento")
-    assert nombres(adentro) == ["Departamento", "IOL", "Uruguay"]
+    assert adentro.nombres() == ["Departamento", "IOL", "Uruguay"]
     assert adentro.errores == []
 
 
 def test_un_guardado_no_corta_el_arrastre(adentro: Persona, github: GitHubFalso) -> None:
     page = adentro.page
-    agregar(adentro, "Billetera", "1000")
-    agregar(adentro, "Casa", "60000")
+    adentro.agregar("Billetera", "1000")
+    adentro.agregar("Casa", "60000")
     page.locator("#dinero-total").scroll_into_view_if_needed()
     manija = page.get_by_role("button", name="Mover Casa").bounding_box()
     destino = page.locator("#dinero .ln").first.bounding_box()
@@ -219,19 +216,7 @@ def test_un_guardado_no_corta_el_arrastre(adentro: Persona, github: GitHubFalso)
     page.evaluate("window.dispatchEvent(new Event('focus'))")
     page.wait_for_timeout(1500)  # Mientras tanto se guarda lo anterior.
     page.mouse.up()
-    assert nombres(adentro) == ["Casa", "IOL", "Billetera"]
-
-
-def test_lo_guardado_desde_otro_lado_no_se_pierde(adentro: Persona, github: GitHubFalso) -> None:
-    agregar(adentro, "Primero", "100")
-    adentro.page.wait_for_timeout(1200)
-    github.conflictos = 1
-    agregar(adentro, "Segundo", "200")
-    adentro.page.wait_for_timeout(1500)
-    adentro.page.reload()
-    adentro.entrar()
-    expect(adentro.page.locator("#dinero")).to_contain_text("Segundo")
-    assert nombres(adentro) == ["IOL", "Primero", "Segundo"]
+    assert adentro.nombres() == ["Casa", "IOL", "Billetera"]
 
 
 def test_montos_que_no_sirven(adentro: Persona) -> None:
@@ -246,7 +231,79 @@ def test_montos_que_no_sirven(adentro: Persona) -> None:
     adentro.boton("Guardar").click()
     expect(page.get_by_role("alert")).to_contain_text("no puede pasar de 100%")
     adentro.boton("Cancelar").click()
-    assert nombres(adentro) == ["IOL"]
+    assert adentro.nombres() == ["IOL"]
+
+
+def test_escribir_un_monto(adentro: Persona) -> None:
+    page = adentro.page
+    adentro.boton("Agregar").click()
+    monto = page.locator("dialog [name=monto]")
+    # El punto del teclado numérico es la coma decimal.
+    monto.press_sequentially("1500.50")
+    expect(monto).to_have_value("1.500,50")
+    # Se corrige por el medio sin que el cursor salte al final.
+    monto.fill("")
+    monto.press_sequentially("123456")
+    for _ in range(4):
+        page.keyboard.press("ArrowLeft")
+    page.keyboard.type("99")
+    expect(monto).to_have_value("12.399.456")
+    # Seleccionar texto y soltar el mouse afuera no cierra la ventana.
+    caja = monto.bounding_box()
+    assert caja
+    page.mouse.move(caja["x"] + 30, caja["y"] + 10)
+    page.mouse.down()
+    page.mouse.move(20, 400, steps=4)
+    page.mouse.up()
+    expect(monto).to_be_visible()
+    page.mouse.click(20, 400)
+    expect(monto).not_to_be_visible()
+
+
+def test_la_parte_no_se_redondea_al_editar(adentro: Persona) -> None:
+    adentro.agregar("Terreno", "1000", parte="33,33")
+    expect(adentro.page.locator("#dinero")).to_contain_text("tu parte 33,33%")
+    adentro.page.get_by_role("button", name="Opciones de Terreno").click()
+    adentro.page.get_by_role("menuitem", name="Editar").click()
+    expect(adentro.page.locator("dialog [name=parte]")).to_have_value("33,33")
+
+
+def test_los_filtros_son_los_de_la_cartera(adentro: Persona, github: GitHubFalso) -> None:
+    opciones = adentro.page.locator("#filtro button")
+    assert opciones.all_inner_texts() == ["Todos", "CEDEARs", "Acciones", "Fondos", "Renta fija"]
+    partes = inventados.paquete()["partes"]
+    for nombre in ("cartera_ars", "cartera_mep"):
+        cartera = partes[nombre]
+        quedan = [p for p in cartera["positions"] if p["asset"]["type"][:5] in {"CEDEA", "Fondo"}]
+        cartera["positions"] = quedan
+        cartera["total_valuation"] = sum(p["valuation"] for p in quedan)
+    github.correr_tarea(partes=partes)
+    adentro.volver()
+    expect(opciones).to_have_count(3)
+    assert opciones.all_inner_texts() == ["Todos", "CEDEARs", "Fondos"]
+
+
+def test_el_enlace_de_cada_fondo(adentro: Persona) -> None:
+    page = adentro.page
+    for fondo, enlace in (("ADCGLOA", "ad-cap.com.ar"), ("PRPLPEB", "fondospremier.com.ar")):
+        page.get_by_role("button", name=f"Detalle de {fondo}").click()
+        informes = page.locator("tr.x.on").last.get_by_role("link", name="Informes del fondo")
+        assert enlace in str(informes.get_attribute("href"))
+        page.get_by_role("button", name=f"Detalle de {fondo}").click()
+    page.get_by_role("button", name="Detalle de DIA").click()
+    expect(page.locator("tr.x.on").get_by_role("link")).to_have_count(0)
+
+
+@pytest.mark.parametrize("ancho", [1090, 1440, 1920])
+def test_cada_titulo_queda_centrado_con_sus_numeros(adentro: Persona, ancho: int) -> None:
+    page = adentro.page
+    page.set_viewport_size({"width": ancho, "height": 900})
+    page.wait_for_timeout(300)
+    corridos = page.evaluate(CORRIDOS, "#tenencias")
+    for nombre, tabla in (("Mis ingresos", "#ingresos-tabla"), ("Mis gastos", "#mes-tabla")):
+        adentro.ir(nombre)
+        corridos += page.evaluate(CORRIDOS, tabla)
+    assert corridos == []
 
 
 def test_sumar_lo_de_una_planilla(adentro: Persona, github: GitHubFalso) -> None:
@@ -257,89 +314,50 @@ def test_sumar_lo_de_una_planilla(adentro: Persona, github: GitHubFalso) -> None
         "moneda": "USD",
         "monto": 850,
         "parte": 100,
-        "fecha": "2026-01-01",
+        "fecha": str(inventados.hoy().date() - timedelta(days=90)),
     }
     contenido = {"origen": "Tu planilla", "fecha": "2026-01-01", "dinero": [fila]}
     sobre = inventados.sellar(github.publica, contenido, "importado/inversiones")
     github.poner("importado/inversiones.json", sobre)
-    adentro.page.reload()
-    adentro.entrar()
+    adentro.volver()
     expect(adentro.page.locator("#importar")).to_contain_text("Tu planilla trae 1 monto.")
     adentro.boton("Revisar y sumar").click()
     adentro.boton("Sumar todo").click()
     expect(adentro.page.locator("#dinero")).to_contain_text("Tiene más de 60 días")
     expect(adentro.page.locator("#importar")).to_be_hidden()
-    adentro.page.wait_for_timeout(1200)
-    adentro.page.reload()
-    adentro.entrar()
-    assert nombres(adentro) == ["IOL", "Billetera"]
+    adentro.guardado()
+    adentro.volver()
+    assert adentro.nombres() == ["IOL", "Billetera"]
     expect(adentro.page.locator("#importar")).to_be_hidden()
 
 
 def test_actualizar_ahora(persona: Persona, github: GitHubFalso) -> None:
-    persona.page.clock.install()
+    page = persona.page
     persona.configurar()
-    expect(persona.page.get_by_text("Todavía no hay una lectura de tu cartera.")).to_be_visible()
+    expect(page.get_by_text("Todavía no hay una lectura de tu cartera.")).to_be_visible()
     persona.boton("Actualizar ahora").click()
-    expect(persona.page.locator("#avance")).to_contain_text("Claude está leyendo IOL")
-    persona.page.clock.run_for(15_000)
-    expect(persona.page.locator("#total")).to_contain_text("USD")
-    expect(persona.page.locator("#avance")).to_contain_text("Leída el")
-    assert [(p["title"], p["state"]) for p in github.pedidos] == [("Actualizar cartera", "closed")]
-    # Antes de los diez minutos no se vuelve a pedir.
-    persona.page.keyboard.press("Escape")
+    avance = page.locator("#avance")
+    expect(avance).to_contain_text("La próxima lectura es")
+    page.keyboard.press("Escape")
+    expect(avance).not_to_be_visible()
+    github.correr_tarea()
     persona.boton("Actualizar ahora").click()
-    expect(persona.page.locator("#avance")).to_contain_text("a los 10 minutos")
-    assert len(github.pedidos) == 1
+    expect(page.locator("#total")).to_contain_text("USD")
+    expect(avance).to_contain_text("Leída el")
+    github.caido = True
+    page.keyboard.press("Escape")
+    persona.boton("Actualizar ahora").click()
+    expect(avance).to_contain_text("No hay conexión con GitHub.")
 
 
-def test_la_tarea_no_responde(persona: Persona, github: GitHubFalso) -> None:
-    github.tarea_automatica = False
-    persona.page.clock.install()
-    persona.configurar()
-    persona.boton("Actualizar ahora").click()
-    expect(persona.page.locator("#avance")).to_contain_text("Claude está leyendo IOL")
-    for _ in range(45):
-        persona.page.clock.run_for(12_000)
-        persona.page.wait_for_timeout(20)
-    expect(persona.page.locator("#avance")).to_contain_text("todavía no respondió")
-
-
-def test_la_tarea_termina_con_errores(persona: Persona, github: GitHubFalso) -> None:
-    github.tarea_automatica = False
-    persona.page.clock.install()
-    persona.configurar()
-    persona.boton("Actualizar ahora").click()
-    expect(persona.page.locator("#avance")).to_contain_text("Claude está leyendo IOL")
+def test_avisa_si_la_tarea_termino_con_errores(adentro: Persona, github: GitHubFalso) -> None:
     estado = {"ultima_corrida": inventados.hoy().isoformat(), "resultado": "con errores"}
     github.poner("estado.json", estado | {"controles": {"IOL en solo lectura": False}})
-    persona.page.clock.run_for(15_000)
-    expect(persona.page.locator("#avance")).to_contain_text("terminó con errores")
-    assert github.pedidos[0]["state"] == "closed"
-    persona.page.get_by_role("link", name="Ajustes").click()
-    expect(persona.page.locator("#controles")).to_contain_text("No cierra")
-
-
-def test_un_pedido_viejo_se_reemplaza(persona: Persona, github: GitHubFalso) -> None:
-    viejo = (inventados.hoy() - timedelta(hours=3)).isoformat()
-    github.pedidos.append(
-        {"number": 1, "title": "Actualizar cartera", "state": "open", "created_at": viejo}
-    )
-    persona.configurar()
-    persona.boton("Actualizar ahora").click()
-    expect(persona.page.locator("#total")).to_contain_text("USD", timeout=25_000)
-    expect(persona.page.locator("#avance")).to_contain_text("Leída el")
-    assert [p["state"] for p in github.pedidos] == ["closed", "closed"]
-
-
-def test_github_caido_muestra_lo_ultimo(adentro: Persona, github: GitHubFalso) -> None:
-    github.caido = True
-    adentro.page.reload()
-    adentro.entrar()
-    expect(adentro.page.locator("#total")).to_contain_text("USD")
-    adentro.page.get_by_role("link", name="Ajustes").click()
-    expect(adentro.page.locator("#ajustes-titulo")).to_have_text("No hay conexión con GitHub.")
+    adentro.volver()
     expect(adentro.page.locator("#aviso-ajustes")).to_be_visible()
+    adentro.ir("Ajustes")
+    expect(adentro.page.locator("#ajustes-titulo")).to_contain_text("terminó con errores")
+    expect(adentro.page.locator("#controles .set").first).to_contain_text("Revisar")
 
 
 def test_una_fuente_caida_usa_el_ultimo_dato(adentro: Persona) -> None:
@@ -348,27 +366,21 @@ def test_una_fuente_caida_usa_el_ultimo_dato(adentro: Persona) -> None:
     )
     adentro.page.get_by_role("link", name="Ajustes").click()
     adentro.boton("Probar todas").click()
-    fila = adentro.page.locator("#fuentes tr", has_text="Dólar")
+    fila = adentro.page.locator("#fuentes tr", has_text="DolarAPI").first
     expect(fila).to_contain_text("Falló")
     expect(fila).to_contain_text(" a las ")
 
 
 def test_avisa_si_cambian_la_clave_de_la_tarea(adentro: Persona, github: GitHubFalso) -> None:
     github.poner("tarea/clave-publica.json", {"publica": "BII59taQ"})
-    adentro.page.reload()
-    adentro.entrar()
+    adentro.volver()
     adentro.page.get_by_role("link", name="Ajustes").click()
     expect(adentro.page.locator("#ajustes-titulo")).to_contain_text("no es la tuya")
 
 
 def test_el_informe_no_tiene_montos(adentro: Persona) -> None:
     adentro.page.get_by_role("link", name="Ajustes").click()
-    adentro.page.evaluate(
-        "() => { navigator.clipboard.writeText = async (t) => { window.informe = t; }; }"
-    )
-    adentro.boton("Copiar informe").click()
-    adentro.page.wait_for_function("window.informe")
-    informe = adentro.page.evaluate("window.informe")
+    informe = adentro.informe()
     assert "Hornero 0." in informe
     for prohibido in ("USD", "$", "EWZ", conftest.PERMISO, conftest.FRASE):
         assert prohibido not in informe

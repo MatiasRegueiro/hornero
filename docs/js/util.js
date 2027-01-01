@@ -71,14 +71,36 @@ export function leerNumero(texto) {
   return Number.isFinite(valor) ? valor : 0;
 }
 
+/** Los decimales que hacen falta para no perder nada: 50 → 0, 33,33 → 2. @param {number} valor */
+export const decimalesDe = (valor) => (Number.isInteger(valor) ? 0 : 2);
+
+/**
+ * Da formato a un monto mientras se escribe, con el cursor en el mismo lugar.
+ * @param {string} texto @param {number} cursor
+ */
+export function formatoAlEscribir(texto, cursor) {
+  const quedan = (/** @type {string} */ t) => t.replace(/[^\d,]/g, "");
+  const [entero, ...resto] = quedan(texto).split(",");
+  const conPuntos = entero ? numero(Number(entero)) : "";
+  const salida = resto.length ? `${conPuntos || "0"},${resto.join("").slice(0, 2)}` : conPuntos;
+  // El cursor va después de la misma cantidad de cifras que tenía antes.
+  let faltan = quedan(texto.slice(0, cursor)).length + (!entero && resto.length ? 1 : 0);
+  let lugar = 0;
+  for (; lugar < salida.length && faltan > 0; lugar += 1) if (salida[lugar] !== ".") faltan -= 1;
+  return { texto: salida, cursor: lugar };
+}
+
 // --- Fechas ----------------------------------------------------------------------------
 
 const ZONA = "America/Argentina/Buenos_Aires";
-const DIA = new Intl.DateTimeFormat("en-CA", { timeZone: ZONA, dateStyle: "short" });
+const DIA = new Intl.DateTimeFormat("es-AR", { timeZone: ZONA, year: "numeric", month: "2-digit", day: "2-digit" });
 const HORA = new Intl.DateTimeFormat("es-AR", { timeZone: ZONA, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-/** El día en Argentina, "2026-12-31". @param {Date | number} [fecha] */
-export const diaDe = (fecha = new Date()) => DIA.format(fecha);
+/** El día en Argentina, "2026-12-31". Se arma por partes: el orden de cada idioma cambia entre versiones del navegador. @param {Date | number} [fecha] */
+export function diaDe(fecha = new Date()) {
+  const partes = Object.fromEntries(DIA.formatToParts(fecha).map(({ type, value }) => [type, value]));
+  return `${partes.year}-${partes.month}-${partes.day}`;
+}
 
 /** @param {Date | number} fecha */
 export const horaDe = (fecha) => HORA.format(fecha);
@@ -100,6 +122,15 @@ export function momento(momento) {
 
 /** Días corridos entre dos días "AAAA-MM-DD". @param {string} desde @param {string} hasta */
 export const diasEntre = (desde, hasta) => Math.round((Date.parse(hasta) - Date.parse(desde)) / UN_DIA);
+
+/** La próxima lectura de IOL: los días hábiles a las 21:10 de Argentina (UTC−3 todo el año). @param {Date | number} [ahora] @returns {Date} */
+export function proximaLectura(ahora = new Date()) {
+  for (let dia = diaDe(ahora); ; dia = mover(dia, { dias: 1 })) {
+    const lectura = new Date(`${dia}T21:10:00-03:00`);
+    const semana = new Date(`${dia}T12:00:00Z`).getUTCDay();
+    if (lectura.getTime() > Number(ahora) && semana > 0 && semana < 6) return lectura;
+  }
+}
 
 /** Mueve un día "AAAA-MM-DD". @param {string} dia @param {{dias?: number, meses?: number, anios?: number}} cuanto */
 export function mover(dia, { dias = 0, meses = 0, anios = 0 }) {

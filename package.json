@@ -1,6 +1,6 @@
 {
   "name": "hornero",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Panel personal de inversiones. Solo muestra información, nunca opera.",
   "type": "module",

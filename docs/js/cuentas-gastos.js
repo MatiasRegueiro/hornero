@@ -1,6 +1,7 @@
 // Las cuentas de Mis gastos, sin nada de pantalla. Un mes es lo que se paga ese
 // mes: los resúmenes que vencen, el aporte a la casa y las compras con su tarjeta.
 
+import { mesesEntre, mesMas } from "./meses.js";
 import { sumar } from "./util.js";
 
 /**
@@ -10,21 +11,6 @@ import { sumar } from "./util.js";
  * @typedef {{ mes: string, tarjetas: number, casa: number, compras: number, total: number }} Resumen
  * @typedef {{ concepto: string, detalle: string, tarjeta: string, cuota: number, de: number, monto: number, quedan: number, falta: number, termina: string }} Cuota
  */
-
-export const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-/** "2026-12" → "diciembre". @param {string} mes */
-export const nombreDelMes = (mes) => MESES[Number(mes.slice(5, 7)) - 1];
-/** "2026-12" → "diciembre de 2026". @param {string} mes */
-export const mesYAnio = (mes) => `${nombreDelMes(mes)} de ${mes.slice(0, 4)}`;
-
-const posicion = (/** @type {string} */ mes) => Number(mes.slice(0, 4)) * 12 + Number(mes.slice(5, 7)) - 1;
-/** Suma meses: ("2026-12", 1) → "2027-01". @param {string} mes @param {number} cuantos */
-export function mesMas(mes, cuantos) {
-  const p = posicion(mes) + cuantos;
-  return `${Math.floor(p / 12)}-${String((p % 12) + 1).padStart(2, "0")}`;
-}
-/** @param {string} desde @param {string} hasta */
-export const mesesEntre = (desde, hasta) => posicion(hasta) - posicion(desde);
 
 const suma = (/** @type {Consumo[]} */ lista) => sumar(lista.map((c) => c.monto));
 

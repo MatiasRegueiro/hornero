@@ -10,9 +10,6 @@ import pytest
 from conftest import FRASE, GitHubFalso, Persona
 from playwright.sync_api import expect
 
-CAJAS = """() => [...document.querySelectorAll('h2, .lista-mes, #comprometido')]
-  .filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().top + scrollY))"""
-
 
 @pytest.fixture
 def gastos(persona: Persona) -> Persona:
@@ -56,20 +53,50 @@ def test_el_total_del_mes(gastos: Persona) -> None:
 def test_se_recorren_los_meses_sin_que_nada_se_mueva(gastos: Persona) -> None:
     page = gastos.page
     page.locator("#rubros-rango").get_by_role("button", name="Mes", exact=True).click()
-    antes = page.evaluate(CAJAS)
+    antes = gastos.lugares()
     for atras in (1, 2):
         page.get_by_role("button", name="Mes anterior").click()
         expect(page.locator("#mes-tabla tfoot")).to_contain_text(pesos(total(mes(atras)), 2))
-        assert page.evaluate(CAJAS) == antes
+        assert gastos.lugares() == antes
     page.locator(f"#barras [data-mes='{inventados.mes_de(5)}']").click()
     expect(page.locator("#gastos-titulo")).to_contain_text(pesos(round(total(mes(5)))))
-    for rango in ("1 año", "Todo"):
-        page.locator("#rubros-rango").get_by_role("button", name=rango).click()
-        assert page.evaluate(CAJAS) == antes, rango
+    for rango in ("1A", "Todo"):
+        page.locator("#rubros-rango").get_by_role("button", name=rango, exact=True).click()
+        assert gastos.lugares() == antes, rango
+    # La tabla del año marca el mes elegido.
+    corto = page.locator(f"#barras [data-mes='{inventados.mes_de(5)}'] small").inner_text()
+    expect(page.locator("#meses-tabla th.este")).to_have_text(corto[:3])
     # El mes que viene todavía no pasó.
     page.locator(f"#barras [data-mes='{inventados.mes_de(-1)}']").click()
     expect(page.locator("#gastos-titulo")).to_have_text(re.compile(r"^Para \w+ ya hay \$"))
     expect(page.get_by_role("button", name="Mes siguiente")).to_be_disabled()
+
+
+def test_un_mes_que_no_termino_no_se_compara(gastos: Persona) -> None:
+    page = gastos.page
+    expect(page.locator("#gastos-titulo")).to_have_text(re.compile(r"^En \w+ van \$"))
+    expect(page.locator("#gastos-detalle")).not_to_contain_text("que en")
+    page.get_by_role("button", name="Mes anterior").click()
+    expect(page.locator("#gastos-titulo")).to_have_text(re.compile(r"^En \w+ gastaste \$"))
+    expect(page.locator("#gastos-detalle")).to_contain_text("que en")
+    # Ni entra en el promedio del año, igual que los que todavía no llegaron.
+    anio = inventados.mes_de(1)[:4]
+    pasados = [m for m in inventados.gastos()[anio]["meses"] if m["mes"] <= inventados.mes_de(1)]
+    promedio = sum(total(m) for m in pasados) / len(pasados)
+    fila = page.locator("#meses-tabla tbody tr.b td").last
+    expect(fila).to_have_text(pesos(promedio).lstrip("$"))
+
+
+def test_una_tarjeta_vencida_sin_pagar(gastos: Persona, github: GitHubFalso) -> None:
+    clave = inventados.mes_de(0)
+    paquete = inventados.gastos()[clave[:4]]
+    este = next(m for m in paquete["meses"] if m["mes"] == clave)
+    for tarjeta in este["tarjetas"]:
+        tarjeta |= {"pagada": False, "vence": f"{clave}-01"}
+    sobre = inventados.sellar(github.publica, paquete, f"gastos/{clave[:4]}")
+    github.poner(f"gastos/{clave[:4]}.json", sobre)
+    gastos.volver()
+    expect(gastos.page.locator("#gastos-vence")).to_contain_text(f"El 01/{clave[5:]} vencieron")
 
 
 def test_vencimientos_y_cuotas(gastos: Persona) -> None:
@@ -130,21 +157,12 @@ def test_ocultar_los_montos_tambien_en_gastos(gastos: Persona) -> None:
     assert pesos(total(mes(0))).lstrip("$") not in texto
 
 
-def test_sin_planillas(persona: Persona, github: GitHubFalso) -> None:
-    persona.configurar()
-    persona.page.locator("#secciones").get_by_role("link", name="Mis gastos").click()
-    titulo = persona.page.get_by_role("heading", name="Todavía no hay gastos para mostrar.")
-    expect(titulo).to_be_visible()
-    assert persona.errores == []
-
-
 def test_avisa_si_la_lectura_no_cerro(gastos: Persona, github: GitHubFalso) -> None:
     estado = github.leer("estado-gastos.json")
     github.poner("estado-gastos.json", estado | {"resultado": "con errores"})
-    gastos.page.reload()
-    gastos.entrar()
+    gastos.volver()
     gastos.page.locator("#secciones").get_by_role("link", name="Ajustes").click()
-    expect(gastos.page.locator("#ajustes-titulo")).to_contain_text("planillas de gastos no cerró")
+    expect(gastos.page.locator("#ajustes-titulo")).to_contain_text("lectura de tus gastos no cerró")
 
 
 def test_bajar_para_excel(gastos: Persona) -> None:

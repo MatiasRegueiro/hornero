@@ -5,7 +5,6 @@ import { numero } from "./util.js";
 
 /** @typedef {import("./calculos.js").Moneda} Moneda */
 
-export const NOMBRE_DEL_DOLAR = { mep: "MEP", ccl: "CCL", ars: "MEP" };
 const TAPADO = "•••••";
 
 /** @param {string} texto */
@@ -16,6 +15,11 @@ export function plata(valor, moneda, decimales = 0) {
   const signo = valor < 0 ? "−" : "";
   return tapar(`${signo}${moneda === "ars" ? "$" : "USD "}${numero(Math.abs(valor), decimales)}`);
 }
+
+/** @param {number} valor @param {number} [decimales] */
+export const pesos = (valor, decimales = 0) => plata(valor, "ars", decimales);
+/** Con el signo también cuando suma. @param {string} texto @param {number} valor */
+export const conSigno = (texto, valor) => (valor > 0 && !app.ocultos ? `+${texto}` : texto);
 
 /** Un precio con los decimales que hacen falta. @param {number} valor @param {Moneda} moneda */
 export function precio(valor, moneda) {

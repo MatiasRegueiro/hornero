@@ -29,11 +29,14 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 
 - **Cartera y movimientos:** tarea programada de Claude con el conector de IOL (solo lectura). Cifra con la clave pública y sube a `hornero-datos`.
 - **Gastos:** GitHub Actions baja de Drive las planillas (solo lectura, sin guardar claves). `tarea/gastos.py` toma lo de Matías y cifra un archivo por año. Los números de otras personas no se leen.
-- **Dólar, BCRA e índices:** la página los pide en el momento y un robot de GitHub Actions guarda el valor de cada día.
+- **Dólar, inflación y tasas:** la página los pide en el momento a DolarAPI y ArgentinaDatos.
 - Toda cifra tiene su fuente y su hora, en un botón de información o en Ajustes. Si una fuente falla, se muestra el último valor con su fecha, nunca un cero ni un valor inventado.
 
 ## Cuidados con los números
 
+- **El dólar es el MEP.** El CCL no se usa ni se muestra.
+- **Ingresos en dólares:** cada mes con el MEP de su cierre. La ganancia en dólares es la de la cartera medida en dólares, no la ganancia en pesos convertida.
+- **Un mes sin terminar** no se compara ni entra en promedios.
 - **Cambios de ratio:** IOL no ajusta los precios históricos. Ejemplo comprobado: SPY pasó de 20:1 a 60:1 el 29/05/2026. Usar la tabla de ratios y controlar que `precio en EE.UU. × CCL ÷ precio en pesos` dé el ratio.
 - **Ingresos:** el sueldo sale de los recibos y se completa a mano. Lo que ganan las inversiones en un mes es sin contar aportes, aunque no se haya vendido.
 - **Aportes no son ganancia:** el rendimiento se calcula ponderado por tiempo (TWR) y se compara con el que informa IOL.
@@ -70,6 +73,8 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 - Horas en formato de 24 h, zona `America/Argentina/Buenos_Aires`. Números con formato `es-AR`.
 - Pensada para PC de escritorio; en pantallas chicas tiene que leerse, no más.
 - Cada sección empieza con su respuesta en la franja azul; abajo van los detalles.
+- Cada sector va en su recuadro. En las tablas, la moneda va una vez, en el título de la columna o de la tabla.
+- Nada amontonado: si dos controles no entran cómodos en un renglón, va uno por renglón.
 - Modo claro y oscuro con las mismas funciones.
 - Subas y bajas: signo y color, nunca solo color.
 - Márgenes chicos: el contenido usa hasta 1840 px. Los textos cortos van en un renglón, sin ancho máximo.
@@ -91,7 +96,7 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 ## Pruebas
 
 - Comandos en `README.md`. Todo corre también en GitHub Actions, en Chrome, Firefox y Safari, y deja las capturas como archivos del flujo.
-- Los datos de prueba son inventados y no pueden parecerse a las tenencias reales.
+- Los datos de prueba son inventados y no pueden parecerse a las tenencias reales, tampoco los precios. La fecha de las pruebas es fija (`HOY`).
 - Cada error que se encuentra lleva una prueba que falle sin el arreglo.
 
 - Cálculos: pruebas unitarias con casos hechos a mano y contraste con los valores de IOL.

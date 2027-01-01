@@ -1,6 +1,7 @@
 // Arma la página que se publica, en sitio/, a partir de docs/: un archivo de
 // JavaScript y uno de CSS, achicados y con un resumen de su contenido en el
-// nombre, y argon2.js, el trabajador que estira la frase.
+// nombre; lo que casi no se usa, como la lista de palabras para una frase, en
+// archivos aparte; y argon2.js, el trabajador que estira la frase.
 //
 // Uso: npm run construir
 
@@ -26,17 +27,21 @@ export async function construir(destino = join(RAIZ, "sitio")) {
   await rm(destino, { recursive: true, force: true });
   await mkdir(destino, { recursive: true });
   const armar = (opciones) =>
-    build({ bundle: true, minify: true, target: "es2024", charset: "utf8", absWorkingDir: RAIZ, outdir: destino, legalComments: "none", ...opciones });
+    build({ bundle: true, minify: true, target: "es2024", charset: "utf8", absWorkingDir: RAIZ, outdir: destino, legalComments: "none", sourcemap: "linked", ...opciones });
   const armados = await Promise.all([
-    armar({ entryPoints: ["docs/js/app.js", "docs/css/estilos.css"], format: "esm", loader: { ".woff2": "file" }, entryNames: CON_RESUMEN, assetNames: CON_RESUMEN, metafile: true }),
+    armar({ entryPoints: ["docs/js/app.js", "docs/css/estilos.css"], format: "esm", splitting: true, chunkNames: CON_RESUMEN, loader: { ".woff2": "file" }, entryNames: CON_RESUMEN, assetNames: CON_RESUMEN, metafile: true }),
     // inicio.js va antes de dibujar la página: no es un módulo.
     armar({ entryPoints: ["docs/js/inicio.js"], format: "iife", entryNames: CON_RESUMEN, metafile: true }),
     armar({ entryPoints: { argon2: "docs/js/argon2-trabajador.js" }, format: "iife" }),
   ]);
   const nombres = new Map(); // "css/estilos.css" → "estilos-ABC123.css"
+  /** Los archivos que la página necesita sí o sí: se piden junto con el primero. */
+  const enseguida = new Set();
   for (const { outputs } of armados.flatMap(({ metafile }) => metafile ?? [])) {
-    for (const [salida, { inputs, entryPoint }] of Object.entries(outputs)) {
+    for (const [salida, { inputs, entryPoint, imports }] of Object.entries(outputs)) {
+      if (salida.endsWith(".map")) continue;
       nombres.set(relative("docs", entryPoint ?? Object.keys(inputs)[0]), basename(salida));
+      if (entryPoint === "docs/js/app.js") for (const { path, kind } of imports) if (kind === "import-statement") enseguida.add(basename(path));
     }
   }
   for (const [origen, copia] of Object.entries(COPIAS)) await cp(join(RAIZ, origen), join(destino, copia));
@@ -46,6 +51,7 @@ export async function construir(destino = join(RAIZ, "sitio")) {
       if (!nombres.has(ruta)) throw new Error(`index.html usa ${ruta}, que no se armó.`);
       return `${atributo}="${nombres.get(ruta)}"`;
     })
+    .replace("</head>", () => `${[...enseguida].map((archivo) => `<link rel="modulepreload" href="${archivo}">\n`).join("")}</head>`)
     .replace(/\n\s+/g, "\n");
   const archivos = (await readdir(destino)).filter((archivo) => /\.(js|css|woff2|svg)$/.test(archivo)).sort();
   const { version } = JSON.parse(await readFile(join(RAIZ, "package.json"), "utf8"));

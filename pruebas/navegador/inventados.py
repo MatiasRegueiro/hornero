@@ -1,4 +1,10 @@
-"""Una cartera inventada, con la misma forma que devuelve IOL. Ningún dato es real."""
+"""Una cartera inventada, con la misma forma que devuelve IOL. Ningún dato es real.
+
+Los activos existen, para probar cómo se clasifican, pero los precios, el dólar y
+las cantidades son números redondos que no se parecen a los del mercado. La fecha
+es fija, para que las pruebas den lo mismo cualquier día; con la variable HOY se
+prueban otras.
+"""
 
 from __future__ import annotations
 
@@ -9,7 +15,7 @@ import math
 import os
 import random
 from base64 import b64decode, b64encode
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -20,35 +26,36 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 ZONA = ZoneInfo("America/Argentina/Buenos_Aires")
-MEP, CCL = 1650.0, 1740.0
+HOY = datetime.fromisoformat(os.environ.get("HOY") or "2027-03-16T15:00:00-03:00")
+MEP = 1000.0
 # símbolo, nombre, tipo, moneda, cantidad, precio en pesos, promedio en pesos, hoy
 POSICIONES = [
-    ("DIA", "Cedear Spdr Dow Jones", "CEDEARS", "ARS", 240, 21270.0, 16335.0, 0.61),
-    ("VALE", "Cedear Vale Sa", "CEDEARS", "ARS", 40, 58500.0, 43065.0, 0.84),
-    ("EWJ", "Cedear Ishares Msci Japan", "CEDEARS", "ARS", 260, 11530.0, 11632.5, -0.21),
-    ("EWZ", "Cedear Ishares Msci Brazil", "CEDEARS", "ARS", 150, 10030.0, 10395.0, -0.46),
-    ("SLV", "Cedear Ishares Silver Trust", "CEDEARS", "ARS", 180, 11250.0, 12210.0, 0.33),
-    ("PRPLPEB", "Premier Renta Plus", "Fondo Común de Inversión", "ARS", 71000.5, 44.1, 41.2, 0.09),
+    ("DIA", "Cedear Spdr Dow Jones", "CEDEARS", "ARS", 500, 9000.0, 7000.0, 0.61),
+    ("VALE", "Cedear Vale Sa", "CEDEARS", "ARS", 100, 20000.0, 15000.0, 0.84),
+    ("EWJ", "Cedear Ishares Msci Japan", "CEDEARS", "ARS", 600, 4000.0, 4100.0, -0.21),
+    ("EWZ", "Cedear Ishares Msci Brazil", "CEDEARS", "ARS", 300, 4500.0, 4700.0, -0.46),
+    ("SLV", "Cedear Ishares Silver Trust", "CEDEARS", "ARS", 200, 8000.0, 9000.0, 0.33),
+    ("PRPLPEB", "Premier Renta Plus", "Fondo Común de Inversión", "ARS", 50000.5, 60.0, 55.0, 0.09),
     (
         "ADCGLOA",
         "Adcap Renta Dólar",
         "Fondo Común de Inversión",
         "USD",
-        2228.4,
-        1814.3,
-        1732.5,
-        0.02,
+        3000.4,
+        1100.0,
+        1050.0,
+        0.0,
     ),
-    ("YMCXO", "ON Ypf 2031", "Obligaciones Negociables ON", "USD", 2500, 1716.0, 1683.0, 0.0),
-    ("TECO2", "Telecom Argentina Sa", "Acciones", "ARS", 260, 3150.0, 2980.0, 0.12),
-    ("ABEV", "Cedear Ambev Sa", "CEDEARS", "ARS", 310, 1312.5, 1395.0, -1.02),
-    ("TXR", "Cedear Ternium Sa", "CEDEARS", "ARS", 12, 15240.0, 13980.0, 1.35),
-    ("AL35", "Bono Argentina 2035 Ley Arg", "Títulos Públicos", "USD", 900, 1243.0, 1102.0, 0.4),
+    ("YMCXO", "ON Ypf 2031", "Obligaciones Negociables ON", "USD", 2000, 1050.0, 1000.0, 0.0),
+    ("TECO2", "Telecom Argentina Sa", "Acciones", "ARS", 400, 2000.0, 1800.0, 0.12),
+    ("ABEV", "Cedear Ambev Sa", "CEDEARS", "ARS", 500, 700.0, 800.0, -1.02),
+    ("TXR", "Cedear Ternium Sa", "CEDEARS", "ARS", 20, 9500.0, 8000.0, 1.35),
+    ("AL35", "Bono Argentina 2035 Ley Arg", "Títulos Públicos", "USD", 800, 800.0, 700.0, 0.4),
 ]
 
 
 def hoy() -> datetime:
-    return datetime.now(ZONA)
+    return HOY.astimezone(ZONA)
 
 
 def cartera(cambio: float) -> dict[str, Any]:
@@ -89,17 +96,17 @@ def cartera(cambio: float) -> dict[str, Any]:
     }
 
 
-def paquete(*, dias: int = 365) -> dict[str, Any]:
-    """Lo que guarda la tarea, ya recortado, con un año de historia."""
+def paquete(*, dias: int = 365, atras: int = 0) -> dict[str, Any]:
+    """Lo que guarda la tarea, ya recortado, con un año de historia. Con `atras`, de otro día."""
     azar = random.Random(7)
     ars = cartera(1)
-    leido = hoy()
+    leido = hoy() - timedelta(days=atras)
     fechas = [leido.date() - timedelta(days=i) for i in range(dias, 0, -1)]
     valor, fotos, twr_ars, twr_mep, indice = 1.0, [], [], [], 1.0
     for i, fecha in enumerate(fechas):
         avance = i / (dias - 1)
         habil = fecha.weekday() < 5
-        cambio = 1420 + 230 * avance + 40 * math.sin(i / 23)
+        cambio = 800 + 200 * avance + 25 * math.sin(i / 23)
         dia = 1 + (azar.gauss(0.0006, 0.006) if habil and i else 0)
         aporte = 0.06 if fecha.day == 5 and i else 0.0
         valor = (valor + aporte) * dia
@@ -114,9 +121,7 @@ def paquete(*, dias: int = 365) -> dict[str, Any]:
             "date": f["date"],
             "valuation_ars": f["v"] * escala,
             "valuation_mep": f["v"] * escala / (f["mep"] * ajuste),
-            "valuation_ccl": f["v"] * escala / (f["mep"] * ajuste * CCL / MEP),
             "exchange_rate_mep": f["mep"] * ajuste,
-            "exchange_rate_ccl": f["mep"] * ajuste * CCL / MEP,
             "daily_deposit_ars": f["aporte"] * escala,
             "daily_deposit_usd": 0,
             "daily_withdrawal_ars": 0,
@@ -129,13 +134,12 @@ def paquete(*, dias: int = 365) -> dict[str, Any]:
         "partes": {
             "cartera_ars": ars,
             "cartera_mep": cartera(MEP),
-            "cartera_ccl": cartera(CCL),
             "patrimonio": {"snapshots": snapshots},
             # IOL informa el rendimiento con un día de demora.
             "rendimiento_ars": {"points": twr_ars[:-1]},
             "rendimiento_mep": {"points": twr_mep[:-1]},
             "spy": [
-                {"fecha": str(f), "valor": 600 + 130 * i / dias + 9 * math.sin(i / 11)}
+                {"fecha": str(f), "valor": 100 + 20 * i / dias + 2 * math.sin(i / 11)}
                 for i, f in enumerate(fechas)
                 if f.weekday() < 5
             ],
@@ -242,15 +246,24 @@ def sellar(publica: str, objeto: Any, contexto: str) -> dict[str, Any]:
     }
 
 
+def mep_del(dia: date) -> float:
+    """El dólar de cada día: sube medio peso por día hasta MEP."""
+    return MEP - (hoy().date() - dia).days * 0.5
+
+
 def fuentes() -> dict[str, Any]:
     """Respuestas inventadas de DolarAPI y ArgentinaDatos."""
     ahora = hoy()
-    casas = {"oficial": 1655, "blue": 1680, "bolsa": MEP, "contadoconliqui": CCL}
+    casas = {"oficial": 1010, "blue": 1020, "bolsa": MEP}
     meses = []
     fin = ahora.date().replace(day=1) - timedelta(days=1)
     for _ in range(60):
         meses.append({"fecha": str(fin), "valor": 1.8})
         fin = fin.replace(day=1) - timedelta(days=1)
+    dolares = [
+        {"casa": "bolsa", "fecha": str(dia), "compra": mep_del(dia) - 5, "venta": mep_del(dia)}
+        for dia in (ahora.date() - timedelta(days=d) for d in range(1100, 0, -1))
+    ]
     return {
         "https://dolarapi.com/v1/dolares": [
             {
@@ -268,6 +281,7 @@ def fuentes() -> dict[str, Any]:
             "fechaActualizacion": ahora.isoformat(),
         },
         "https://api.argentinadatos.com/v1/finanzas/indices/inflacion": meses[::-1],
+        "https://api.argentinadatos.com/v1/cotizaciones/dolares/bolsa": dolares,
         "https://api.argentinadatos.com/v1/finanzas/tasas/depositos30Dias": [
             {"fecha": str(ahora.date() - timedelta(days=d)), "valor": 0.24}
             for d in range(400, 0, -1)

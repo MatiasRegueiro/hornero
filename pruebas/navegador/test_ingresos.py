@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import re
+from datetime import timedelta
+from typing import Any
 
 import inventados
 import pytest
-from conftest import GitHubFalso, Persona
+from conftest import Persona
 from playwright.sync_api import expect
-
-CAJAS = """() => [...document.querySelectorAll('h2, .lista-mes, #anios-tabla')]
-  .filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().top + scrollY))"""
 
 
 @pytest.fixture
@@ -22,10 +21,16 @@ def ingresos(persona: Persona) -> Persona:
     return persona
 
 
-def numero(texto: str) -> int:
-    """«+$1.234» → 1234, con su signo."""
-    digitos = int(re.sub(r"\D", "", texto))
-    return -digitos if "−" in texto else digitos
+def numero(texto: str) -> float:
+    """«+$1.234,50» → 1234.5, con su signo."""
+    valor = float(re.sub(r"[^\d,]", "", texto).replace(",", "."))
+    return -valor if "−" in texto else valor
+
+
+def cierre_anterior(fotos: list[dict[str, Any]], campo: str) -> float:
+    """El valor al cierre del primer mes: desde ahí se cuentan las ganancias."""
+    primero = next(i for i, f in enumerate(fotos) if f["date"].endswith("-01"))
+    return fotos[max(0, primero - 1)][campo]
 
 
 def test_el_total_es_la_suma(ingresos: Persona) -> None:
@@ -33,57 +38,84 @@ def test_el_total_es_la_suma(ingresos: Persona) -> None:
     celdas = page.locator("#ingresos-tabla tbody tr").first.locator("td").all_inner_texts()
     sueldo, inversiones, total = (numero(c) for c in celdas[1:4])
     assert sueldo == inventados.ingresos()["meses"][-1]["monto"]
-    assert abs(sueldo + inversiones - total) <= 1  # Cada cifra se redondea sola.
-    expect(page.locator("#ingresos-titulo")).to_contain_text(f"ganaste {celdas[3]}")
+    assert sueldo + inversiones == pytest.approx(total, abs=0.02)
+    expect(page.locator("#ingresos-titulo")).to_contain_text(f"llevás ganados ${celdas[3]}")
     # Las ganancias de los meses y los aportes explican todo el cambio de la cartera.
     fotos = inventados.paquete()["partes"]["patrimonio"]["snapshots"]
     pie = page.locator("#inversiones-tabla tfoot td").all_inner_texts()
-    cambio = inventados.cartera(1)["total_valuation"] - fotos[0]["valuation_ars"]
-    assert abs(numero(pie[1]) + numero(pie[2]) - cambio) <= 2
+    cambio = inventados.cartera(1)["total_valuation"] - cierre_anterior(fotos, "valuation_ars")
+    assert numero(pie[1]) + numero(pie[2]) == pytest.approx(cambio, abs=1)
     assert ingresos.errores == []
 
 
 def test_ver_solo_una_parte(ingresos: Persona) -> None:
     page = ingresos.page
-    antes = page.evaluate(CAJAS)
+    antes = ingresos.lugares()
     titulo = page.locator("#ingresos-titulo")
     que = page.locator("#ingresos-que")
     que.get_by_role("button", name="Sueldo").click()
     expect(titulo).to_contain_text("cobraste $980.000")
     expect(page.locator("#ingresos-barras .kr")).to_have_count(0)
     que.get_by_role("button", name="Inversiones").click()
-    expect(titulo).to_contain_text("tus inversiones")
+    expect(titulo).to_contain_text("tus inversiones van")
     expect(page.locator("#ingresos-barras .kc")).to_have_count(0)
-    assert page.evaluate(CAJAS) == antes
+    assert ingresos.lugares() == antes
     # Elegir un mes en la tabla lo marca también en las barras.
     page.locator("#ingresos-tabla tbody tr").nth(2).get_by_role("button").click()
     marcada = page.locator("#ingresos-barras [aria-pressed=true]")
     expect(marcada).to_have_attribute("data-mes", inventados.mes_de(2))
-    assert page.evaluate(CAJAS) == antes
+    assert ingresos.lugares() == antes
 
 
-def test_cargar_un_sueldo(ingresos: Persona, github: GitHubFalso) -> None:
+def test_en_dolares(ingresos: Persona) -> None:
     page = ingresos.page
-    ingresos.boton("Cargar sueldo").click()
-    expect(page.locator("[name=mes]")).to_have_value(inventados.mes_de(-1))
-    page.locator("[name=mes]").select_option(inventados.mes_de(0))
-    page.locator("[name=monto]").fill("2000000")
-    ingresos.boton("Guardar").click()
-    expect(page.locator("#ingresos-detalle")).to_contain_text("$2.000.000 de sueldo")
-    page.wait_for_timeout(1200)
-    assert "personal.json" in github.escrituras
-    assert b"2000000" not in github.archivos["personal.json"]
-    page.reload()
-    ingresos.entrar()
-    expect(page.locator("#ingresos-detalle")).to_contain_text("$2.000.000 de sueldo")
-    # Mis gastos lo usa para saber qué parte se fue.
-    page.locator("#secciones").get_by_role("link", name="Mis gastos").click()
-    expect(page.locator("#gastos-titulo")).to_contain_text("el 22% de tus ingresos")
+    antes = ingresos.lugares()
+    page.locator("#ingresos-unidad").get_by_role("button", name="Dólares").click()
+    assert ingresos.lugares() == antes
+    # Cada sueldo va con el último MEP de su mes.
+    ahora = inventados.hoy().date()
+    cierre = ahora.replace(day=1) - timedelta(days=1)
+    sueldo = inventados.ingresos()["meses"][-2]["monto"] / inventados.mep_del(cierre)
+    fila = page.locator("#ingresos-tabla tbody tr").nth(1).locator("td")
+    assert numero(fila.nth(1).inner_text()) == pytest.approx(sueldo, abs=0.01)
+    # Los aportes y las ganancias explican lo que cambió la cartera en dólares.
+    fotos = inventados.paquete()["partes"]["patrimonio"]["snapshots"]
+    cambio = inventados.cartera(inventados.MEP)["total_valuation"] - cierre_anterior(
+        fotos, "valuation_mep"
+    )
+    pie = [numero(c) for c in page.locator("#inversiones-tabla tfoot td").all_inner_texts()[1:3]]
+    assert sum(pie) == pytest.approx(cambio, abs=0.5)
+    fila.nth(0).get_by_role("button").click()
+    expect(page.locator("#ingresos-titulo")).to_contain_text("ganaste USD")
+    dolar = f"{inventados.mep_del(cierre):.2f}".replace(".", ",")
+    expect(page.locator("#ingresos-detalle")).to_contain_text(f"con el MEP a ${dolar}")
+    expect(page.locator("#anios-tabla th").nth(4)).to_have_text("Por mes")
+    expect(page.locator("[data-unidad]").first).to_have_text("En dólares MEP")
+    page.locator("#ingresos-unidad [data-v=hoy]").hover()
+    expect(page.get_by_role("tooltip")).to_contain_text("No usa UVA")
+    assert ingresos.errores == []
 
 
-def test_sin_nada(persona: Persona) -> None:
+def test_ocultar_los_montos_en_ingresos(ingresos: Persona) -> None:
+    page = ingresos.page
+    ingresos.boton("Ocultar montos").click()
+    for unidad in ("Dólares", "Pesos de hoy"):
+        page.locator("#ingresos-unidad").get_by_role("button", name=unidad).click()
+        # El valor del dólar es público: ese sí se ve.
+        texto = re.sub(r"MEP a \$[\d.,]+", "", page.locator("body").inner_text())
+        assert not re.search(r"(?:\$|USD)\s?\d|\d,\d\d(?!%)", texto)
+        page.locator("#ingresos-barras [data-mes]").last.hover()
+        expect(page.get_by_role("tooltip")).to_contain_text("Total")
+        assert not re.search(r"\d,\d\d", page.get_by_role("tooltip").inner_text())
+        page.mouse.move(2, 2)
+
+
+def test_sin_datos(persona: Persona) -> None:
     persona.configurar()
-    persona.page.locator("#secciones").get_by_role("link", name="Mis ingresos").click()
-    titulo = persona.page.get_by_role("heading", name="Todavía no hay ingresos para mostrar.")
-    expect(titulo).to_be_visible()
+    for seccion, titulo in (
+        ("Mis ingresos", "Todavía no hay ingresos para mostrar."),
+        ("Mis gastos", "Todavía no hay gastos para mostrar."),
+    ):
+        persona.page.locator("#secciones").get_by_role("link", name=seccion).click()
+        expect(persona.page.get_by_role("heading", name=titulo)).to_be_visible()
     assert persona.errores == []

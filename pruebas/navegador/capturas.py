@@ -17,19 +17,6 @@ ANCHOS = (1090, 1440, 1920)
 DESBORDE = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
 
 
-def preparar(page: Page, github: conftest.GitHubFalso, direccion: str) -> None:
-    respuestas = inventados.fuentes()
-    page.route(
-        lambda url: not url.startswith(direccion),
-        lambda r: (
-            r.fulfill(json=respuestas[r.request.url], headers=conftest.CORS)
-            if r.request.url in respuestas
-            else r.abort()
-        ),
-    )
-    page.route("https://api.github.com/**", github.atender)
-
-
 def main(destino: Path) -> None:
     destino.mkdir(parents=True, exist_ok=True)
     with conftest.servir_sitio() as direccion, sync_playwright() as p:
@@ -44,8 +31,8 @@ def main(destino: Path) -> None:
                     reduced_motion="reduce",
                 )
                 github = conftest.GitHubFalso()
+                conftest.simular(contexto, github, direccion)
                 page = contexto.new_page()
-                preparar(page, github, direccion)
                 alguien = conftest.Persona(page, github, direccion, destino)
 
                 def foto(nombre: str, page: Page = page, clave: str = f"{tema}-{ancho}") -> None:

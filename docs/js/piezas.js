@@ -3,18 +3,19 @@
 
 import { explicar } from "./ayuda.js";
 import { $, $$, h, icono, llenar } from "./dom.js";
-import { leerNumero, numero } from "./util.js";
+import { formatoAlEscribir, leerNumero } from "./util.js";
 
 export const calma = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let quitarAviso = 0;
-/** Un aviso corto abajo. @param {string} texto */
-export function avisar(texto) {
+/** Un aviso corto abajo, con un botón si se puede hacer algo. @param {string} texto @param {{ nombre: string, hacer: () => void }} [accion] */
+export function avisar(texto, accion) {
   const caja = $("#aviso");
-  caja.textContent = texto;
+  const cerrar = () => caja.classList.remove("on");
+  llenar(caja, texto, accion && h("button", { type: "button", onclick: () => { cerrar(); accion.hacer(); } }, accion.nombre));
   caja.classList.add("on");
   clearTimeout(quitarAviso);
-  quitarAviso = window.setTimeout(() => caja.classList.remove("on"), 3500);
+  quitarAviso = window.setTimeout(cerrar, accion ? 8000 : Math.max(3500, texto.length * 60));
 }
 
 /** El botón de información: el texto aparece al pasar el mouse o con el teclado. @param {string} texto */
@@ -28,7 +29,9 @@ export const palabra = (texto, explicacion) => explicar(h("span", { class: "ay",
  * @param {HTMLElement} caja @param {[string, string][]} opciones @param {string} elegido @param {(valor: string) => void} alElegir
  */
 export function selector(caja, opciones, elegido, alElegir) {
-  llenar(caja, ...opciones.map(([valor, nombre]) => h("button", { type: "button", "data-v": valor }, nombre)));
+  // Si las opciones son las mismas quedan los mismos botones: no se pierde el foco ni su explicación.
+  const iguales = caja.childElementCount === opciones.length && opciones.every(([valor], i) => /** @type {HTMLElement} */ (caja.children[i]).dataset.v === valor);
+  if (!iguales) llenar(caja, ...opciones.map(([valor, nombre]) => h("button", { type: "button", "data-v": valor }, nombre)));
   const marcar = (/** @type {string} */ valor) => $$("button", caja).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === valor)));
   marcar(elegido);
   caja.onclick = (evento) => {
@@ -38,6 +41,12 @@ export function selector(caja, opciones, elegido, alElegir) {
     alElegir(String(boton.dataset.v));
   };
   return marcar;
+}
+
+/** Qué quiere decir cada opción de «Pesos de cada mes» y «Pesos de hoy». @param {HTMLElement} caja */
+export function explicarPesos(caja) {
+  explicar($("[data-v=mes]", caja), "El monto tal como fue en su momento, sin ajustar.");
+  explicar($("[data-v=hoy]", caja), "Cada monto, llevado a los precios de hoy con la inflación de cada mes, hasta el último dato publicado. Sirve para comparar meses lejanos. No usa UVA.");
 }
 
 // --- Menú de tres puntos ---------------------------------------------------------------
@@ -85,12 +94,17 @@ export function prepararMenus() {
     if (Math.abs(scrollY - altoAlAbrir) <= 60) return;
     for (const id of ["#menu", "#fechas"]) if ($(id).matches(":popover-open")) $(id).hidePopover();
   }, { passive: true });
-  document.addEventListener("input", (e) => {
-    const campo = /** @type {any} */ (e.target);
+  document.addEventListener("input", (/** @type {any} */ e) => {
+    const campo = e.target;
     if (!campo.matches?.("[data-num]")) return;
-    const [entero, ...resto] = campo.value.replace(/[^\d,]/g, "").split(",");
-    const conPuntos = entero ? numero(Number(entero)) : "";
-    campo.value = resto.length ? `${conPuntos || "0"},${resto.join("").slice(0, 2)}` : conPuntos;
+    let texto = campo.value;
+    const cursor = campo.selectionStart ?? texto.length;
+    // El punto del teclado numérico es la coma decimal; también si se pega «1500.50».
+    if (e.data === "." && texto[cursor - 1] === ".") texto = `${texto.slice(0, cursor - 1)},${texto.slice(cursor)}`;
+    else if (e.inputType === "insertFromPaste" && /^\D*\d+\.\d{1,2}\D*$/.test(texto)) texto = texto.replace(".", ",");
+    const listo = formatoAlEscribir(texto, cursor);
+    campo.value = listo.texto;
+    campo.setSelectionRange(listo.cursor, listo.cursor);
   });
 }
 
@@ -247,7 +261,10 @@ export function preguntar({ titulo, texto, campos = [], ok = "Guardar", guardar,
   h("div", { class: "act" }, boton, h("button", { type: "button", class: "btn q", onclick: () => dialogo.close() }, "Cancelar"),
     borrar && h("button", { type: "button", class: "lk down fin", onclick: () => { dialogo.close(); borrar(); } }, "Borrar")));
   llenar(dialogo, formulario);
-  dialogo.onclick = (/** @type {MouseEvent} */ e) => { if (e.target === dialogo) dialogo.close(); };
+  // Se cierra tocando afuera, pero no si el toque empezó adentro, como al seleccionar un texto.
+  let empezoAfuera = false;
+  dialogo.onpointerdown = (/** @type {PointerEvent} */ e) => { empezoAfuera = e.target === dialogo; };
+  dialogo.onclick = (/** @type {MouseEvent} */ e) => { if (empezoAfuera && e.target === dialogo) dialogo.close(); };
   dialogo.onclose = () => llenar(dialogo); // No queda nada escrito en la página.
   dialogo.showModal();
 }

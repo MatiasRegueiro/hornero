@@ -38,6 +38,8 @@ uv run python pruebas/navegador/capturas.py capturas
 - [`CHANGELOG.md`](CHANGELOG.md): qué cambió, qué está probado y qué falta.
 - [`CLAUDE.md`](CLAUDE.md): reglas de trabajo.
 
+Cada cambio en `main` se prueba en los tres navegadores y, si pasa todo, se publica. Las pruebas usan una fecha fija; con `HOY=2027-01-01T10:00:00-03:00` se prueba otra.
+
 ## Licencias de lo que se usa
 
 | Qué | Licencia |

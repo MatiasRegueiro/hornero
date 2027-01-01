@@ -32,8 +32,12 @@ SITIO = RAIZ / "sitio"
 MOTOR = os.environ.get("MOTOR", "chromium")
 FRASE = "molino tranquilo sobre el arroyo"
 PERMISO = "github_pat_" + "A1b2C3d4E5" * 5
-CLAVE_DE_PRUEBA = {"prueba": True, "publica": "BII59taQ"}
 REPO = "https://api.github.com/repos/MatiasRegueiro/hornero-datos"
+
+LUGARES = """() => [...document.querySelectorAll(
+    'h2, .seg, .lista-mes, .ground .scroll, #tenencias-caja, #comprometido')]
+  .filter((e) => e.offsetParent)
+  .map((e) => Math.round(e.getBoundingClientRect().top + scrollY))"""
 
 expect.set_options(timeout=10_000)
 
@@ -42,17 +46,15 @@ class GitHubFalso:
     """Guarda archivos y pedidos en memoria y contesta como la API."""
 
     def __init__(self) -> None:
-        """Arranca con lo que hay hoy en hornero-datos: una clave de prueba."""
+        """Arranca vacío."""
         self.archivos: dict[str, bytes] = {}
-        self.pedidos: list[dict[str, Any]] = []
         self.privado = True
         self.permiso = PERMISO
         self.solo_lectura = False
         self.caido = False
-        self.tarea_automatica = True
         self.conflictos = 0
+        self.lecturas: list[str] = []
         self.escrituras: list[str] = []
-        self.poner("tarea/clave-publica.json", CLAVE_DE_PRUEBA)
 
     def poner(self, ruta: str, contenido: Any) -> None:
         self.archivos[ruta] = json.dumps(contenido, indent=1).encode() + b"\n"
@@ -68,9 +70,9 @@ class GitHubFalso:
     def publica(self) -> str:
         return self.leer("tarea/clave-publica.json")["publica"]
 
-    def correr_tarea(self, **cambios: Any) -> None:
+    def correr_tarea(self, *, atras: int = 0, **cambios: Any) -> None:
         """Hace lo mismo que la tarea de Claude: cifra una lectura y la guarda."""
-        paquete = inventados.paquete() | cambios
+        paquete = inventados.paquete(atras=atras) | cambios
         contexto = f"cartera/{paquete['leido'][:10]}"
         self.poner(f"{contexto}.json", inventados.sellar(self.publica, paquete, contexto))
         controles = {"IOL en solo lectura": True}
@@ -95,6 +97,8 @@ class GitHubFalso:
     def atender(self, ruta: Route) -> None:
         """Contesta un pedido de la página."""
         pedido = ruta.request
+        if pedido.method == "GET":
+            self.lecturas.append(pedido.url.removeprefix(REPO))
         if pedido.method == "OPTIONS":
             ruta.fulfill(status=204, headers=CORS)
             return
@@ -128,25 +132,6 @@ class GitHubFalso:
             return 404, {"message": "Not Found"}
         if resto.startswith("/contents/") and metodo == "PUT":
             return self.guardar(resto.removeprefix("/contents/"), cuerpo)
-        if resto == "/issues" and metodo == "GET":
-            return 200, [p for p in self.pedidos if p["state"] == "open"]
-        if resto == "/issues" and metodo == "POST":
-            creado = inventados.hoy().isoformat()
-            self.pedidos.append(
-                {
-                    "number": len(self.pedidos) + 1,
-                    "title": cuerpo["title"],
-                    "state": "open",
-                    "created_at": creado,
-                }
-            )
-            if self.tarea_automatica:
-                self.correr_tarea()
-            return 201, self.pedidos[-1]
-        if resto.startswith("/issues/") and metodo == "PATCH":
-            pedido = self.pedidos[int(resto.rpartition("/")[2]) - 1]
-            pedido |= cuerpo
-            return 200, pedido
         return 404, {"message": "Not Found"}
 
     def guardar(self, ruta: str, cuerpo: dict[str, Any]) -> tuple[int, Any]:
@@ -177,7 +162,6 @@ class Persona:
         """Recuerda los errores de la consola para que ninguna prueba los pase por alto."""
         self.page, self.github, self.direccion, self.bajadas = page, github, direccion, bajadas
         self.errores: list[str] = []
-        self.afuera: list[str] = []
         page.on("console", self.anotar)
         page.on("pageerror", lambda e: self.errores.append(str(e)))
 
@@ -226,8 +210,7 @@ class Persona:
         self.configurar()
         self.github.correr_tarea()
         self.github.leer_gastos()
-        self.page.reload()
-        self.entrar()
+        self.volver()
         expect(self.page.locator("#total")).to_contain_text("USD")
 
     def ir(self, seccion: str) -> None:
@@ -235,6 +218,55 @@ class Persona:
         self.page.locator("#secciones").get_by_role("link", name=seccion).click()
         expect(self.page.locator(".sky .page.on h1").first).to_be_visible()
         self.page.wait_for_function("() => document.getAnimations().length === 0")
+
+    def volver(self) -> None:
+        """Recarga la página y entra otra vez."""
+        self.page.reload()
+        self.entrar()
+
+    def agregar(self, nombre: str, monto: str, *, moneda: str = "Dólares", parte: str = "") -> None:
+        """Carga un monto en «Todo mi dinero»."""
+        self.boton("Agregar").click()
+        ventana = self.page.locator("dialog")
+        ventana.locator("[name=nombre]").fill(nombre)
+        ventana.locator("[name=moneda]").select_option(label=moneda)
+        ventana.locator("[name=monto]").press_sequentially(monto)
+        if parte:
+            ventana.locator("[name=parte]").fill(parte)
+        self.boton("Guardar").click()
+        expect(ventana).not_to_be_visible()
+
+    def nombres(self) -> list[str]:
+        """Los renglones de «Todo mi dinero», en orden."""
+        filas = self.page.locator("#dinero .ln > div:nth-child(2)")
+        expect(filas.first).to_be_visible()
+        return filas.evaluate_all("(lista) => lista.map((e) => e.firstChild.textContent)")
+
+    def guardado(self, veces: int = 1) -> None:
+        """Espera a que lo cargado llegue a GitHub."""
+        self.hasta(lambda: self.github.escrituras.count("personal.json") >= veces)
+        self.page.wait_for_timeout(50)
+
+    def hasta(self, condicion: Callable[[], bool]) -> None:
+        """Espera, hasta diez segundos, a que se cumpla algo."""
+        for _ in range(200):
+            if condicion():
+                return
+            self.page.wait_for_timeout(50)
+        pytest.fail("no pasó a tiempo")
+
+    def informe(self) -> str:
+        """El texto que copia el botón de Ajustes."""
+        self.page.evaluate(
+            "() => { navigator.clipboard.writeText = async (t) => { window.informe = t; }; }"
+        )
+        self.boton("Copiar informe").click()
+        self.page.wait_for_function("window.informe")
+        return self.page.evaluate("window.informe")
+
+    def lugares(self) -> list[int]:
+        """Dónde está cada título y cada lista: nada tiene que moverse."""
+        return self.page.evaluate(LUGARES)
 
     def entrar(self, frase: str = FRASE) -> None:
         self.page.locator("[name=frase]").fill(frase)
@@ -258,6 +290,30 @@ def servir_sitio() -> Generator[str]:
         yield f"http://localhost:{servidor.server_port}"
     finally:
         servidor.shutdown()
+
+
+def simular(contexto: BrowserContext, github: GitHubFalso, direccion: str) -> list[str]:
+    """La fecha fija y respuestas inventadas para todo lo que la página pide afuera.
+
+    Devuelve los pedidos que no se esperaban, que se cortan.
+    """
+    respuestas = inventados.fuentes()
+    afuera: list[str] = []
+
+    def otros(ruta: Route) -> None:
+        url = ruta.request.url
+        if url.startswith(direccion):
+            ruta.continue_()
+        elif url in respuestas:
+            ruta.fulfill(json=respuestas[url], headers=CORS)
+        else:
+            afuera.append(url)
+            ruta.abort()
+
+    contexto.clock.set_fixed_time(inventados.HOY)
+    contexto.route("**/*", otros)
+    contexto.route("https://api.github.com/**", github.atender)
+    return afuera
 
 
 @pytest.fixture(scope="session")
@@ -303,20 +359,7 @@ def persona(
     contexto: BrowserContext, github: GitHubFalso, direccion: str, tmp_path: Path
 ) -> Iterator[Persona]:
     """Una persona con la página abierta. Los pedidos que no se esperan se cortan y se anotan."""
-    respuestas = inventados.fuentes()
+    afuera = simular(contexto, github, direccion)
     alguien = Persona(contexto.new_page(), github, direccion, tmp_path)
-
-    def otros(ruta: Route) -> None:
-        url = ruta.request.url
-        if url.startswith(direccion):
-            ruta.continue_()
-        elif url in respuestas:
-            ruta.fulfill(json=respuestas[url], headers=CORS)
-        else:
-            alguien.afuera.append(url)
-            ruta.abort()
-
-    contexto.route("**/*", otros)
-    contexto.route("https://api.github.com/**", github.atender)
     yield alguien
-    assert alguien.afuera == []
+    assert afuera == []

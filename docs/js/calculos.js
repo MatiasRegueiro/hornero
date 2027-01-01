@@ -4,11 +4,11 @@
 import { diasEntre, mover, sumar } from "./util.js";
 
 /**
- * @typedef {"mep" | "ccl" | "ars"} Moneda
- * @typedef {{ simbolo: string, nombre: string, tipo: string, moneda: string, cantidad: number, precio: number, promedio: number, hoy: number, valor: number, ganancia: number, peso: number, cotizado: string, vence: string | null }} Posicion
+ * @typedef {"mep" | "ars"} Moneda
+ * @typedef {{ simbolo: string, nombre: string, tipo: string, moneda: string, cantidad: number, precio: number, promedio: number, hoy: number, valor: number, ganancia: number, cotizado: string, vence: string | null }} Posicion
  * @typedef {{ total: number, efectivo: number, cambio: number, posiciones: Posicion[] }} Cartera
- * @typedef {{ fecha: string, ars: number, mep: number, ccl: number, tcMep: number, tcCcl: number, netoArs: number, netoUsd: number }} Foto
- * @typedef {{ dias: string[], valor: Record<Moneda, number[]>, neto: Record<Moneda, number[]>, indice: Record<Moneda, number[]>, tcMep: number[], tcCcl: number[], desdeIol: number }} Serie
+ * @typedef {{ fecha: string, ars: number, mep: number, tcMep: number, netoArs: number, netoUsd: number }} Foto
+ * @typedef {{ dias: string[], valor: Record<Moneda, number[]>, neto: Record<Moneda, number[]>, indice: Record<Moneda, number[]>, tcMep: number[] }} Serie
  */
 
 const num = (/** @type {unknown} */ valor) => (typeof valor === "number" && Number.isFinite(valor) ? valor : 0);
@@ -33,7 +33,6 @@ export function leerCartera(cruda) {
       hoy: num(p.daily_change_pct) / 100,
       valor: num(p.valuation),
       ganancia: num(p.gain_amount),
-      peso: num(p.weight_pct) / 100,
       cotizado: String(p.quoted_at ?? ""),
       vence: p.due_date ? String(p.due_date).slice(0, 10) : null,
     })),
@@ -45,9 +44,7 @@ export const leerFoto = (s) => ({
   fecha: String(s.date).slice(0, 10),
   ars: num(s.valuation_ars),
   mep: num(s.valuation_mep),
-  ccl: num(s.valuation_ccl),
   tcMep: num(s.exchange_rate_mep),
-  tcCcl: num(s.exchange_rate_ccl),
   netoArs: num(s.daily_deposit_ars) - num(s.daily_withdrawal_ars),
   netoUsd: num(s.daily_deposit_usd) - num(s.daily_withdrawal_usd),
 });
@@ -78,10 +75,8 @@ export function armarSerie({ fotos, twrArs, twrMep }) {
   const neto = {
     ars: lista.map((f) => f.netoArs + f.netoUsd * f.tcMep),
     mep: lista.map((f) => f.netoArs / f.tcMep + f.netoUsd),
-    ccl: lista.map((f) => f.netoArs / (f.tcCcl || f.tcMep) + f.netoUsd),
   };
-  const valor = { ars: lista.map((f) => f.ars), mep: lista.map((f) => f.mep), ccl: lista.map((f) => f.ccl) };
-  let desdeIol = 0;
+  const valor = { ars: lista.map((f) => f.ars), mep: lista.map((f) => f.mep) };
   /** @param {Map<string, number>} twr @param {number[]} v @param {number[]} n */
   const indice = (twr, v, n) => {
     /** @type {number[]} */
@@ -90,7 +85,6 @@ export function armarSerie({ fotos, twrArs, twrMep }) {
       const informado = twr.get(dias[i]);
       if (informado !== undefined) {
         salida.push(1 + informado);
-        desdeIol = Math.max(desdeIol, i);
       } else {
         const base = i ? v[i - 1] + n[i] : 0;
         salida.push(i ? salida[i - 1] * (base > 0 ? v[i] / base : 1) : 1);
@@ -98,14 +92,28 @@ export function armarSerie({ fotos, twrArs, twrMep }) {
     }
     return salida;
   };
-  const ars = indice(twrArs, valor.ars, neto.ars);
-  const mep = indice(twrMep, valor.mep, neto.mep);
-  // IOL no informa el rendimiento en CCL: sale del de pesos y del cambio de ese dólar.
-  const ccl = ars.map((x, i) => (x * (lista[0].tcCcl || 1)) / (lista[i].tcCcl || lista[0].tcCcl || 1));
-  return { dias, valor, neto, indice: { ars, mep, ccl }, tcMep: lista.map((f) => f.tcMep), tcCcl: lista.map((f) => f.tcCcl), desdeIol };
+  return { dias, valor, neto, indice: { ars: indice(twrArs, valor.ars, neto.ars), mep: indice(twrMep, valor.mep, neto.mep) }, tcMep: lista.map((f) => f.tcMep) };
 }
 
-/** El rendimiento calculado por la página, para contrastarlo con el de IOL. @param {Foto[]} fotos @param {"ars" | "mep"} moneda @param {string} hasta */
+/**
+ * Une dos rendimientos acumulados de IOL. Cada lectura arranca en cero el primer
+ * día de su año: el tramo nuevo se engancha donde quedó el viejo.
+ * @param {Map<string, number>} viejo @param {Map<string, number>} nuevo
+ */
+export function encadenar(viejo, nuevo) {
+  const primero = [...nuevo.keys()].sort()[0];
+  if (primero === undefined || !viejo.size) return new Map(viejo.size ? viejo : nuevo);
+  const antes = [...viejo.keys()].filter((dia) => dia <= primero).sort();
+  const enganche = antes.at(-1);
+  if (enganche === undefined) return new Map(nuevo);
+  const factor = (1 + Number(viejo.get(enganche))) / (1 + Number(nuevo.get(primero)));
+  return new Map([
+    ...antes.filter((dia) => dia < primero).map((dia) => /** @type {[string, number]} */ ([dia, Number(viejo.get(dia))])),
+    ...[...nuevo].map(([dia, twr]) => /** @type {[string, number]} */ ([dia, (1 + twr) * factor - 1])),
+  ]);
+}
+
+/** El rendimiento calculado por la página, para contrastarlo con el de IOL. @param {Foto[]} fotos @param {Moneda} moneda @param {string} hasta */
 export function rendimientoPropio(fotos, moneda, hasta) {
   const vacio = new Map();
   const { dias, indice } = armarSerie({ fotos: fotos.filter((f) => f.fecha <= hasta), twrArs: vacio, twrMep: vacio });
@@ -120,7 +128,8 @@ export function tramo(dias, periodo, { desde = "", hasta = "" } = {}) {
   const fin = dias.length - 1;
   const hoy = dias[fin];
   if (periodo === "Elegir") {
-    const a = Math.max(0, dias.findIndex((d) => d >= desde));
+    const primero = dias.findIndex((d) => d >= desde);
+    const a = primero < 0 ? fin : primero;
     let b = fin;
     while (b > 0 && hasta && dias[b] > hasta) b -= 1;
     return b - a < 1 ? [Math.max(0, fin - 7), fin] : [a, b];

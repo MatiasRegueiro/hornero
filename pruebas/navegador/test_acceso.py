@@ -24,7 +24,6 @@ VOLCAR = """async () => {
 def test_configurar_entrar_y_bloquear(persona: Persona, github: GitHubFalso) -> None:
     kit = persona.configurar()
     assert github.escrituras == ["tarea/clave-publica.json"]
-    assert "prueba" not in github.leer("tarea/clave-publica.json")
     texto = kit.read_text()
     assert FRASE not in texto
     assert PERMISO not in texto
@@ -36,36 +35,6 @@ def test_configurar_entrar_y_bloquear(persona: Persona, github: GitHubFalso) -> 
     expect(persona.page.get_by_text("La frase no es correcta.")).to_be_visible()
     persona.entrar(f"  {FRASE.replace(' ', '  ')} ")
     assert persona.errores == []
-
-
-RESTOS = """async () => {
-  const bases = indexedDB.databases ? (await indexedDB.databases()).map((b) => b.name) : [];
-  return [...bases, ...Object.keys(localStorage), ...(await caches.keys())];
-}"""
-
-
-def test_borra_lo_que_dejo_la_pagina_anterior(persona: Persona) -> None:
-    contexto = persona.page.context
-    contexto.route("**/vacia.html", lambda r: r.fulfill(body="", content_type="text/html"))
-    persona.abrir("vacia.html")
-    persona.page.evaluate(
-        """async () => {
-          await new Promise((ok) => {
-            const pedido = indexedDB.open("hornero", 1);
-            pedido.onupgradeneeded = () => pedido.result.createObjectStore("claves");
-            pedido.onsuccess = () => { pedido.result.close(); ok(); };
-          });
-          localStorage.setItem("hornero:sesion", "vieja");
-          localStorage.setItem("hornero:tema", '"dark"');
-          await caches.open("hornero-v1");
-        }"""
-    )
-    persona.configurar()
-    restos = persona.page.evaluate(RESTOS)
-    assert "hornero" not in restos
-    assert "hornero:sesion" not in restos
-    assert "hornero-v1" not in restos
-    assert "hornero:tema" in restos  # Lo que sí se usa queda.
 
 
 @pytest.mark.parametrize("ancho", [1440, 1920])
@@ -166,7 +135,7 @@ def test_permisos_que_no_sirven(
         setattr(github, nombre, valor)
     enlace = persona.page.get_by_role("link", name="Abrí GitHub").get_attribute("href") or ""
     assert "contents=write" in enlace
-    assert "issues=write" in enlace
+    assert "issues" not in enlace  # Solo el permiso que hace falta.
     persona.page.locator("[name=permiso]").fill(permiso)
     persona.boton("Terminar").click()
     expect(persona.page.get_by_role("alert")).to_contain_text(mensaje)
@@ -175,16 +144,7 @@ def test_permisos_que_no_sirven(
 
 def otra_compu(navegador: Browser, github: GitHubFalso, direccion: str, carpeta: Path) -> Persona:
     contexto = navegador.new_context(viewport={"width": 1440, "height": 900}, locale="es-AR")
-    respuestas = conftest.inventados.fuentes()
-
-    def afuera(ruta: Route) -> None:
-        if ruta.request.url in respuestas:
-            ruta.fulfill(json=respuestas[ruta.request.url], headers=conftest.CORS)
-        else:
-            ruta.continue_()
-
-    contexto.route("**/*", afuera)
-    contexto.route("https://api.github.com/**", github.atender)
+    conftest.simular(contexto, github, direccion)
     return Persona(contexto.new_page(), github, direccion, carpeta)
 
 
