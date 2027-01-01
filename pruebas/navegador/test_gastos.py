@@ -42,7 +42,7 @@ def test_el_total_del_mes(gastos: Persona) -> None:
     parte = round(total(este) / ingreso * 100)
     titulo = page.locator("#gastos-titulo")
     expect(titulo).to_contain_text(pesos(round(total(este))))
-    expect(titulo).to_contain_text(f"el {parte}% de tus ingresos")
+    expect(page.locator("#gastos-detalle")).to_have_text(f"Es el {parte}% de tus ingresos.")
     expect(page.locator("#mes-tabla tfoot")).to_contain_text(pesos(total(este), 2))
     filas = page.locator("#mes-tabla tbody tr")
     consumos = sum(len(t["consumos"]) for t in este["tarjetas"]) + len(este["compras"]) + 1
