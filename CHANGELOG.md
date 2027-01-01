@@ -2,6 +2,23 @@
 
 Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agregó, qué se corrigió, qué está probado y qué limitaciones se conocen.
 
+## 0.5.1 (sin publicar)
+
+### Cambiado
+- **Un solo fondo.** Toda la página va sobre el mismo azul, igual que la entrada, y todos los paneles son iguales: blancos en claro y azul noche en oscuro. Antes, la mitad de arriba era azul y la de abajo, negra o blanca.
+- **La entrada** lleva el logo grande arriba del título. Al entrar, se achica y va a la esquina.
+- La misma distancia entre todos los paneles, y el título de las cuatro secciones del mismo tamaño.
+- Los gráficos usan colores propios para cada tema, con contraste de 3 a 1 o más.
+- Mis ingresos: por debajo de 1800 px, las tablas de abajo van una por renglón, así los montos no quedan pegados.
+
+### Corregido
+- `Gastos AAAA.xlsx` se busca también en `Servicios\AAAA`. Antes se miraba solo en la carpeta de las tarjetas. Si está en los dos lugares, vale la que se cambió última.
+- El eje de las barras mezclaba «500.000» con «1,0 M».
+
+### Probado
+- 50 pruebas de cálculos y cifrado, y 105 de uso. Las nuevas miden que haya un solo fondo y un solo color de panel en las cuatro secciones, y que el logo salga y llegue a su lugar.
+- Capturas de todas las pantallas en claro y oscuro, a 1090, 1440 y 1920 px.
+
 ## 0.5.0 (31/12/2026)
 
 ### Agregado

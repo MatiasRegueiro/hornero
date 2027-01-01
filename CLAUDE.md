@@ -73,8 +73,9 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 - Español rioplatense, de vos. Frases cortas. Pocos dos puntos y guiones largos.
 - Horas en formato de 24 h, zona `America/Argentina/Buenos_Aires`. Números con formato `es-AR`.
 - Pensada para PC de escritorio; en pantallas chicas tiene que leerse, no más.
-- Cada sección empieza con su respuesta en la franja azul; abajo van los detalles.
-- Cada sector va en su recuadro. En las tablas, la moneda va una vez, en el título de la columna o de la tabla.
+- Cada sección empieza con su respuesta; abajo van los detalles.
+- Un solo fondo para toda la página, también la entrada (`--sky`), y un solo color de panel (`--bg`). Nada de mitades de distinto color.
+- Cada sector va en su panel, con la misma distancia entre todos (`--sep`). En las tablas, la moneda va una vez, en el título de la columna o de la tabla.
 - Nada amontonado: si dos controles no entran cómodos en un renglón, va uno por renglón.
 - Modo claro y oscuro con las mismas funciones.
 - Subas y bajas: signo y color, nunca solo color.
@@ -88,11 +89,11 @@ Este archivo va en el repositorio público `hornero`: no puede tener montos, ten
 - Todo monto convertido aclara qué dólar usa, su valor y su fecha.
 - Gráficos: nunca dos ejes superpuestos. Si hay dos medidas, dos paneles con la misma línea de tiempo.
 - Cada norma citada lleva enlace oficial y fecha de revisión.
-- Desde 1800 px, la franja azul tiene dos mitades: a la izquierda la respuesta y el gráfico, a la derecha la tabla que se mira junto con él.
+- Desde 1800 px, arriba hay dos mitades: a la izquierda la respuesta y el gráfico, a la derecha la tabla que se mira junto con él.
 - Todo término que no se entienda solo lleva una explicación al pasar el mouse (`palabra` o `explicar`). También se abre con el teclado.
 - Textos de más de un renglón, justificados.
 - Contraste: 4,5 a 1 en textos y 3 a 1 en formas, en los dos temas. Lo mide `pruebas/navegador/contraste.js`.
-- Animaciones de 120 a 200 ms, solo como respuesta a una acción. Ninguna si el sistema pide menos movimiento.
+- Animaciones de 120 a 200 ms, solo como respuesta a una acción. La única más larga es el viaje del logo al entrar, 420 ms. Ninguna si el sistema pide menos movimiento.
 
 ## Pruebas
 

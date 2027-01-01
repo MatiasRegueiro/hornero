@@ -145,5 +145,5 @@ test("se avisa qué falta subir mirando los nombres", () => {
     extractos: new Map([["Sur", ["Caja 2026-04-01.pdf", "Caja 2026-08-01.pdf"]], ["Norte", ["01-12-2026.pdf"]], ["Nada", ["otro.pdf"]]]),
   };
   const lista = faltantes(contenido, "2027-01-20");
-  assert.deepEqual(lista.map((x) => x.slice(0, 44)), ["El recibo de diciembre de 2026 de Radio.", "Gastos 2030.xlsx, en la carpeta 2030 de las ", "Los extractos de Sur desde el 01/08/2026.", "Los extractos de Norte desde el 01/12/2026."]);
+  assert.deepEqual(lista.map((x) => x.slice(0, 44)), ["El recibo de diciembre de 2026 de Radio.", "Gastos 2030.xlsx, en Servicios\\2030. De ahí ", "Los extractos de Sur desde el 01/08/2026.", "Los extractos de Norte desde el 01/12/2026."]);
 });

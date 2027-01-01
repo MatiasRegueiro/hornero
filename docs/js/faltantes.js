@@ -29,7 +29,7 @@ export function faltantes({ recibos, planillas, extractos }, hoy = diaDe()) {
     if (ultimo < pasado && ultimo >= mesMas(pasado, -3)) faltan.push(`El recibo de ${mesYAnio(pasado)} de ${rama.replace(/^.*-\s*/, "")}.`);
   }
   for (const { anio, casa } of planillas) {
-    if (!casa && String(anio) >= mesActual().slice(0, 4)) faltan.push(`Gastos ${anio}.xlsx, en la carpeta ${anio} de las tarjetas. De ahí salen el aporte a la casa y los vencimientos.`);
+    if (!casa && String(anio) >= mesActual().slice(0, 4)) faltan.push(`Gastos ${anio}.xlsx, en Servicios\\${anio}. De ahí salen el aporte a la casa y los vencimientos.`);
   }
   for (const [cuenta, nombres] of extractos) {
     const fechas = [...new Set(nombres.map(fechaDelNombre).filter(Boolean))].sort();

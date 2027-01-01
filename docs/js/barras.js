@@ -3,7 +3,7 @@
 import { explicar } from "./ayuda.js";
 import { $$, h, llenar } from "./dom.js";
 import { tapar } from "./formato.js";
-import { abreviar, marcas } from "./grafico.js";
+import { escala, marcas } from "./grafico.js";
 import { mesCorto, mesYAnio, tituloDelMes } from "./meses.js";
 import { sumar } from "./util.js";
 
@@ -36,8 +36,10 @@ export function dibujarBarras(caja, { lista, partes, elegido, monto, crecer = tr
       return [h("b", null, tituloDelMes(b.mes)), h("table", null, h("tbody", null, ...filas.map(([x, y]) => h("tr", null, h("td", null, x), h("td", null, y)))))];
     });
   });
+  const guias = marcas(piso, tope, 4);
+  const escrito = escala(guias);
   llenar(caja,
-    h("div", { class: "guias", "aria-hidden": "true" }, ...marcas(piso, tope, 4).map((v) => h("span", { class: v === 0 ? "cero" : "", estilo: { bottom: `${(((v - piso) / alto) * 100).toFixed(2)}%` } }, h("small", null, tapar(abreviar(v)))))),
+    h("div", { class: "guias", "aria-hidden": "true" }, ...guias.map((v) => h("span", { class: v === 0 ? "cero" : "", estilo: { bottom: `${(((v - piso) / alto) * 100).toFixed(2)}%` } }, h("small", null, tapar(escrito(v)))))),
     h("div", { class: crecer ? "columnas crecer" : "columnas", estilo: { "--n": lista.length, "--sobre": `${(tope / alto).toFixed(4)}fr`, "--bajo": `${(-piso / alto).toFixed(4)}fr` } }, ...columnas));
 }
 

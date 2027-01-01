@@ -6,7 +6,7 @@ import {
   netoDelDia, rendimientoPropio, resumir, sumaCierra, tramo, ultimoCambio,
 } from "../docs/js/calculos.js";
 import { clasificar } from "../docs/js/catalogo.js";
-import { diasDibujados, marcas, marcasDeTiempo } from "../docs/js/grafico.js";
+import { diasDibujados, escala, marcas, marcasDeTiempo } from "../docs/js/grafico.js";
 import { diaDe, formatoAlEscribir, leerNumero, mover, porcentaje, proximaLectura } from "../docs/js/util.js";
 
 const cerca = (a, b, tolerancia = 1e-9) => assert.ok(Math.abs(a - b) <= tolerancia, `${a} no es ${b}`);
@@ -142,6 +142,10 @@ test("números en formato argentino", () => {
   assert.deepEqual(marcas(0, 100, 4), [0, 20, 40, 60, 80, 100]);
   // Siempre hay más de una guía, aunque el rango quede entre dos pasos.
   assert.deepEqual(marcas(-500, 1800, 4), [-500, 0, 500, 1000, 1500]);
+  // Un eje no mezcla millones con miles.
+  assert.deepEqual([0, 5e5, 1e6, 1.5e6].map(escala([0, 5e5, 1e6, 1.5e6])), ["0", "0,5 M", "1,0 M", "1,5 M"]);
+  assert.deepEqual([2.5e5, 1e6].map(escala([2.5e5, 1e6])), ["0,25 M", "1,00 M"]);
+  assert.deepEqual([0, 4e5].map(escala([0, 4e5])), ["0", "400.000"]);
 });
 
 test("un monto se corrige por el medio sin que el cursor salte", () => {

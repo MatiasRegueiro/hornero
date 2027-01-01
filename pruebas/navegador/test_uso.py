@@ -412,6 +412,37 @@ def test_aprovecha_el_ancho(adentro: Persona) -> None:
     assert abs(fin - tenencias["y"] - tenencias["height"]) < 24
 
 
+# El fondo de la página y los de todos los paneles a la vista, sin repetir.
+FONDOS = """() => {
+  const fondo = (e) => getComputedStyle(e).backgroundColor;
+  const paneles = [...document.querySelectorAll(".caja, .ground section, .tarjeta section")];
+  const aLaVista = paneles.filter((e) => e.offsetParent);
+  // Nada entre la página y los paneles tiene otro color.
+  const enMedio = [...document.querySelectorAll("body, header, main, .page, .ground, .tarjeta")]
+    .map(fondo).filter((c) => c !== "rgba(0, 0, 0, 0)");
+  return { pagina: fondo(document.documentElement), enMedio,
+    paneles: [...new Set(aLaVista.map(fondo))] };
+}"""
+
+
+@pytest.mark.parametrize("ancho", [1440, 1920])
+@pytest.mark.parametrize("tema", ["light", "dark"])
+def test_un_solo_fondo_y_paneles_iguales(
+    adentro: Persona, tema: Literal["light", "dark"], ancho: int
+) -> None:
+    page = adentro.page
+    page.emulate_media(color_scheme=tema)
+    page.set_viewport_size({"width": ancho, "height": 900})
+    vistos = set()
+    for seccion in SECCIONES:
+        adentro.ir(seccion)
+        fondos = page.evaluate(FONDOS)
+        assert fondos["enMedio"] == [], seccion
+        vistos.add((fondos["pagina"], *fondos["paneles"]))
+    assert len(vistos) == 1, vistos
+    assert len(vistos.pop()) == 2  # Uno para la página y otro para los paneles.
+
+
 @pytest.mark.parametrize("tema", ["light", "dark"])
 def test_accesibilidad(adentro: Persona, tema: Literal["light", "dark"]) -> None:
     page = adentro.page
@@ -456,6 +487,7 @@ def test_el_boton_de_tema(adentro: Persona) -> None:
     page = adentro.page
     page.emulate_media(color_scheme="light")
     page.get_by_role("button", name="Cambiar entre claro y oscuro").click()
-    assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(17, 28, 32)"
+    fondo = "getComputedStyle(document.documentElement).backgroundColor"
+    assert page.evaluate(fondo) == "rgb(15, 53, 68)"
     page.reload()
     assert page.evaluate("document.documentElement.dataset.theme") == "dark"

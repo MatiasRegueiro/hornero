@@ -411,6 +411,7 @@ def carpeta() -> dict[str, bytes]:
     for anio, paquete in gastos().items():
         propia, casa = planillas(int(anio), paquete["meses"])
         archivos[f"Servicios/Excel de tarjetas/{anio}/Matías.xlsx"] = propia
-        archivos[f"Servicios/Excel de tarjetas/{anio}/Gastos {anio}.xlsx"] = casa
+        archivos[f"Servicios/{anio}/Gastos {anio}.xlsx"] = casa
+        archivos[f"Servicios/{anio}/Luz/1. Enero.pdf"] = NO_SE_ABRE
         archivos[f"Servicios/Excel de tarjetas/{anio}/Otra persona.xlsx"] = NO_SE_ABRE
     return archivos

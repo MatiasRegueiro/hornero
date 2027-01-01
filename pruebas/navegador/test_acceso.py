@@ -240,17 +240,67 @@ def test_la_entrada_va_en_el_centro(persona: Persona, ancho: int) -> None:
     persona.configurar()
     persona.boton("Bloquear").click()
     persona.boton("Entrar").wait_for()
+    logo = persona.page.locator("#acceso .logo").bounding_box()
     titulo = persona.page.get_by_role("heading", name="Hola, Matías.").bounding_box()
     campo = persona.page.locator("[name=frase]").bounding_box()
     boton = persona.boton("Entrar").bounding_box()
+    assert logo
     assert titulo
     assert campo
     assert boton
-    for caja in (titulo, campo, boton):
+    for caja in (logo, titulo, campo, boton):
         assert abs(caja["x"] + caja["width"] / 2 - ancho / 2) < 12
     assert boton["width"] == min(460, ancho - 32)
-    medio = (titulo["y"] + boton["y"] + boton["height"]) / 2
+    assert logo["y"] + logo["height"] < titulo["y"]
+    expect(persona.page.locator(".brand")).to_be_hidden()  # El logo está una sola vez.
+    medio = (logo["y"] + boton["y"] + boton["height"]) / 2
     assert abs(medio - 450) < 40
+
+
+LUGAR = """(e) => {
+  const { x, y, width } = e.getBoundingClientRect();
+  return [x, y, width].map(Math.round);
+}"""
+
+
+def test_al_entrar_el_logo_viaja_a_la_esquina(persona: Persona) -> None:
+    page = persona.page
+    page.emulate_media(reduced_motion="no-preference")
+    persona.configurar()
+    persona.boton("Bloquear").click()
+    grande = page.locator("#acceso .logo")
+    expect(grande).to_be_visible()
+    desde = grande.evaluate(LUGAR)
+    # Se frena la animación para mirarla en la mitad.
+    page.evaluate(
+        """() => {
+          const animar = Element.prototype.animate;
+          Element.prototype.animate = function (...x) {
+            const viaje = animar.apply(this, x);
+            if (this.matches(".logo-viajero")) { viaje.pause(); window.viaje = viaje; }
+            return viaje;
+          };
+        }"""
+    )
+    persona.entrar()
+    viajero = page.locator(".logo-viajero")
+    assert viajero.evaluate(LUGAR) == desde
+    page.evaluate("viaje.currentTime = viaje.effect.getTiming().duration - 1")
+    marca = page.locator(".brand svg")
+    llegada = zip(viajero.evaluate(LUGAR), marca.evaluate(LUGAR), strict=True)
+    assert all(abs(a - b) <= 2 for a, b in llegada)
+    page.evaluate("viaje.finish()")
+    expect(viajero).to_have_count(0)
+    expect(marca).to_be_visible()
+    assert persona.errores == []
+
+
+def test_sin_movimiento_el_logo_no_viaja(persona: Persona) -> None:
+    persona.configurar()
+    persona.boton("Bloquear").click()
+    persona.entrar()
+    expect(persona.page.locator(".logo-viajero")).to_have_count(0)
+    expect(persona.page.locator(".brand svg")).to_be_visible()
 
 
 SOLO_CHROME = pytest.mark.skipif(

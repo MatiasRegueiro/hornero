@@ -8,9 +8,9 @@ import { datos } from "./datos.js";
 import { pintarDinero, prepararDinero } from "./dinero.js";
 import { $, $$, h, llenar } from "./dom.js";
 import { app, ponerMoneda } from "./estado.js";
-import { colorCielo, plata, tapar } from "./formato.js";
+import { color, plata, tapar } from "./formato.js";
 import { ultimaLectura } from "./fuentes.js";
-import { abreviar, Grafico } from "./grafico.js";
+import { Grafico } from "./grafico.js";
 import { mesYAnio } from "./meses.js";
 import { aLaPar, ancha, info, palabra, selector, ubicar } from "./piezas.js";
 import { pintarReparto, prepararReparto } from "./reparto.js";
@@ -31,7 +31,7 @@ function pintarTotal() {
   llenar($("#total"), entero, centavos && h("span", { class: "cent" }, `,${centavos}`));
   const cambio = ultimoCambio(cartera().serie, moneda);
   llenar($("#dia"), ...(cambio
-    ? [h("b", { class: colorCielo(cambio.variacion) }, porcentaje(cambio.variacion, 2)),
+    ? [h("b", { class: color(cambio.variacion) }, porcentaje(cambio.variacion, 2)),
       ` el ${fechaCorta(cambio.dia)}, ${cambio.monto < 0 ? "bajó" : "subió"} ${plata(Math.abs(cambio.monto), moneda)}.`]
     : []));
   explicar($("#moneda [data-v=mep]"), `A $${numero(dolar(), 2)} por dólar, el del ${diaDelPrecio()} según IOL.`);
@@ -91,13 +91,13 @@ function pintarPeriodo(animar = true) {
     rendimiento: indice[moneda].map((x) => x / base - 1),
     comparacion: otra ? { nombre: comparacion.nombre, serie: otra.map((x) => x / otra[a] - 1) } : null,
     monto: (v) => plata(v, moneda),
-    eje: (v) => tapar(abreviar(v)),
+    eje: tapar,
   }, animar);
 
   const dolares = resumir(serie, "mep", a, b);
   const pesos = resumir(serie, "ars", a, b);
   const precios = inflacion ? inflacion.indice[b] / inflacion.indice[a] : null;
-  const celda = (/** @type {number | null} */ v) => (v === null ? h("td", null, "–") : h("td", { class: colorCielo(v) }, porcentaje(v, Math.abs(v) >= 10 ? 0 : 1)));
+  const celda = (/** @type {number | null} */ v) => (v === null ? h("td", null, "–") : h("td", { class: color(v) }, porcentaje(v, Math.abs(v) >= 10 ? 0 : 1)));
   const fila = (/** @type {string} */ nombre, /** @type {string} */ aclaracion, /** @type {"rendimiento" | "saldo"} */ clave, /** @type {string} */ ayuda) =>
     h("tr", null, h("td", null, palabra(nombre, ayuda), h("small", null, aclaracion)), celda(dolares[clave]), celda(pesos[clave]), celda(precios === null ? null : (1 + pesos[clave]) / precios - 1));
   llenar($("#rendimientos"),
@@ -116,7 +116,7 @@ function pintarPeriodo(animar = true) {
 /** El alto que les queda a los gráficos para terminar a la par de las tenencias. */
 function altoDelGrafico() {
   if (!ancha().matches) return 0;
-  const abiertas = sumar($$("#tenencias tr.x").map((fila) => fila.offsetHeight));
+  const abiertas = sumar($$("#tenencias tr.x.on").map((fila) => fila.offsetHeight));
   const paneles = $("#panel-valor").clientHeight + $("#panel-rendimiento").clientHeight;
   const derecha = $("#al-lado").offsetHeight - abiertas;
   return Math.max(430, Math.min(760, Math.round(derecha - ($("#resumen-lado").offsetHeight - paneles))));

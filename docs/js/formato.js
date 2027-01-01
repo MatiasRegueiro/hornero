@@ -29,5 +29,3 @@ export function precio(valor, moneda) {
 
 /** La clase de color de una suba o una baja; el signo va siempre en el texto. @param {number} valor */
 export const color = (valor) => (valor < 0 ? "down" : valor > 0 ? "up" : "");
-/** @param {number} valor */
-export const colorCielo = (valor) => (valor < 0 ? "neg" : "pos");

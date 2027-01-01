@@ -77,7 +77,7 @@ const estirar = (lista, cuantos) =>
 const trazo = (ys, xs) => ys.map((y, k) => `${k ? "L" : "M"}${xs[k].toFixed(1)} ${y.toFixed(1)}`).join("");
 
 /**
- * @typedef {{ dias: string[], a: number, b: number, valor: number[], aportado: number[], rendimiento: number[], comparacion: { nombre: string, serie: number[] } | null, monto: (v: number) => string, eje: (v: number) => string }} Dibujo
+ * @typedef {{ dias: string[], a: number, b: number, valor: number[], aportado: number[], rendimiento: number[], comparacion: { nombre: string, serie: number[] } | null, monto: (v: number) => string, eje: (texto: string) => string }} Dibujo
  */
 
 export class Grafico {
@@ -142,7 +142,9 @@ export class Grafico {
       cursorA: s("g"),
       cursorB: s("g"),
     };
-    llenar(this.#pa, ...marcas(ea[0], ea[1], 3).flatMap((y) => guia(YA(y), d.eje(y))), piezas.area, piezas.aportado, piezas.valor, piezas.finValor, piezas.cursorA);
+    const montos = marcas(ea[0], ea[1], 3);
+    const escrito = escala(montos);
+    llenar(this.#pa, ...montos.flatMap((y) => guia(YA(y), d.eje(escrito(y)))), piezas.area, piezas.aportado, piezas.valor, piezas.finValor, piezas.cursorA);
     llenar(this.#pb, ...marcas(eb[0], eb[1], 4).flatMap((y) => guia(YB(y), porcentaje(y, finos), y === 0)),
       ...marcasDeTiempo(d.dias, d.a, d.b, ancho < 500 ? 4 : 7).filter(({ i }) => X(i) >= 22 && X(i) <= fin - 4).map(({ i, texto }) => s("text", { x: X(i), y: alto.rendimiento - 6, "text-anchor": "middle" }, texto)),
       piezas.comparacion, piezas.rendimiento, piezas.finRendimiento, piezas.cursorB);
@@ -231,5 +233,9 @@ export class Grafico {
   }
 }
 
-/** @param {number} valor */
-export const abreviar = (valor) => (Math.abs(valor) >= 1e6 ? `${numero(valor / 1e6, 1)} M` : numero(valor));
+/** Cómo se escriben los montos de un eje: todos en millones, o ninguno. @param {number[]} montos @returns {(valor: number) => string} */
+export function escala(montos) {
+  if (!montos.some((v) => Math.abs(v) >= 1e6)) return (valor) => numero(valor);
+  const decimales = montos.every((v) => Number.isInteger(Math.round(v) / 1e5)) ? 1 : 2;
+  return (valor) => (valor ? `${numero(valor / 1e6, decimales)} M` : "0");
+}

@@ -84,6 +84,7 @@ def test_elegir_la_carpeta_y_leerla(con_carpeta: Persona, github: GitHubFalso) -
     pasado = inventados.mes_de(1)
     expect(caja.locator("li").first).to_contain_text(f"de {pasado[:4]} de Radio.")
     expect(caja).to_contain_text("Los extractos de Banco Sur desde el 01/08/2026.")
+    expect(caja).not_to_contain_text("Gastos 20")
     # Solo se abren los recibos y las dos planillas de cada año.
     abiertos = set(page.evaluate("window.abiertos"))
     permitidos = re.compile(r"^(20\d\d\s?-\s?\d\d.*\.pdf|Matías\.xlsx|Gastos 20\d\d\.xlsx)$")
@@ -129,6 +130,22 @@ def test_solo_se_lee_lo_que_cambio(con_carpeta: Persona, github: GitHubFalso) ->
     assert page.evaluate("window.abiertos") == [f"{mes} Extra.pdf"]
     con_carpeta.ir("Mis ingresos")
     expect(page.locator("#ingresos-tabla tbody tr").first).to_contain_text("1.210.000,00")
+
+
+@SOLO_CHROME
+def test_la_planilla_de_la_casa_en_dos_lugares(con_carpeta: Persona) -> None:
+    """Vale la que se cambió última, esté en Servicios o en la carpeta de las tarjetas."""
+    page = con_carpeta.page
+    mes = inventados.mes_de(0)
+    anio = mes[:4]
+    meses = inventados.gastos()[anio]["meses"]
+    next(m for m in meses if m["mes"] == mes)["casa"] = 777000
+    _, casa = inventados.planillas(int(anio), meses)
+    page.wait_for_timeout(20)
+    escribir(con_carpeta, {f"Servicios/Excel de tarjetas/{anio}/Gastos {anio}.xlsx": casa})
+    elegir(con_carpeta)
+    con_carpeta.ir("Mis gastos")
+    expect(page.locator("#mes-tabla tbody tr").first).to_contain_text("777.000,00")
 
 
 @SOLO_CHROME

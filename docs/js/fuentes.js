@@ -73,7 +73,7 @@ export const FUENTES = {
     ultimo: (datos) => datos[datos.length - 1].fecha,
   },
   mepDelMes: {
-    nombre: "Dólar MEP de cada mes",
+    nombre: "MEP de cada mes",
     origen: "ArgentinaDatos",
     url: "https://api.argentinadatos.com/v1/cotizaciones/dolares/bolsa",
     cada: 12 * 3_600_000,

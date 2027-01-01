@@ -4,9 +4,10 @@
 import * as almacen from "./almacen.js";
 import { abrir, abrirBoveda, abrirConHello, cerrarConHello, crearBoveda, crearPar, ErrorAlAbrir, importarDispositivo, importarPrivada, ordenarFrase, sellar } from "./cripto.js";
 import { datos } from "./datos.js";
-import { $, h, llenar } from "./dom.js";
+import { $, h, icono, llenar } from "./dom.js";
 import { enlaceDelPermiso, ErrorDePermiso, GitHub, revisarPermiso } from "./github.js";
 import { crearHello, descartarHello, hayGestor, hayHello, secretoDeHello } from "./hello.js";
+import { llevarLogo } from "./logo.js";
 import { descargar } from "./piezas.js";
 import { guardarPreferencia, preferencia } from "./preferencias.js";
 import { anotar } from "./registro.js";
@@ -150,6 +151,7 @@ function vigilarInactividad() {
 /** @param {Uint8Array<ArrayBuffer>} pkcs8 @param {string} publica @param {string} token */
 async function terminar(pkcs8, publica, token) {
   await datos.entrar({ privada: await importarPrivada(pkcs8), publica, token });
+  llevarLogo();
   llenar($("#acceso"));
   $("#acceso").hidden = true;
   vigilarInactividad();
@@ -185,7 +187,9 @@ export async function empezar(entrar) {
 function pantalla(titulo, ...hijos) {
   const caja = $("#acceso");
   caja.hidden = false;
-  llenar(caja, h("h1", { tabindex: -1 }, titulo), ...hijos);
+  // En los pasos para crear el acceso hay más para leer: el logo va más chico.
+  const esPaso = Boolean(caja.childElementCount);
+  llenar(caja, icono("logo", esPaso ? "logo chico" : "logo"), h("h1", { tabindex: -1 }, titulo), ...hijos);
   ($("[autofocus]", caja) ?? $("h1", caja)).focus();
 }
 

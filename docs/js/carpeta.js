@@ -7,12 +7,14 @@
 import * as almacen from "./almacen.js";
 import { mesDelRecibo } from "./recibos.js";
 
-/** @typedef {{ ruta: string, firma: string, abrir: () => Promise<Uint8Array<ArrayBuffer>> }} Archivo */
+/** @typedef {{ ruta: string, firma: string, cambiado: number, abrir: () => Promise<Uint8Array<ArrayBuffer>> }} Archivo */
 /** @typedef {{ recibos: (Archivo & { mes: string })[], planillas: { anio: number, propia: Archivo, casa: Archivo | null }[], extractos: Map<string, string[]> }} Contenido */
 
 const CLAVE = "carpeta";
 const RECIBOS = /^Recibos de haberes/i;
-const TARJETAS = ["Servicios", "Excel de tarjetas"];
+const SERVICIOS = "Servicios";
+/** Las planillas de cada año pueden estar en Servicios/AAAA o en Servicios/Excel de tarjetas/AAAA. */
+const TARJETAS = "Excel de tarjetas";
 const PROPIA = "Matías.xlsx";
 const EXTRACTOS = /^Extractos\s*-\s*(.+)$/i;
 const ANIO = /^20\d\d$/;
@@ -40,7 +42,7 @@ export async function elegir() {
     throw error;
   }
   let esEsta = false;
-  for await (const hijo of carpeta.values()) esEsta ||= hijo.kind === "directory" && (RECIBOS.test(hijo.name) || hijo.name === TARJETAS[0]);
+  for await (const hijo of carpeta.values()) esEsta ||= hijo.kind === "directory" && (RECIBOS.test(hijo.name) || hijo.name === SERVICIOS);
   if (!esEsta) throw new Error(`«${carpeta.name}» no tiene recibos ni planillas. Elegí la carpeta Hornero.`);
   await almacen.guardar("acceso", { [CLAVE]: carpeta });
   return true;
@@ -57,7 +59,7 @@ export async function permitida(carpeta, preguntar) {
 /** @param {any} manija @param {string} ruta @returns {Promise<Archivo>} */
 async function archivo(manija, ruta) {
   const { size, lastModified } = await manija.getFile();
-  return { ruta, firma: `${size}-${lastModified}`, abrir: async () => new Uint8Array(await (await manija.getFile()).arrayBuffer()) };
+  return { ruta, firma: `${size}-${lastModified}`, cambiado: lastModified, abrir: async () => new Uint8Array(await (await manija.getFile()).arrayBuffer()) };
 }
 
 /** Busca en la carpeta lo que le sirve a Hornero. @param {any} carpeta @returns {Promise<Contenido>} */
@@ -74,20 +76,25 @@ export async function revisar(carpeta) {
       }
     }
   }
-  const servicios = await entrarEn(carpeta, TARJETAS[0]);
-  const tarjetas = servicios && await entrarEn(servicios, TARJETAS[1]);
-  if (tarjetas) for await (const anio of tarjetas.values()) {
-    if (anio.kind !== "directory" || !ANIO.test(anio.name)) continue;
-    /** @type {{ propia?: Archivo, casa?: Archivo }} */
-    const par = {};
-    for await (const hijo of anio.values()) {
-      const nombre = hijo.name.normalize("NFC");
-      if (hijo.kind !== "file") continue;
-      if (nombre === PROPIA) par.propia = await archivo(hijo, `${anio.name}/${nombre}`);
-      else if (nombre === `Gastos ${anio.name}.xlsx`) par.casa = await archivo(hijo, `${anio.name}/${nombre}`);
+  const servicios = await entrarEn(carpeta, SERVICIOS);
+  /** @type {Map<number, { propia?: Archivo, casa?: Archivo }>} */
+  const anios = new Map();
+  for (const donde of [servicios, servicios && await entrarEn(servicios, TARJETAS)]) {
+    if (donde) for await (const anio of donde.values()) {
+      if (anio.kind !== "directory" || !ANIO.test(anio.name)) continue;
+      const par = anios.get(Number(anio.name)) ?? {};
+      anios.set(Number(anio.name), par);
+      for await (const hijo of anio.values()) {
+        const nombre = hijo.name.normalize("NFC");
+        const cual = nombre === PROPIA ? "propia" : nombre === `Gastos ${anio.name}.xlsx` ? "casa" : null;
+        if (hijo.kind !== "file" || !cual) continue;
+        const nuevo = await archivo(hijo, `${anio.name}/${nombre}`);
+        // Si está en los dos lugares, vale la que se cambió última.
+        if (!par[cual] || nuevo.cambiado > par[cual].cambiado) par[cual] = nuevo;
+      }
     }
-    if (par.propia) contenido.planillas.push({ anio: Number(anio.name), propia: par.propia, casa: par.casa ?? null });
   }
+  for (const [anio, { propia, casa }] of anios) if (propia) contenido.planillas.push({ anio, propia, casa: casa ?? null });
   const inversiones = await entrarEn(carpeta, "Inversiones");
   if (inversiones) for await (const hijo of inversiones.values()) {
     const [, cuenta] = (hijo.kind === "directory" && EXTRACTOS.exec(hijo.name.normalize("NFC"))) || [];

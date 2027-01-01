@@ -8,7 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#134a5f">
+  <meta name="theme-color" content="#17536a" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f3544" media="(prefers-color-scheme: dark)">
   <title>Hornero</title>
   <link rel="icon" href="icono.svg" type="image/svg+xml">
   <link rel="preload" href="fuentes/archivo.woff2" as="font" type="font/woff2" crossorigin>
@@ -61,7 +62,7 @@
     </div>
     </div>
     <div class="tarjeta" id="al-lado" data-cartera hidden></div>
-    <div class="pad" id="sin-cartera" hidden><h1>Todavía no hay una lectura de tu cartera.</h1><p class="sub">Tocá «Actualizar ahora» para pedir la primera.</p></div>
+    <div class="caja" id="sin-cartera" hidden><h1>Todavía no hay una lectura de tu cartera.</h1><p class="sub">Tocá «Actualizar ahora» para pedir la primera.</p></div>
   </section>
 
   <section class="page ans par" data-p="ingresos">
@@ -73,7 +74,7 @@
       </div>
     </div>
     <div class="tarjeta" id="ingresos-al-lado" data-ingresos hidden></div>
-    <div class="pad" id="sin-ingresos" hidden><h1>Todavía no hay ingresos para mostrar.</h1><p class="sub">Aparecen con la primera lectura de la cartera.</p></div>
+    <div class="caja" id="sin-ingresos" hidden><h1>Todavía no hay ingresos para mostrar.</h1><p class="sub">Aparecen con la primera lectura de la cartera.</p></div>
   </section>
 
   <section class="page ans par" data-p="gastos">
@@ -86,10 +87,10 @@
       </div>
     </div>
     <div class="tarjeta" id="gastos-al-lado" data-gastos hidden></div>
-    <div class="pad" id="sin-gastos" hidden><h1>Todavía no hay gastos para mostrar.</h1><p class="sub">Aparecen cuando se leen tus planillas.</p></div>
+    <div class="caja" id="sin-gastos" hidden><h1>Todavía no hay gastos para mostrar.</h1><p class="sub">Aparecen cuando se leen tus planillas.</p></div>
   </section>
 
-  <section class="page ans pad" data-p="ajustes"><div><h1 id="ajustes-titulo"></h1><p class="sub" id="ajustes-detalle"></p></div></section>
+  <section class="page ans" data-p="ajustes"><div class="caja"><h1 id="ajustes-titulo"></h1><p class="sub" id="ajustes-detalle"></p></div></section>
 </header>
 
 <main class="solo-adentro">
