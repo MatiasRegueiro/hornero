@@ -113,7 +113,7 @@ function respuesta(c) {
     case "intereses": {
       const total = s.plazos + s.fondos + s.cauciones;
       const partes = QUE.intereses.partes.flatMap(([clave, nombre]) => (Math.abs(s[clave]) >= 0.005 ? [`${nombre.toLowerCase()}, ${conMoneda(s[clave])}`] : []));
-      return [partes.length ? `${cuando} ${ganaste(total)} con plazos y fondos.` : `${cuando} no cobraste intereses.`, partes.length > 1 ? `${partes.join("; ")}.`.replace(/^./, (x) => x.toUpperCase()) : ""];
+      return [partes.length ? `${cuando} ${ganaste(total)} ${total < 0 ? "con plazos y fondos" : "de intereses"}.` : `${cuando} no cobraste intereses.`, partes.length > 1 ? `${partes.join("; ")}.`.replace(/^./, (x) => x.toUpperCase()) : ""];
     }
     case "comisiones": {
       const total = s.comisiones + s.deDividendos;
