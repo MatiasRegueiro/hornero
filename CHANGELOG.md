@@ -2,7 +2,7 @@
 
 Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agregó, qué se corrigió, qué está probado y qué limitaciones se conocen.
 
-## 0.5.2 (sin publicar)
+## 0.5.2 (31/12/2026)
 
 ### Agregado
 - **El sueldo, separado por trabajo.** En Mis ingresos, «Sueldo» muestra cada trabajo con su tono en las barras, su monto en la respuesta y su columna en las tablas por mes y por año. Cada carpeta «Recibos de haberes - …» es un trabajo. Cómo se llama cada uno va en los datos cifrados, no en el código.
