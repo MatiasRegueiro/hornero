@@ -225,6 +225,35 @@ def ingresos(cuantos: int = 26) -> dict[str, Any]:
     return {"origen": "Recibos inventados", "meses": meses}
 
 
+def ingresos_separados() -> dict[str, Any]:
+    """Los mismos ingresos, con los recibos de dos trabajos. El de la radio empezó después."""
+    meses = ingresos()["meses"]
+    recibos: dict[str, dict[str, Any]] = {}
+    sin_recibo: dict[str, float] = {}
+    for i, mes in enumerate(meses):
+        cual, monto = mes["mes"], mes["monto"]
+        museo = monto if i < 10 else round(monto * 0.62)
+        partes = {"Museo": museo} if i < 10 else {"Museo": museo, "Radio": monto - museo}
+        for trabajo, neto in partes.items():
+            if trabajo == "Radio" and i == 10:
+                sin_recibo[cual] = neto
+                continue
+            ruta = f"Recibos de haberes - {trabajo}/{cual[:4]}/{cual}.pdf"
+            recibos[ruta] = {"mes": cual, "neto": neto, "huella": ruta, "firma": "1"}
+    return ingresos() | {"recibos": recibos, "sinRecibo": sin_recibo}
+
+
+def trabajos() -> dict[str, Any]:
+    """Cómo se llama cada trabajo, y de cuál es el sueldo sin recibo."""
+    return {
+        "origen": "Trabajos inventados",
+        "trabajos": [
+            {"carpeta": "Museo"},
+            {"carpeta": "Radio", "nombre": "Radio nocturna", "sinRecibo": True},
+        ],
+    }
+
+
 def sellar(publica: str, objeto: Any, contexto: str) -> dict[str, Any]:
     """El mismo cifrado que usa la tarea de hornero-datos."""
     punto = b64decode(publica)

@@ -108,6 +108,9 @@ def test_elegir_la_carpeta_y_leerla(con_carpeta: Persona, github: GitHubFalso) -
     con_carpeta.ir("Mis ingresos")
     fila = page.locator("#ingresos-tabla tbody tr").nth(1)
     expect(fila).to_contain_text("1.850.001,00")
+    # Cada carpeta de recibos es un trabajo.
+    page.locator("#ingresos-que").get_by_role("button", name="Sueldo").click()
+    expect(page.locator("#ingresos-leyenda .kb")).to_have_text(["Museo", "Radio", "Sin recibo"])
     assert con_carpeta.errores == []
 
 

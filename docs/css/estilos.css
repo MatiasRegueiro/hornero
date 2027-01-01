@@ -11,7 +11,7 @@
   --c1: light-dark(#0f6b9c, #38abd9); --c2: light-dark(#c68704, #ce9104); --c3: light-dark(#9a73cb, #936cc9);
   --c4: light-dark(#9b4526, #ba4819); --c5: light-dark(#239b74, #268d67); --c6: light-dark(#7a8c94, #7f939c); --c7: light-dark(#d9618f, #dd5f98);
   /* Las líneas y barras: lo principal, lo que se compara y lo tercero. */
-  --k1: light-dark(#c8662b, #f7bd88); --k2: light-dark(#2b8fb8, #a9dcec); --k3: light-dark(#51656e, #fff);
+  --k1: light-dark(#c8662b, #f7bd88); --k2: light-dark(#2b8fb8, #a9dcec); --k3: light-dark(#51656e, #fff); --k4: light-dark(#7d3a12, #c9713a);
   --orilla: light-dark(transparent, #ffffff1f);
   --ease: cubic-bezier(.3, .7, .2, 1);
   --sep: 20px; /* Entre paneles, siempre la misma distancia. */
@@ -143,6 +143,7 @@ html:not(.adentro) .brand { visibility: hidden }
 .ky.d::before { border-top: 2px dashed var(--k) }
 .kc { --k: var(--k1) }
 .kr { --k: var(--k2) }
+.kd { --k: var(--k4) }
 .tip { position: absolute; top: 48px; pointer-events: none; background: light-dark(#13262e, #e6eef1); color: light-dark(#fff, #13262e); border-radius: 9px; padding: 10px 13px; font-size: 14px; line-height: 1.5; opacity: 0; transition: opacity .12s; white-space: nowrap; box-shadow: 0 6px 20px #06151c4d; z-index: 3 }
 .tip.on { opacity: 1 }
 .tip table { width: auto }

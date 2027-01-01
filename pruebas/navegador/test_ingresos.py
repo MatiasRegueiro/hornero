@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import re
 from datetime import timedelta
-from typing import Any
+from pathlib import Path
+from typing import Any, Literal
 
 import inventados
 import pytest
-from conftest import Persona
+from conftest import GitHubFalso, Persona
 from playwright.sync_api import expect
+
+CONTRASTE = (Path(__file__).parent / "contraste.js").read_text()
 
 
 @pytest.fixture
@@ -65,6 +68,77 @@ def test_ver_solo_una_parte(ingresos: Persona) -> None:
     marcada = page.locator("#ingresos-barras [aria-pressed=true]")
     expect(marcada).to_have_attribute("data-mes", inventados.mes_de(2))
     assert ingresos.lugares() == antes
+
+
+@pytest.fixture
+def separados(persona: Persona, github: GitHubFalso) -> Persona:
+    """En Mis ingresos, con los recibos de dos trabajos."""
+    persona.con_datos()
+    github.separar_sueldo()
+    persona.volver()
+    persona.ir("Mis ingresos")
+    return persona
+
+
+@pytest.mark.parametrize("tema", ["light", "dark"])
+def test_los_tonos_del_sueldo_se_distinguen(
+    separados: Persona, tema: Literal["light", "dark"]
+) -> None:
+    page = separados.page
+    page.emulate_media(color_scheme=tema)
+    page.locator("#ingresos-que").get_by_role("button", name="Sueldo").click()
+    page.mouse.move(2, 2)
+    page.wait_for_timeout(300)
+    assert page.evaluate(CONTRASTE) == []
+    color = "e => getComputedStyle(e).backgroundColor"
+    tonos = page.locator("#ingresos-barras [data-mes]").last.locator(".torre i")
+    assert tonos.nth(0).evaluate(color) != tonos.nth(1).evaluate(color)
+
+
+def test_el_sueldo_separado_por_trabajo(separados: Persona) -> None:
+    persona, page = separados, separados.page
+    leyenda = page.locator("#ingresos-leyenda .kb")
+    expect(leyenda).to_have_text(["Sueldo", "Inversiones"])
+    antes = persona.lugares()
+    que = page.locator("#ingresos-que")
+    que.get_by_role("button", name="Sueldo").click()
+    assert persona.lugares() == antes
+    # Dos partes que suman lo cobrado, en la respuesta, las barras y las tablas.
+    expect(leyenda).to_have_text(["Museo", "Radio nocturna"])
+    expect(page.locator("#ingresos-titulo")).to_contain_text("cobraste $980.000,00")
+    detalle = page.locator("#ingresos-detalle")
+    expect(detalle).to_contain_text("$607.600,00 de Museo y $372.400,00 de Radio nocturna. Fueron ")
+    barra = page.locator("#ingresos-barras [data-mes]").last
+    expect(barra.locator(".torre i")).to_have_count(2)
+    barra.hover()
+    expect(page.get_by_role("tooltip")).to_contain_text("Museo$607.600,00")
+    expect(page.get_by_role("tooltip")).to_contain_text("Total$980.000,00")
+    titulos = ["Mes", "Museo", "Radio nocturna", "Sueldo", "Gastaste", "Ahorro"]
+    expect(page.locator("#ingresos-tabla th")).to_have_text(titulos)
+    filas = page.locator("#ingresos-tabla tbody tr")
+    meses = inventados.ingresos()["meses"]
+    assert filas.count() == len(meses)
+    for i, mes in enumerate(reversed(meses)):
+        museo, radio, sueldo = filas.nth(i).locator("td").all_inner_texts()[1:4]
+        assert numero(museo) + (numero(radio) if radio else 0) == numero(sueldo) == mes["monto"]
+    assert radio == ""  # Antes de ese trabajo no hay un cero: no hay nada.
+    sin_recibo = filas.nth(len(meses) - 11).locator("td").nth(2)
+    assert numero(sin_recibo.inner_text()) > 0  # El sueldo sin recibo es de la radio.
+    for texto in page.locator("#anios-tabla tbody tr").all():
+        museo, radio, sueldo = texto.locator("td").all_inner_texts()[1:4]
+        assert numero(museo) + (numero(radio) if radio else 0) == pytest.approx(numero(sueldo))
+    # En dólares también cierra, y al volver a «Todo» están las inversiones.
+    page.locator("#ingresos-unidad").get_by_role("button", name="Dólares").click()
+    museo, radio, sueldo = filas.nth(1).locator("td").all_inner_texts()[1:4]
+    assert numero(museo) + numero(radio) == pytest.approx(numero(sueldo), abs=0.02)
+    assert persona.lugares() == antes
+    # Un mes que solo tiene inversiones no deja una fila vacía.
+    assert all(texto.locator("td").nth(3).inner_text() for texto in filas.all())
+    que.get_by_role("button", name="Todo").click()
+    expect(page.locator("#ingresos-tabla th").nth(2)).to_have_text("Inversiones")
+    expect(leyenda).to_have_text(["Sueldo", "Inversiones"])
+    assert persona.lugares() == antes
+    assert persona.errores == []
 
 
 def test_en_dolares(ingresos: Persona) -> None:

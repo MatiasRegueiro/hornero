@@ -58,6 +58,7 @@ class Datos extends EventTarget {
   /** @type {Importado[]} */ importados = [];
   /** @type {import("./cuentas-gastos.js").Mes[]} */ gastos = [];
   /** Las palabras propias de cada rubro. @type {[string, RegExp][]} */ rubros = [];
+  /** Cómo se llama cada trabajo. @type {import("./recibos.js").Trabajo[]} */ trabajos = [];
   /** Ingresos netos por mes, de los recibos. @type {Record<string, number>} */ recibos = {};
   /** Lo ya abierto, por sha, para no descifrar dos veces lo mismo. @type {Map<string, any>} */ #abiertos = new Map();
   /** Los archivos que no se pudieron abrir y por qué. @type {Map<string, string>} */ fallas = new Map();
@@ -209,6 +210,7 @@ class Datos extends EventTarget {
       const contenido = leidos.get(path);
       if (Array.isArray(contenido?.dinero)) importados.push({ id: `${path}@${sha.slice(0, 8)}`, ...contenido });
       if (Array.isArray(contenido?.rubros)) this.rubros = leerRubros(contenido.rubros);
+      if (Array.isArray(contenido?.trabajos)) this.trabajos = contenido.trabajos;
       if (Array.isArray(contenido?.meses)) this.recibos = Object.fromEntries(contenido.meses.map((/** @type {any} */ m) => [String(m.mes), Number(m.monto)]));
     }
     this.importados = importados;

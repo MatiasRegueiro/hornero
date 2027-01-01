@@ -2,6 +2,21 @@
 
 Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agregó, qué se corrigió, qué está probado y qué limitaciones se conocen.
 
+## 0.5.2 (sin publicar)
+
+### Agregado
+- **El sueldo, separado por trabajo.** En Mis ingresos, «Sueldo» muestra cada trabajo con su tono en las barras, su monto en la respuesta y su columna en las tablas por mes y por año. Cada carpeta «Recibos de haberes - …» es un trabajo. Cómo se llama cada uno va en los datos cifrados, no en el código.
+- La descarga para Excel también los separa.
+
+### Cambiado
+- La leyenda del gráfico nombra solo lo que se está viendo.
+- En «Sueldo» no aparecen los meses que solo tienen inversiones.
+
+### Probado
+- Las partes suman siempre lo cobrado, en pesos de cada mes, en pesos de hoy y en dólares. Un mes que no cierra va entero como «Sin recibo».
+- 51 pruebas de cálculos y cifrado, y 108 de uso.
+- Con los recibos reales, sin subirlos: 63 meses, todos cierran.
+
 ## 0.5.1 (31/12/2026)
 
 ### Cambiado

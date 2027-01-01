@@ -83,6 +83,8 @@ test("la copia para Excel usa coma decimal y no deja pasar fórmulas", () => {
     '"2026-05";"Ingreso";"Sueldo";"";"";"";9000,00',
     "",
   ]);
+  assert.deepEqual(paraExcel([], { "2026-05": 9000 }, { "2026-05": { Museo: 8000, Radio: 1000 } }).split("\r\n").slice(1, 3),
+    ['"2026-05";"Ingreso";"Sueldo";"Museo";"";"";8000,00', '"2026-05";"Ingreso";"Sueldo";"Radio";"";"";1000,00']);
 });
 
 test("un mes termina en su último día", () => {

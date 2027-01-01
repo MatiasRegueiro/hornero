@@ -56,9 +56,9 @@ export function comprometido({ desde, lista }) {
 /**
  * Todo lo leído de las planillas, para abrirlo con Excel: separado con punto y
  * coma y con coma decimal, como lo espera en Argentina.
- * @param {Mes[]} meses @param {Record<string, number>} ingresos
+ * @param {Mes[]} meses @param {Record<string, number>} ingresos @param {Record<string, Record<string, number>>} [trabajos] El sueldo de cada mes, separado.
  */
-export function paraExcel(meses, ingresos) {
+export function paraExcel(meses, ingresos, trabajos = {}) {
   // Un texto que empieza así, Excel lo tomaría como una fórmula.
   const limpio = (/** @type {string} */ texto) => (/^[=+\-@\t]/.test(texto) ? `'${texto}` : texto);
   const celda = (/** @type {string | number} */ valor) => (typeof valor === "number" ? valor.toFixed(2).replace(".", ",") : `"${limpio(valor).replaceAll('"', '""')}"`);
@@ -70,7 +70,7 @@ export function paraExcel(meses, ingresos) {
       ...compras.map((c) => consumo(mes, "Casa", c)),
       ...tarjetas.flatMap((t) => t.consumos.map((c) => consumo(mes, t.nombre, c))),
     ]),
-    ...Object.entries(ingresos).sort().map(([mes, monto]) => [mes, "Ingreso", "Sueldo", "", "", "", monto]),
+    ...Object.entries(ingresos).sort().flatMap(([mes, monto]) => Object.entries(trabajos[mes] ?? { "": monto }).map(([trabajo, parte]) => [mes, "Ingreso", "Sueldo", trabajo, "", "", parte])),
   ];
   return `\ufeff${filas.map((fila) => fila.map(celda).join(";")).join("\r\n")}\r\n`;
 }

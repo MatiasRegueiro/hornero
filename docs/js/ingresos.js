@@ -11,11 +11,14 @@ import { color, conSigno, plata, tapar } from "./formato.js";
 import { inflacion, mepDe } from "./fuentes.js";
 import { mesActual, mesMas, mesYAnio, nombreDelMes, RANGOS, rangosPara, terminado, tituloDelMes } from "./meses.js";
 import { aLaPar, alinear, explicarPesos, palabra, selector } from "./piezas.js";
-import { numero, porcentaje, sumar } from "./util.js";
+import { porTrabajo } from "./recibos.js";
+import { enumerar, numero, porcentaje, sumar } from "./util.js";
 
 /** @typedef {import("./cuentas-ingresos.js").MesGanado} MesGanado */
 
 const PARTES = /** @type {const} */ ([["sueldo", "Sueldo", "kc"], ["inversiones", "Inversiones", "kr"]]);
+/** Los tonos de cada trabajo, de abajo para arriba. */
+const TONOS = ["kd", "kc", "kn"];
 
 const vista = {
   mes: "",
@@ -27,8 +30,17 @@ const vista = {
 /** Lo cobrado en cada mes: lo de los recibos, o lo que cargaste a mano. */
 export const sueldos = () => ({ ...datos.recibos, ...datos.personal.ingresos });
 
+/** El sueldo de cada mes, separado por trabajo. */
+export const repartidos = () => porTrabajo(datos.archivo("importado/ingresos.json"), sueldos(), datos.trabajos);
+
+/** Los trabajos para mostrar por separado, o nada si hay uno solo. */
+const separados = () => {
+  const { nombres } = repartidos();
+  return vista.que === "sueldo" && nombres.length > 1 ? nombres : [];
+};
+
 const cuentas = () => ({ factor: inflacion().factor, mepDe });
-const todos = () => ingresosEn(vista.unidad, { sueldos: sueldos(), serie: datos.cartera?.serie, ...cuentas() });
+const todos = () => ingresosEn(vista.unidad, { sueldos: sueldos(), trabajos: repartidos().meses, serie: datos.cartera?.serie, ...cuentas() });
 /** Un monto con su moneda, para los textos. @param {number} valor */
 const conMoneda = (valor) => plata(valor, vista.unidad === "usd" ? "mep" : "ars", 2);
 /** Un monto solo, para las tablas: la moneda está en el título. @param {number} valor */
@@ -57,7 +69,9 @@ function detalle(lista, m) {
   if (vista.que === "todo") return `${conMoneda(m.sueldo)} de sueldo${conDolar}${m.inversiones === undefined ? "" : `${conDolar ? "," : ""} y ${conMoneda(m.inversiones)} de inversiones`}.`;
   const antes = lista.find((x) => x.mes === mesMas(m.mes, -1))?.sueldo;
   const cambio = antes === undefined ? "Es el primer mes con recibos" : `Fueron ${conMoneda(Math.abs(m.sueldo - antes))} ${m.sueldo < antes ? "menos" : "más"} que en ${nombreDelMes(mesMas(m.mes, -1))}`;
-  return `${cambio}${conDolar}.`;
+  const partes = separados().flatMap((nombre) => (m.trabajos[nombre] === undefined ? [] : [`${conMoneda(m.trabajos[nombre])} de ${nombre}`]));
+  // Con las partes, el renglón va justo: el dólar se nombra más corto.
+  return partes.length > 1 ? `${enumerar(partes)}. ${cambio}${conDolar.replace("con el ", "")}.` : `${cambio}${conDolar}.`;
 }
 
 /** @param {MesGanado[]} lista */
@@ -76,8 +90,11 @@ function pintarRespuesta(lista) {
 
 /** @param {MesGanado[]} lista */
 function pintarBarras(lista, crecer = true) {
-  const partes = PARTES.filter(([clave]) => vista.que === "todo" || vista.que === clave);
-  const conDatos = lista.filter((m) => partes.some(([clave]) => m[clave] !== undefined));
+  const trabajos = separados();
+  const elegidas = PARTES.filter(([clave]) => vista.que === "todo" || vista.que === clave);
+  const partes = trabajos.length ? trabajos.map((nombre, i) => /** @type {const} */ ([nombre, nombre, TONOS[i]])) : elegidas;
+  const conDatos = lista.filter((m) => elegidas.some(([clave]) => m[clave] !== undefined));
+  llenar($("#ingresos-leyenda"), ...partes.map(([, nombre, tono]) => h("span", { class: `kb ${tono}` }, nombre)));
   const rangos = rangosPara(lista.length);
   if (!rangos.includes(vista.rango)) vista.rango = "Todo";
   selector($("#ingresos-rango"), rangos.map((r) => [r, r]), vista.rango, (v) => {
@@ -85,27 +102,49 @@ function pintarBarras(lista, crecer = true) {
     pintarBarras(todos());
   });
   dibujarBarras($("#ingresos-barras"), {
-    lista: conDatos.slice(-RANGOS[vista.rango]).map((m) => ({ mes: m.mes, valores: Object.fromEntries(partes.map(([clave]) => [clave, m[clave] ?? 0])) })),
+    lista: conDatos.slice(-RANGOS[vista.rango]).map((m) => ({ mes: m.mes, valores: trabajos.length ? m.trabajos : { sueldo: m.sueldo ?? 0, inversiones: m.inversiones ?? 0 } })),
     partes, elegido: vista.mes, crecer, monto: conMoneda,
   });
 }
 
 // --- Las tablas -----------------------------------------------------------------------
 
+/**
+ * Las columnas del medio, que son las que cambian: el sueldo de cada trabajo, o
+ * el sueldo y las inversiones. Siempre terminan en la suma.
+ * @returns {{ titulo: Node | string, clase: string, valor: (m: MesGanado) => number | undefined, ganancia?: boolean }[]}
+ */
+function columnas() {
+  const trabajos = separados();
+  if (trabajos.length) {
+    return [...trabajos.map((nombre) => ({ titulo: nombre, clase: "sueldo", valor: (/** @type {MesGanado} */ m) => m.trabajos[nombre] })),
+      { titulo: "Sueldo", clase: "total", valor: (m) => m.sueldo }];
+  }
+  return [
+    { titulo: "Sueldo", clase: "sueldo", valor: (m) => m.sueldo },
+    { titulo: palabra("Inversiones", "Lo que ganó o perdió tu cartera de IOL en el mes, sin contar lo que aportaste. Va del cierre del mes anterior al último cierre del mes e incluye lo que todavía no vendiste."), clase: "inversion", valor: (m) => m.inversiones, ganancia: true },
+    { titulo: "Total", clase: "total", valor: (m) => m.total },
+  ];
+}
+
+/** La celda de una de esas columnas. @param {ReturnType<typeof columnas>[number]} columna @param {number | undefined} valor */
+const celdaDe = ({ clase, ganancia }, valor) => h("td", { class: ganancia ? color(valor ?? 0) : clase === "total" ? "b" : "" }, celda(valor, ganancia ? ganado : solo));
+
 /** @param {MesGanado[]} lista */
 function pintarTabla(lista) {
+  const medio = columnas();
+  // En Sueldo, un mes que solo tiene inversiones quedaría vacío.
+  const filas = lista.filter((m) => vista.que !== "sueldo" || m.sueldo !== undefined).reverse();
   const por = conversor(vista.unidad, cuentas());
   const gastos = new Map(datos.gastos.map((m) => [m.mes, resumirMes(m).total * por(m.mes)]));
   const tabla = $("#ingresos-tabla");
-  llenar(tabla, h("colgroup", null, ...["mes", "sueldo", "inversion", "total", "gastos", "ahorro"].map((c) => h("col", { class: c }))),
-    h("thead", null, h("tr", null, h("th", null, "Mes"), h("th", null, "Sueldo"),
-      h("th", null, palabra("Inversiones", "Lo que ganó o perdió tu cartera de IOL en el mes, sin contar lo que aportaste. Va del cierre del mes anterior al último cierre del mes e incluye lo que todavía no vendiste.")),
-      h("th", null, "Total"), h("th", null, "Gastaste"), h("th", null, palabra("Ahorro", "Qué parte del sueldo quedó después de los gastos. No cuenta las inversiones.")))),
-    h("tbody", null, ...[...lista].reverse().map((m) => {
+  llenar(tabla, h("colgroup", null, ...["mes", ...medio.map((c) => c.clase), "gastos", "ahorro"].map((c) => h("col", { class: c }))),
+    h("thead", null, h("tr", null, h("th", null, "Mes"), ...medio.map((c) => h("th", null, c.titulo)), h("th", null, "Gastaste"), h("th", null, palabra("Ahorro", "Qué parte del sueldo quedó después de los gastos. No cuenta las inversiones.")))),
+    h("tbody", null, ...filas.map((m) => {
       const gasto = gastos.get(m.mes);
       const ahorro = m.sueldo !== undefined && gasto !== undefined && m.mes <= mesActual() ? 1 - gasto / m.sueldo : undefined;
-      return h("tr", { class: m.mes === vista.mes ? "h este" : "h", "data-mes": m.mes }, h("td", null, h("button", { class: "lk", type: "button" }, tituloDelMes(m.mes))), h("td", null, celda(m.sueldo)),
-        h("td", { class: color(m.inversiones ?? 0) }, celda(m.inversiones, ganado)), h("td", { class: "b" }, solo(m.total)), h("td", null, celda(gasto)),
+      return h("tr", { class: m.mes === vista.mes ? "h este" : "h", "data-mes": m.mes }, h("td", null, h("button", { class: "lk", type: "button" }, tituloDelMes(m.mes))),
+        ...medio.map((c) => celdaDe(c, c.valor(m))), h("td", null, celda(gasto)),
         h("td", { class: ahorro === undefined ? "" : ahorro < 0 ? "down" : "up" }, celda(ahorro, (v) => `${v < 0 ? "−" : ""}${numero(Math.abs(v) * 100)}%`)));
     })));
   alinear(tabla);
@@ -113,6 +152,7 @@ function pintarTabla(lista) {
 
 /** @param {MesGanado[]} lista */
 function pintarAnios(lista) {
+  const medio = columnas();
   const { factor, ultimoMes } = inflacion();
   const enDolares = vista.unidad === "usd";
   const cobrados = sueldos();
@@ -121,24 +161,24 @@ function pintarAnios(lista) {
   const anios = [...new Set(lista.map((m) => m.mes.slice(0, 4)))].map((anio) => {
     const meses = lista.filter((m) => m.mes.startsWith(anio));
     const conSueldo = meses.filter((m) => m.sueldo !== undefined);
-    const conInversion = meses.filter((m) => m.inversiones !== undefined);
     return {
-      anio, cuantos: conSueldo.length, cobrado: sumar(conSueldo.map((m) => m.sueldo ?? 0)),
-      inversiones: conInversion.length ? sumar(conInversion.map((m) => m.inversiones ?? 0)) : undefined,
+      anio, cuantos: conSueldo.length,
+      // Sin ningún mes con el dato, la celda va vacía: no es un cero.
+      sumas: medio.map((c) => meses.map(c.valor).reduce((a, v) => (v === undefined ? a : (a ?? 0) + v), /** @type {number | undefined} */ (undefined))),
       real: conSueldo.length ? sumar(conSueldo.map(real)) / conSueldo.length : 0,
     };
   }).filter((a) => a.cuantos);
   const tabla = $("#anios-tabla");
-  llenar(tabla, h("colgroup", null, ...["anio", "sueldo", "inversion", "total", "real", "contra"].map((c) => h("col", { class: c }))),
-    h("thead", null, h("tr", null, h("th", null, "Año"), h("th", null, "Sueldo"), h("th", null, "Inversiones"), h("th", null, "Total"),
+  llenar(tabla, h("colgroup", null, ...["anio", ...medio.map((c) => c.clase), "real", "contra"].map((c) => h("col", { class: c }))),
+    h("thead", null, h("tr", null, h("th", null, "Año"), ...medio.map((c) => h("th", null, c.titulo)),
       h("th", null, enDolares ? palabra("Por mes", "El sueldo promedio del año, con aguinaldo. Cada mes se pasa a dólares con el MEP de su cierre.")
         : palabra("Sueldo real", `El sueldo promedio por mes, con aguinaldo, en pesos de ${ultimoMes ? mesYAnio(ultimoMes) : "hoy"}. Sirve para comparar un año con otro.`)),
       h("th", null, palabra(enDolares ? "Variación" : "Poder de compra", enDolares ? "Cuánto cambió ese promedio en dólares contra el año anterior." : "Cuánto cambió el sueldo real contra el año anterior. Si baja, los precios subieron más que tu sueldo.")))),
     h("tbody", null, ...anios.map((a, i) => {
       const antes = anios[i - 1];
       const cambio = antes?.real ? a.real / antes.real - 1 : undefined;
-      return h("tr", null, h("td", null, a.anio, a.cuantos < 12 && h("small", { class: "bloque" }, a.cuantos === 1 ? "1 mes" : `${a.cuantos} meses`)), h("td", null, solo(a.cobrado)),
-        h("td", { class: color(a.inversiones ?? 0) }, celda(a.inversiones, ganado)), h("td", { class: "b" }, solo(a.cobrado + (a.inversiones ?? 0))),
+      return h("tr", null, h("td", null, a.anio, a.cuantos < 12 && h("small", { class: "bloque" }, a.cuantos === 1 ? "1 mes" : `${a.cuantos} meses`)),
+        ...medio.map((c, j) => celdaDe(c, a.sumas[j])),
         h("td", null, solo(a.real)), h("td", { class: color(cambio ?? 0) }, celda(cambio, porcentaje)));
     }).reverse()));
   alinear(tabla);
@@ -176,6 +216,8 @@ export function prepararIngresos() {
     const lista = todos();
     pintarRespuesta(lista);
     pintarBarras(lista);
+    pintarTabla(lista);
+    pintarAnios(lista);
   });
   const unidad = $("#ingresos-unidad");
   selector(unidad, [["mes", "Pesos de cada mes"], ["hoy", "Pesos de hoy"], ["usd", "Dólares"]], vista.unidad, (v) => {

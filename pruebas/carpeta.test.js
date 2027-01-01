@@ -4,7 +4,7 @@ import { deflateRawSync } from "node:zlib";
 
 import { faltantes, fechaDelNombre } from "../docs/js/faltantes.js";
 import { leerAnio } from "../docs/js/planillas.js";
-import { mesDelRecibo, netoDelRecibo, sumarRecibos } from "../docs/js/recibos.js";
+import { mesDelRecibo, netoDelRecibo, porTrabajo, sumarRecibos } from "../docs/js/recibos.js";
 import { leerPlanilla } from "../docs/js/xlsx.js";
 
 // --- Recibos ---------------------------------------------------------------------------
@@ -40,6 +40,28 @@ test("un sueldo cargado sin recibo no se pierde", () => {
   // La segunda vez ya se sabe qué no tiene recibo: uno nuevo se suma.
   const segunda = sumarRecibos(primera, { "A/2023-10 Extra.pdf": recibo("2023-10", 10) });
   assert.deepEqual(segunda.meses, [{ mes: "2023-09", monto: 300 }, { mes: "2023-10", monto: 100 }]);
+});
+
+test("el sueldo se separa por trabajo y las partes siempre suman lo cobrado", () => {
+  const de = (trabajo, mes, neto, extra = "") => ({ [`Recibos de haberes - ${trabajo}/${mes.slice(0, 4)}/${mes}${extra}.pdf`]: recibo(mes, neto) });
+  const guardado = {
+    recibos: { ...de("Museo", "2026-01", 100), ...de("Museo", "2026-02", 110.1), ...de("Museo", "2026-02", 110.1, " bis"), ...de("Radio", "2026-02", 50.2), ...de("Radio", "2026-02", 9, " Extra") },
+    sinRecibo: { "2026-01": 30 },
+  };
+  const cobrado = { "2026-01": 130, "2026-02": 169.3 };
+  // Sin más datos, cada uno con el nombre de su carpeta. El repetido va una vez.
+  assert.deepEqual(porTrabajo(guardado, cobrado), { nombres: ["Museo", "Radio", "Sin recibo"], meses: { "2026-01": { Museo: 100, "Sin recibo": 30 }, "2026-02": { Museo: 110.1, Radio: 59.2 } } });
+  // Con la lista de trabajos: su nombre, su orden y de quién es lo que no tiene recibo.
+  const trabajos = [{ carpeta: "Radio", nombre: "La radio", sinRecibo: true }, { carpeta: "Museo" }, { carpeta: "Teatro" }];
+  const separado = porTrabajo(guardado, cobrado, trabajos);
+  assert.deepEqual(separado.nombres, ["La radio", "Museo"]);
+  assert.deepEqual(separado.meses["2026-01"], { Museo: 100, "La radio": 30 });
+  // Un mes cambiado a mano no se reparte: no se sabe de cuál es.
+  assert.deepEqual(porTrabajo(guardado, { ...cobrado, "2026-02": 500 }, trabajos).meses["2026-02"], { "Sin recibo": 500 });
+  // Sin recibos hay una sola parte, y más de tres se juntan.
+  assert.deepEqual(porTrabajo(null, { "2026-01": 7 }), { nombres: ["Sin recibo"], meses: { "2026-01": { "Sin recibo": 7 } } });
+  const cuatro = porTrabajo({ recibos: { ...de("A", "2026-01", 1), ...de("B", "2026-01", 2), ...de("C", "2026-01", 3), ...de("D", "2026-01", 4) } }, { "2026-01": 10 });
+  assert.deepEqual(cuatro, { nombres: ["A", "B", "Otros"], meses: { "2026-01": { A: 1, B: 2, Otros: 7 } } });
 });
 
 // --- Planillas -------------------------------------------------------------------------

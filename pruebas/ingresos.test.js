@@ -49,6 +49,8 @@ test("en dólares, el sueldo va con el MEP de su mes y las inversiones con su pr
   assert.deepEqual(usd.map((m) => [m.mes, m.sueldo]), [["2025-12", 5], ["2026-01", 4]]); // De febrero no se sabe el dólar: no se inventa.
   cerca(usd[1].inversiones, -2);
   cerca(usd[1].rendimiento, -0.2);
+  const separado = ingresosEn("usd", { ...datos, trabajos: { "2026-01": { Museo: 400, Radio: 100 }, "2026-02": { Museo: 500 } } });
+  assert.deepEqual(separado.map((m) => m.trabajos), [{}, { Museo: 3.2, Radio: 0.8 }]);
   assert.equal(ingresosEn("mes", datos)[1].inversiones, 0);
   assert.equal(ingresosEn("hoy", datos)[0].sueldo, 1000);
 });

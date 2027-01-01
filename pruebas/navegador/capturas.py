@@ -47,6 +47,7 @@ def main(destino: Path) -> None:
                 foto("2-sin-cartera")
                 github.correr_tarea()
                 github.leer_gastos()
+                github.separar_sueldo()
                 publica = github.publica
                 dinero = {
                     "origen": "Tu planilla",
@@ -73,8 +74,9 @@ def main(destino: Path) -> None:
                 page.screenshot(path=destino / f"6-ayuda-{tema}-{ancho}.png")
                 page.get_by_role("link", name="Mis ingresos").click()
                 foto("7-ingresos")
-                page.locator("#ingresos-que").get_by_role("button", name="Inversiones").click()
-                foto("7-ingresos-inversiones")
+                for parte in ("Sueldo", "Inversiones"):
+                    page.locator("#ingresos-que").get_by_role("button", name=parte).click()
+                    foto(f"7-ingresos-{parte.lower()}")
                 page.get_by_role("link", name="Mis gastos").click()
                 foto("7-gastos")
                 page.locator("#gastos-rango").get_by_role("button", name="Todo").click()

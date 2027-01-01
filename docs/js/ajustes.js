@@ -9,7 +9,7 @@ import { $, h, llenar } from "./dom.js";
 import { FUENTES, ultimaLectura } from "./fuentes.js";
 import { enlaceDelPermiso } from "./github.js";
 import { hayHello } from "./hello.js";
-import { sueldos } from "./ingresos.js";
+import { repartidos, sueldos } from "./ingresos.js";
 import { leerCarpeta, olvidar, ultima } from "./lectura.js";
 import { avisar, descargar, preguntar, selector } from "./piezas.js";
 import { guardarPreferencia, preferencia } from "./preferencias.js";
@@ -272,7 +272,7 @@ export function prepararAjustes() {
     texto: "Se abre con Excel. Queda sin cifrar en tu compu: guardalo en un lugar seguro o borralo después de usarlo.",
     async guardar({ frase }) {
       await acceso.comprobarFrase(frase);
-      descargar(`hornero-gastos-${diaDe()}.csv`, paraExcel(datos.gastos, sueldos()));
+      descargar(`hornero-gastos-${diaDe()}.csv`, paraExcel(datos.gastos, sueldos(), repartidos().meses));
     },
   }));
   $("#bajar-datos").addEventListener("click", () => preguntar({

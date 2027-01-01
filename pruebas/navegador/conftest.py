@@ -94,6 +94,14 @@ class GitHubFalso:
         }
         self.poner("estado-gastos.json", estado)
 
+    def separar_sueldo(self) -> None:
+        """Los recibos de dos trabajos, como quedan después de leer la carpeta."""
+        for nombre, contenido in (
+            ("importado/ingresos", inventados.ingresos_separados()),
+            ("importado/trabajos", inventados.trabajos()),
+        ):
+            self.poner(f"{nombre}.json", inventados.sellar(self.publica, contenido, nombre))
+
     def atender(self, ruta: Route) -> None:
         """Contesta un pedido de la página."""
         pedido = ruta.request
