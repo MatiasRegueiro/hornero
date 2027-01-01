@@ -2,6 +2,31 @@
 
 Lo que cambió en Hornero, lo más nuevo primero. Cada versión dice qué se agregó, qué se corrigió, qué está probado y qué limitaciones se conocen.
 
+## 0.6.0 (sin publicar)
+
+### Agregado
+- **La historia de tus inversiones, desde noviembre de 2020.** IOL informa el valor de la cartera solo del último año. Lo anterior se reconstruyó con los movimientos y los precios de cada día, y se sumaron los plazos fijos y los fondos de los bancos.
+  - **Mis ingresos:** las inversiones se ven en 5A y en Todo, separadas en Bancos e IOL. El interés de un plazo fijo se cuenta por día. Renovarlo, o pasar plata del banco a IOL, no cuenta como retiro ni como aporte.
+  - **Tus inversiones, por año**, con lo que ganaste, lo que aportaste y el rendimiento. El detalle por mes pasó a «Mes a mes», en «Inversiones».
+  - **Resumen:** período de 5 años, con una marca donde empieza lo que informa IOL.
+  - Los meses de los que falta un extracto dicen «Sin datos» y el motivo.
+- **Falta subir** avisa también los sueldos sin recibo y los extractos viejos que faltan.
+
+### Corregido
+- IOL informó mal tres días, por un cambio de ratio. Uno era fin de mes: un mes daba de menos y el siguiente, de más.
+- Un recibo que aparece más tarde reemplaza al sueldo que estaba cargado sin recibo. Antes se contaba dos veces.
+- Un retiro grande ya no puede agrandar el rendimiento de ese día.
+
+### Interno
+- Un pedido de cambios ya unido podía cancelar la publicación. Ahora corren por separado.
+
+### Probado
+- 54 pruebas de cálculos y cifrado, y 110 de uso. El programa de la historia tiene siete propias.
+- Con los datos reales: los movimientos dan las tenencias de hoy, y la misma cuenta aplicada al último año da lo que informa IOL, con 0,33% de diferencia como mucho. Cada plazo fijo y cada rescate coincide con su comprobante o con el extracto.
+
+### Limitaciones
+- Lo que rindieron las billeteras virtuales no está: no hay de dónde sacarlo.
+
 ## 0.5.2 (31/12/2026)
 
 ### Agregado
