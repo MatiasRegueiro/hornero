@@ -49,15 +49,16 @@ function pintarRespuesta() {
   const entro = ingreso(vista.mes);
   const nombre = nombreDelMes(vista.mes);
   const paso = terminado(vista.mes);
-  const parte = entro ? `, el ${numero((total / entro) * 100)}% de tus ingresos` : "";
-  $("#gastos-titulo").textContent = vista.mes > mesActual() ? `Para ${nombre} ya hay ${pesos(total)}.`
-    : `En ${nombre} ${paso ? "gastaste" : "van"} ${pesos(total)}${parte}.`;
+  const futuro = vista.mes > mesActual();
+  $("#gastos-titulo").textContent = futuro ? `Para ${nombre} ya hay ${pesos(total)}.` : `En ${nombre} ${paso ? "gastaste" : "van"} ${pesos(total)}.`;
   const antes = deUnMes(mesMas(vista.mes, -1));
   const diferencia = antes && paso ? total - resumirMes(antes).total : 0;
   const promedio = promedioDelAnio();
-  llenar($("#gastos-detalle"),
-    diferencia ? `Fueron ${pesos(Math.abs(diferencia))} ${diferencia > 0 ? "más" : "menos"} que en ${nombreDelMes(mesMas(vista.mes, -1))}. ` : "",
-    `Tu promedio es ${pesos(promedio)} y `,
+  const contraAntes = diferencia ? `${pesos(Math.abs(diferencia))} ${diferencia > 0 ? "más" : "menos"} que en ${nombreDelMes(mesMas(vista.mes, -1))}` : "";
+  const parte = entro ? `el ${numero((total / entro) * 100)}% de tus ingresos` : "";
+  $("#gastos-detalle").textContent = futuro ? "Son las cuotas y lo que ya está cargado."
+    : parte || contraAntes ? `${parte ? "Es" : "Son"} ${[parte, contraAntes].filter(Boolean).join(" y ")}.` : "Es lo cargado hasta ahora.";
+  llenar($("#gastos-promedio"), `Tu promedio es ${pesos(promedio)} y `,
     palabra(`${MESES_DE_RESERVA} meses de reserva`, "El promedio de los últimos 12 meses terminados, pasado a pesos de hoy con la inflación, por seis."),
     ` son ${pesos(promedio * MESES_DE_RESERVA)}.`);
   $("#gastos-vence").textContent = textoDeVencimiento();
